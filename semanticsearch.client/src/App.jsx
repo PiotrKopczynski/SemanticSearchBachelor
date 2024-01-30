@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './App.css';
+import SplashPage from './components/SplashPage';
 
 function App() {
     const [forecasts, setForecasts] = useState();
@@ -33,9 +34,7 @@ function App() {
 
     return (
         <div>
-            <h1 id="tabelLabel">Weather forecast</h1>
-            <p>This component demonstrates fetching data from the server.</p>
-            {contents}
+            <SplashPage />
         </div>
     );
     
