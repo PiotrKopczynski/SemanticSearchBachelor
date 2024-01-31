@@ -23,11 +23,13 @@ a:hover {
 }
 
 body {
-  margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
+    background-color: rgba(255, 255, 255, 0); /* Fully transparent (invisible) color, This is because bootstrap overwrites bgc*/
+    color: rgba(255, 255, 255, 0.87);
+    margin: 0;
+    display: flex;
+    place-items: center;
+    min-width: 320px;
+    min-height: 100vh;
 }
 
 nav {
@@ -35,7 +37,7 @@ nav {
     top: 0;
     left: 0;
     width: 100%;
-    background-color: #333;
+    background-color: #221f1f;
     color: white;
     padding: 10px;
     z-index: 1000;
@@ -55,6 +57,10 @@ nav {
 
 .content {
     margin: 20px;
+}
+
+.searchcard {
+    background-color: #263238;
 }
 
 

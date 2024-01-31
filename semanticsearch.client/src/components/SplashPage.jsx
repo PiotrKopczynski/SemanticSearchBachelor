@@ -2,6 +2,7 @@ import React from 'react';
 import NavBar from './NavBar';
 import Button from './Button';
 import SearchBar from './SearchBar';
+import SearchCard from './SearchResultCard';
 
 const SplashPage = () => {
     const handleButtonClick = () => {
@@ -20,6 +21,7 @@ const handleSearch = (searchTerm) => {
                 <SearchBar onSearch={handleSearch} />
                 <Button label="Click me to do nothing" onClick={handleButtonClick} />
                 <Button label="Check the console doe" onClick={handleButtonClick} />
+                <SearchCard></SearchCard>
             </div>
         </div>
     );
