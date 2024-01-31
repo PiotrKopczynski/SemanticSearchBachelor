@@ -1,3 +1,5 @@
+using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.Extensions;
 using Serilog;
 using Serilog.Events;
 
@@ -9,6 +11,10 @@ builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+// Add the Elasticsearch service
+builder.Services.AddElasticSearch(builder.Configuration);
+// Add repositories
+builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()
