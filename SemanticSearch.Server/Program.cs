@@ -12,7 +12,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 // Add the Elasticsearch service
-builder.Services.AddElasticSearch(builder.Configuration);
+await builder.Services.AddElasticSearch(builder.Configuration);
 // Add repositories
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
 
@@ -42,7 +42,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseAuthorization();
+//app.UseAuthorization();
 
 app.MapControllers();
 
