@@ -1,17 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import NavBar from './NavBar';
 import Button from './Button';
 import SearchBar from './SearchBar';
 import SearchCard from './SearchResultCard';
 
 const SplashPage = () => {
-    const handleButtonClick = () => {
-        console.log('Gotem :P');
+    const [searchResults, setSearchResults] = useState([]);
+
+    const handleSearch = (results) => {
+        setSearchResults(results);
     };
-const handleSearch = (searchTerm) => {
-    // Handle search with the provided searchTerm
-    console.log('Search term:', searchTerm);
-};
 
     return (
         <div>
@@ -19,9 +17,11 @@ const handleSearch = (searchTerm) => {
             <div>
                 <h1>Semantic Search perhaps here that could be cool</h1>
                 <SearchBar onSearch={handleSearch} />
-                <Button label="Click me to do nothing" onClick={handleButtonClick} />
-                <Button label="Check the console doe" onClick={handleButtonClick} />
-                <SearchCard></SearchCard>
+                <Button label="Click me to do nothing" onClick={() => console.log('Gotem :P')} />
+                <Button label="Check the console doe" onClick={() => console.log('Check the console doe')} />
+                {searchResults.map((result, index) => (
+                    <SearchCard key={index} title={result.title} text={result.text} />
+                ))}
             </div>
         </div>
     );

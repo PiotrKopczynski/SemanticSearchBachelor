@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import SearchCard from './SearchResultCard';
 
 const SearchBar = ({ onSearch }) => {
     const [searchTerm, setSearchTerm] = useState('');
+    const [searchResults, setSearchResults] = useState([]);
 
     const handleInputChange = (event) => {
         setSearchTerm(event.target.value);
@@ -10,15 +12,18 @@ const SearchBar = ({ onSearch }) => {
 
     const handleSearch = async () => {
         try {
-            const response = await axios.get(`http://localhost:7001/api/Document/SearchDocuments?searchString=${searchTerm}`);
+            const response = await axios.get(`https://localhost:7001/api/Document/SearchDocuments?searchString=${searchTerm}`);
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! Status: ${response.status}`);
+            if (response.status !== 200) {
+                console.log(response.status);
+                // Handle non-successful response status here
+                return;
             }
 
-            const data = await response.json();
+            const data = response.data;
 
-            console.log(data);
+            setSearchResults(data);
+            onSearch(data); // Pass the results back to the parent component
         } catch (error) {
             // Handle errors here
             console.error(error);

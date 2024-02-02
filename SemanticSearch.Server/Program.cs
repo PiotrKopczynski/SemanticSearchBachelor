@@ -2,6 +2,7 @@ using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Extensions;
 using Serilog;
 using Serilog.Events;
+using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +16,13 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddElasticSearch(builder.Configuration);
 // Add repositories
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(builder =>
+    {
+        builder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+    });
+});
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()
@@ -41,6 +49,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors();
 
 app.UseAuthorization();
 
