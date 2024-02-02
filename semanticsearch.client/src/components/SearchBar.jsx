@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import axios from 'axios';
 
 const SearchBar = ({ onSearch }) => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -9,7 +10,7 @@ const SearchBar = ({ onSearch }) => {
 
     const handleSearch = async () => {
         try {
-            const response = await fetch(`http://localhost:7001/api/Document/SearchDocuments?searchString=${searchTerm}`);
+            const response = await axios.get(`http://localhost:7001/api/Document/SearchDocuments?searchString=${searchTerm}`);
 
             if (!response.ok) {
                 throw new Error(`HTTP error! Status: ${response.status}`);
