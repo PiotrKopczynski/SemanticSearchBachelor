@@ -1,4 +1,5 @@
 using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
 
@@ -13,6 +14,7 @@ builder.Services.AddSwaggerGen();
 
 // Add repositories
 builder.Services.AddScoped<IOCRRepository, OCRRepository>();
+builder.Services.AddSingleton<KeyVaultService>(new KeyVaultService());
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()
