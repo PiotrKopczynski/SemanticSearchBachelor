@@ -13,7 +13,7 @@ const SearchBar = ({ onSearch }) => {
         try {
             setLoading(true);
 
-            const response = await axios.get(`https://localhost:7001/api/Document/SearchDocuments?searchString=${searchTerm}`);
+            const response = await axios.get(`https://localhost:7001/api/Search/SearchDocuments?searchString=${searchTerm}`);
 
             if (response.status !== 200) {
                 console.log(response.status);
