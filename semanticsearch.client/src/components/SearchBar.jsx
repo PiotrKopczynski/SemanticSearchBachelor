@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import SearchCard from './SearchResultCard';
 
 const SearchBar = ({ onSearch }) => {
     const [searchTerm, setSearchTerm] = useState('');
-    const [searchResults, setSearchResults] = useState([]);
+    const [loading, setLoading] = useState(false);
 
     const handleInputChange = (event) => {
         setSearchTerm(event.target.value);
@@ -12,6 +11,8 @@ const SearchBar = ({ onSearch }) => {
 
     const handleSearch = async () => {
         try {
+            setLoading(true);
+
             const response = await axios.get(`https://localhost:7001/api/Document/SearchDocuments?searchString=${searchTerm}`);
 
             if (response.status !== 200) {
@@ -22,11 +23,12 @@ const SearchBar = ({ onSearch }) => {
 
             const data = response.data;
 
-            setSearchResults(data);
             onSearch(data); // Pass the results back to the parent component
         } catch (error) {
             // Handle errors here
             console.error(error);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -38,7 +40,14 @@ const SearchBar = ({ onSearch }) => {
                 value={searchTerm}
                 onChange={handleInputChange}
             />
-            <button onClick={handleSearch}>Search</button>
+            <button onClick={handleSearch} disabled={loading}>
+                Search
+            </button>
+            {loading && (
+                <div>
+                    <img src="src/assets/loading.gif" alt="Loading..." style={{ height: '100px', width: '100px' }} />
+                </div>
+            )}
         </div>
     );
 };
