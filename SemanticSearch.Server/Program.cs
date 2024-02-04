@@ -1,5 +1,5 @@
 using SemanticSearch.Server.DAL;
-using SemanticSearch.Server.Services;
+using SemanticSearch.Server.Extensions;
 using Serilog;
 using Serilog.Events;
 
@@ -16,6 +16,10 @@ builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+// Add the Elasticsearch service
+await builder.Services.AddElasticSearch(builder.Configuration);
+// Add repositories
+builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
 
 // Add repositories
 builder.Services.AddScoped<IOCRRepository, OCRRepository>();
@@ -46,7 +50,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseAuthorization();
+//app.UseAuthorization();
 
 app.MapControllers();
 
