@@ -18,21 +18,13 @@ namespace SemanticSearch.Server.Controllers
             _logger = logger;
         }
 
+
+
         [HttpGet]
-        [Route("SearchDocuments")]
-        public async Task<IActionResult> SearchDocuments(string? searchString)
+        [Route("GetDocument")]
+        public async Task<IActionResult> GetDocument(string id)
         {
-            var result = await _documentRepository.Search(searchString);
-            if (result == null)
-            {
-                _logger.LogError("[DocumentController] Documents not found while executing _documentRepository.Search()");
-                return NotFound("Document search returned empty or null.");
-            }
-            else
-            {
-                var id = result.HitsMetadata.Hits.ElementAt(0).Id; // Id of the document for future use
-                return Ok(result.Documents.ToList());
-            }
+            throw new NotImplementedException();
         }
 
         [HttpPost]
@@ -42,10 +34,24 @@ namespace SemanticSearch.Server.Controllers
             if (ModelState.IsValid)
             {
                 var result = await _documentRepository.Add(document);
-                return Ok(result);
+                return Ok(result.IsValid);
             }
-            _logger.LogWarning("[DocumentController] Document addition failed for the flashcardDTO: {flashcardDTO}", document);
-            return BadRequest("Flashcard creation failed");
+            _logger.LogWarning("[DocumentController] Document addition failed for the document: {document}", document);
+            return BadRequest("Document creation failed");
+        }
+
+        [HttpPatch]
+        [Route("UpdateDocument")]
+        public async Task<IActionResult> UpdateDocument(string id)
+        {
+            throw new NotImplementedException();
+        }
+
+        [HttpDelete]
+        [Route("DeleteDocument")]
+        public async Task<IActionResult> DeleteDocument(string id)
+        {
+            throw new NotImplementedException();
         }
     }
 }

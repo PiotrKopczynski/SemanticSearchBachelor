@@ -26,11 +26,11 @@ namespace SemanticSearch.Server.Extensions
                 CreateIndex<SearchTable>(client, searchTableIndex)); // This is done such that await tasks dont come one after another resulting in only 1 index being created.
         }
 
-        private static void AddDefaultMappings(ConnectionSettings settings)
+        private static void AddDefaultMappings(ConnectionSettings settings) // Add index rules here
         {
-            settings.DefaultMappingFor<Document>(d =>
-                d.Ignore(x => x.commonID) // Ignore these attribuses when querying
-                .Ignore(x => x.idOfNewer));
+            settings.DefaultMappingFor<Document>(d =>d
+                //.Ignore(x => x.commonID)
+                .Ignore(x => x.idOfNewer)); // Ignore these attribuses when querying
         }
 
         private static async Task CreateIndex<T>(IElasticClient client, string indexName) where T : class // where T : class ensures that T is a reference type(a class)

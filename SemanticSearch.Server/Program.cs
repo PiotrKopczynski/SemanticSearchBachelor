@@ -13,7 +13,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 // Add the Elasticsearch service
-builder.Services.AddElasticSearch(builder.Configuration);
+await builder.Services.AddElasticSearch(builder.Configuration);
 // Add repositories
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
 builder.Services.AddCors(options =>
@@ -51,7 +51,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseCors();
 
-app.UseAuthorization();
+//app.UseAuthorization();
 
 app.MapControllers();
 
