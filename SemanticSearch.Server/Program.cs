@@ -1,5 +1,6 @@
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Extensions;
+using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
 
