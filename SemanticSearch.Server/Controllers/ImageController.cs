@@ -12,18 +12,19 @@ namespace SemanticSearch.Server.Controllers
         private readonly IOCRRepository _ocr;
         private readonly ILogger<ImageController> _logger;
 
-
-        public ImageController(IOCRRepository ocr, ILogger<ImageController> logger)
+        public ImageController(ILogger<ImageController> logger, IOCRRepository ocr)
         {
-            _ocr = ocr;
             _logger = logger;
+            _ocr = ocr;
         }
 
         [HttpGet]
         [Route("ScanImage")]
         public async Task<ImageAnalysisResult> ScanImage()
         {
+            _logger.LogInformation("Starting the process of scanning an image for text");
             ImageAnalysisResult result = await _ocr.ScanImage();
+            _logger.LogInformation("Scanning of image completed succesfully");
             return result;
         }
     }

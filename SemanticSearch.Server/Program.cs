@@ -5,11 +5,11 @@ using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// Add services to the container
 builder.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
 builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
 
-// Add HostedService to initialize other services. 
+// Add HostedService to initialize other services 
 builder.Services.AddHostedService<ServiceInitializer>();
 
 builder.Services.AddControllers();

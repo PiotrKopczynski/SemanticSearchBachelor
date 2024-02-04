@@ -1,5 +1,4 @@
 ﻿using Azure.AI.Vision.ImageAnalysis;
-using SemanticSearch.Server.Controllers;
 using SemanticSearch.Server.Services;
 
 namespace SemanticSearch.Server.DAL
@@ -16,6 +15,7 @@ namespace SemanticSearch.Server.DAL
         }
         public async Task<ImageAnalysisResult> ScanImage()
         {
+            _logger.LogInformation("Performing OCR on the image");
             var result = await _imageAnalysisService.PerformOCR();
             return result;
         }
