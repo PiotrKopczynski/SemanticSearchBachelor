@@ -6,6 +6,11 @@ using Serilog.Events;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
+builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
+
+// Add HostedService to initialize other services. 
+builder.Services.AddHostedService<ServiceInitializer>();
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -14,7 +19,6 @@ builder.Services.AddSwaggerGen();
 
 // Add repositories
 builder.Services.AddScoped<IOCRRepository, OCRRepository>();
-builder.Services.AddSingleton<KeyVaultService>(new KeyVaultService());
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()

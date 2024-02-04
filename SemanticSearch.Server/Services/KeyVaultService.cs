@@ -6,8 +6,17 @@ namespace SemanticSearch.Server.Services
     public class KeyVaultService : IKeyVaultService
     {
         private readonly SecretClient _secretClient;
-        public KeyVaultService() {
-            _secretClient = new SecretClient(new Uri("https://KVBachelorGR7.vault.azure.net/"), new DefaultAzureCredential());
+        private readonly ILogger<KeyVaultService> _logger;
+        public KeyVaultService(ILogger<KeyVaultService> logger, IConfiguration configuration) {
+            _logger = logger;
+            var uri = configuration["KeyVault:Url"];
+            if (uri == null) { 
+                throw new ArgumentNullException(nameof(uri));
+            }
+            else
+            {
+                _secretClient = new SecretClient(new Uri(uri), new DefaultAzureCredential());
+            }
         }
 
         public async Task<String> GetSecret(string key)

@@ -4,7 +4,6 @@ namespace SemanticSearch.Server.DAL
 {
     public interface IOCRRepository
     {
-        Task<ImageAnalysisResult> PerformOCR();
-
+        Task<ImageAnalysisResult> ScanImage();
     }
 }

@@ -23,7 +23,7 @@ namespace SemanticSearch.Server.Controllers
         [Route("ScanImage")]
         public async Task<ImageAnalysisResult> ScanImage()
         {
-            ImageAnalysisResult result = await _ocr.PerformOCR();
+            ImageAnalysisResult result = await _ocr.ScanImage();
             return result;
         }
     }
