@@ -1,11 +1,17 @@
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Extensions;
+using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// Add services to the container
+builder.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
+builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
+
+// Add HostedService to initialize other services 
+builder.Services.AddHostedService<ServiceInitializer>();
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -15,6 +21,9 @@ builder.Services.AddSwaggerGen();
 await builder.Services.AddElasticSearch(builder.Configuration);
 // Add repositories
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
+
+// Add repositories
+builder.Services.AddScoped<IOCRRepository, OCRRepository>();
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()
