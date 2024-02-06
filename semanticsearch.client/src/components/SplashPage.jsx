@@ -15,7 +15,8 @@ const SplashPage = () => {
         <div className="splash-page">
             <NavBar />
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
-                <h1>Semantic Search perhaps here that could be cool</h1>
+                <h1>Semantic Search</h1>
+                <h2>Bachelor GR7/15</h2>
                 <SearchBar onSearch={handleSearch} />
                 {searchResults.map((result, index) => (
                     <SearchCard key={index} title={result.title} text={result.text} />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import { searchDocuments } from '../services/api';
 
 const SearchBar = ({ onSearch }) => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -13,15 +13,8 @@ const SearchBar = ({ onSearch }) => {
         try {
             setLoading(true);
 
-            const response = await axios.get(`https://localhost:7001/api/Search/SearchDocuments?searchString=${searchTerm}`);
-
-            if (response.status !== 200) {
-                console.log(response.status);
-                // Handle non-successful response status here
-                return;
-            }
-
-            const data = response.data;
+            // Call the searchDocuments function from API
+            const data = await searchDocuments(searchTerm);
 
             onSearch(data); // Pass the results back to the parent component
         } catch (error) {
@@ -35,12 +28,12 @@ const SearchBar = ({ onSearch }) => {
     return (
         <div>
             <input
-                type="text"
+                type="search"
                 placeholder="Enter search term"
                 value={searchTerm}
                 onChange={handleInputChange}
             />
-            <button onClick={handleSearch} disabled={loading}>
+            <button type="search" onClick={handleSearch} disabled={loading}>
                 Search
             </button>
             {loading && (

@@ -17,7 +17,7 @@ const DetailsPage = () => {
     };
 
     // Sample image URLs (replace with actual image URLs)
-    const images = ['/src/assets/murkcool.png', '/src/assets/pachacool.png', '/src/assets/loading.gif'];
+    const images = ['/src/assets/murkcool.png', '/src/assets/pachacool.png', '/src/assets/brightwingcool.webp'];
 
     const toggleContent = (contentType) => {
         setContent(contentType);
@@ -31,13 +31,13 @@ const DetailsPage = () => {
             <p>Date: {post.createdAt}</p>
             <div>{post.content}</div>
             <div>
-                <button style={{ backgroundColor: activeButton === 'info' ? '#1a1a1a' : 'transparent', color: activeButton === 'info' ? '#fff' : '#000' }} onClick={() => toggleContent('info')}>
+                <button style={{ backgroundColor: activeButton === 'info' ? '#1a1a1a' : 'rgba(0, 0, 0, 0.1)', color: activeButton === 'info' ? '#fff' : '#CCCCCC' }} onClick={() => toggleContent('info')}>
                     Show Info
                 </button>
-                <button style={{ backgroundColor: activeButton === 'gallery' ? '#1a1a1a' : 'transparent', color: activeButton === 'gallery' ? '#fff' : '#000' }} onClick={() => toggleContent('gallery')}>
+                <button style={{ backgroundColor: activeButton === 'gallery' ? '#1a1a1a' : 'rgba(0, 0, 0, 0.1)', color: activeButton === 'gallery' ? '#fff' : '#CCCCCC' }} onClick={() => toggleContent('gallery')}>
                     Show Gallery
                 </button>
-                <button style={{ backgroundColor: activeButton === 'pdf' ? '#1a1a1a' : 'transparent', color: activeButton === 'pdf' ? '#fff' : '#000' }} onClick={() => toggleContent('pdf')}>
+                <button style={{ backgroundColor: activeButton === 'pdf' ? '#1a1a1a' : 'rgba(0, 0, 0, 0.1)', color: activeButton === 'pdf' ? '#fff' : '#CCCCCC' }} onClick={() => toggleContent('pdf')}>
                     Show PDF
                 </button>
             </div>

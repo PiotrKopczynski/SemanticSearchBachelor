@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import { addDocument } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 
 const CreatePage = () => {
@@ -26,11 +27,7 @@ const CreatePage = () => {
         try {
             setLoading(true); // Set loading to true before making the request
 
-            const response = await axios.post('https://localhost:7001/api/Document/AddDocument', formData, {
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-            });
+            const response = await addDocument(formData);
 
             if (response.data === false) {
                 console.error('Error: Object not created successfully');
