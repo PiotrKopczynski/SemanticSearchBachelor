@@ -12,13 +12,11 @@ const SplashPage = () => {
     };
 
     return (
-        <div>
+        <div className="splash-page">
             <NavBar />
-            <div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
                 <h1>Semantic Search perhaps here that could be cool</h1>
                 <SearchBar onSearch={handleSearch} />
-                <Button label="Click me to do nothing" onClick={() => console.log('Gotem :P')} />
-                <Button label="Check the console doe" onClick={() => console.log('Check the console doe')} />
                 {searchResults.map((result, index) => (
                     <SearchCard key={index} title={result.title} text={result.text} />
                 ))}
