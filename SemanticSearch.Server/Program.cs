@@ -19,6 +19,8 @@ builder.Services.AddSingleton(serviceProvider =>
     return new BlobServiceClient(connectionString);
 });
 
+builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
+
 // Add HostedService to initialize other services 
 builder.Services.AddHostedService<ServiceInitializer>();
 
