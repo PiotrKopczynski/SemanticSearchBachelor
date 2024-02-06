@@ -1,3 +1,5 @@
+using Azure.Storage.Blobs;
+using Microsoft.Extensions.DependencyInjection;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Extensions;
 using SemanticSearch.Server.Services;
@@ -9,6 +11,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container
 builder.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
 builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
+
+builder.Services.AddSingleton(serviceProvider =>
+{
+    var keyVaultService = serviceProvider.GetRequiredService<IKeyVaultService>();
+    var connectionString = keyVaultService.GetSecret("Image-Document-storage-key").Result;
+    return new BlobServiceClient(connectionString);
+});
 
 // Add HostedService to initialize other services 
 builder.Services.AddHostedService<ServiceInitializer>();
