@@ -12,16 +12,14 @@ namespace SemanticSearch.Server.Controllers
     [ApiController]
     public class ImageController: ControllerBase
     {
-        //private readonly ImageRepository _imageRepository;
         private readonly ILogger<ImageController> _logger;
         private readonly IOCRRepository _ocr;
         private readonly IAzureStorageService _azureStorageService;
 
-        public ImageController(//IImageRepository imageRepository, 
-            ILogger<ImageController> logger, IOCRRepository ocr,
+        public ImageController(ILogger<ImageController> logger,
+            IOCRRepository ocr,
             IAzureStorageService azureStorageService)
         {
-            //_imageRepository = imageRepository;
             _logger = logger;
             _ocr = ocr;
             _azureStorageService = azureStorageService;
@@ -33,7 +31,11 @@ namespace SemanticSearch.Server.Controllers
         {
             try
             {
-                var result = await _azureStorageService.GetBlob("sgsdgg", "BlobName", "images");
+                var result = await _azureStorageService.GetBlob(id, "BlobName", "images");
+                if (result.Item1 == null || string.IsNullOrEmpty(result.Item2))
+                {
+                    return BadRequest("Image retrieval failed");
+                }
                 // Create a FileStream to write the stream data to a file
                 using (var fileStream = System.IO.File.Create("result.png"))
                 {
@@ -44,32 +46,54 @@ namespace SemanticSearch.Server.Controllers
             catch (Exception e)
             {
                 _logger.LogError("[ImageController] Image retrieval failed for the image. Error message: {Message}", e.Message);
-                return BadRequest("Image retrieval failed");
+                return BadRequest("Image retrieval failed with an exception");
             }
         }
 
         [HttpPost]
-        [Route("AddImage")]
-        public async Task<IActionResult> AddImage(string filename)
+        [Route("UploadImage")]
+        public async Task<IActionResult> UploadImage(IFormFile image, string title)
         {
+            // This method will overwrite an existing blob if the ID matches an existing blob.
             try
             {
-                using FileStream stream = new FileStream("test.png", FileMode.Open);
-                //var image = BinaryData.FromStream(stream);
-                var result = await _azureStorageService.UploadBlob("sgsdgg", "test", "images", stream);
-                if (result)
+                // TODO: Add code for converting the image to pdf and adding the pdf to the document storage.
+                // TODO: Add code for converting the image text to a searchtable object and store it in the index.
+                
+                //using FileStream stream = new FileStream("test.png", FileMode.Open);
+
+                // Check the image file.
+                if (image == null || image.Length == 0) 
                 {
-                    return Ok(result);
+                    return BadRequest("No image was provided.");
                 }
-                else
+                if (string.IsNullOrEmpty(title))
                 {
-                    return BadRequest("Request Failed");
+                    return BadRequest("Invalid title.");
                 }
+                // Using defines a scope for disposable objects.
+                using (var stream = new MemoryStream())
+                {
+                    await image.CopyToAsync(stream);
+                    // Resetting the memory stream position to the beginning to ensure that the entire content of the stream is sent to the storage.
+                    stream.Position = 0;
+                    //In the future the id will be obtained from indexing the searchtable
+                    var result = await _azureStorageService.UploadBlob("sgsdgg", title, "images", stream);
+                    if (result)
+                    {
+                        return Ok(result);
+                    }
+                    else
+                    {
+                        return BadRequest("Image upload failed");
+                    }
+                }
+                
             }
             catch (Exception e)
             {
                 _logger.LogError("[ImageController] Image addition failed for the image. Error message: {Message}", e.Message);
-                return BadRequest("Image upload failed");
+                return BadRequest("Image upload resultet in an exception.");
             }
         }
 
@@ -84,7 +108,32 @@ namespace SemanticSearch.Server.Controllers
         [Route("DeleteImage")]
         public async Task<IActionResult> DeleteImage(string id)
         {
-            throw new NotImplementedException();
+            // TODO: Add code for deleting the corresponding pdf and searchtable.
+            try
+            {
+                //For testing
+                id = "sgsdgg";
+
+                if (string.IsNullOrEmpty(id))
+                {
+                    return BadRequest("Invalid id");
+                }
+                var result = await _azureStorageService.DeleteBlob(id, "images");
+                if (result)
+                {
+                    return Ok(result);
+                }
+                else
+                {
+                    return BadRequest("Image deletion failed");
+                }
+
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ImageController] Image deletion failed for the id: {id}. Error message: {Message}", id, e.Message);
+                return BadRequest("Image deletion failed");
+            }
         }
         [HttpGet]
         [Route("ScanImage")]

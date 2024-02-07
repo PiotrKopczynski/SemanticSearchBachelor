@@ -36,7 +36,7 @@ namespace SemanticSearch.Server.Services
                 }
                 _logger.LogWarning("[AzureStorageService] GetBlob() returned nothing for blobName: {blobName}," +
                     " containerName: {containerName}.", blobID, containerName);
-                return (null, null);
+                return (null,null);
             }
             catch (Exception e)
             {
@@ -132,16 +132,12 @@ namespace SemanticSearch.Server.Services
 
                 // Delete the blob and all of its snapshots.
                 var result = await blobClient.DeleteIfExistsAsync(snapshotsOption: DeleteSnapshotsOption.IncludeSnapshots);
-                if (result.Value == true)
-                {
-                    return true;
-                }
-                else
+                if (!result.Value)
                 {
                     _logger.LogError("[AzureStorageService] DeleteIfExistsAsync() failed either because the blob does not exist, or the operation failed" +
                         " for blobName: {blobName}, containerName: {containerName}.", blobID, containerName);
-                    return false;
                 }
+                return result.Value;
             }
             catch (Exception e)
             {
