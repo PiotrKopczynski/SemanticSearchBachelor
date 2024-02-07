@@ -3,11 +3,19 @@ import { addImage } from '../../services/api';
 
 const UploadImage = () => {
     const [selectedImage, setSelectedImage] = useState(null);
+    const [previewImage, setPreviewImage] = useState(null);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
     const handleImageChange = (event) => {
-        setSelectedImage(event.target.files[0]);
+        const file = event.target.files[0];
+        setSelectedImage(file);
+
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setPreviewImage(reader.result);
+        };
+        reader.readAsDataURL(file);
     };
 
     const handleUpload = async () => {
@@ -26,6 +34,7 @@ const UploadImage = () => {
 
             // Reset the state after successful upload
             setSelectedImage(null);
+            setPreviewImage(null);
             setErrorMessage('');
         } catch (error) {
             console.error('Error uploading image:', error);
@@ -39,6 +48,12 @@ const UploadImage = () => {
         <div>
             <h2>Upload Image</h2>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
+            {previewImage && (
+                <div>
+                    <h3>Preview:</h3>
+                    <img src={previewImage} alt="Preview" style={{ maxWidth: '100%', maxHeight: '200px' }} />
+                </div>
+            )}
             <input type="file" accept="image/*" onChange={handleImageChange} />
             <button onClick={handleUpload} disabled={loading}>
                 {loading ? 'Uploading...' : 'Upload'}
