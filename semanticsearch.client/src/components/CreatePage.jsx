@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import { Form, Button, Alert } from 'react-bootstrap';
 import { addDocument } from '../services/api';
-import { useNav|igate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 const CreatePage = () => {
     const navigate = useNavigate();
@@ -23,6 +23,12 @@ const CreatePage = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        // Check if any of the fields are empty
+        if (!formData.title || !formData.text) {
+            setErrorMessage('Error: Please fill in all fields');
+            return;
+        }
 
         try {
             setLoading(true); // Set loading to true before making the request
@@ -53,44 +59,45 @@ const CreatePage = () => {
     return (
         <div>
             <h1>Create Document</h1>
-            {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-            <form onSubmit={handleSubmit}>
-                <div>
-                    <label htmlFor="idOfNewer">ID of Newer:</label>
-                    <input
+            {errorMessage && <Alert variant="danger">{errorMessage}</Alert>}
+            <Form onSubmit={handleSubmit}>
+                <Form.Group controlId="idOfNewer">
+                    <Form.Label>ID of Newer:</Form.Label>
+                    <Form.Control
                         type="number"
-                        id="idOfNewer"
                         name="idOfNewer"
                         value={formData.idOfNewer}
                         onChange={handleInputChange}
+                        className="dark-mode" // Apply dark mode class here
                     />
-                </div>
-                <div>
-                    <label htmlFor="title">Title:</label>
-                    <input
+                </Form.Group>
+                <Form.Group controlId="title">
+                    <Form.Label>Title:</Form.Label>
+                    <Form.Control
                         type="text"
-                        id="title"
                         name="title"
                         value={formData.title}
                         onChange={handleInputChange}
+                        className="dark-mode" // Apply dark mode class here
                     />
-                </div>
-                <div>
-                    <label htmlFor="text">Text:</label>
-                    <textarea
-                        id="text"
+                </Form.Group>
+                <Form.Group controlId="text">
+                    <Form.Label>Text:</Form.Label>
+                    <Form.Control
+                        as="textarea"
                         name="text"
                         value={formData.text}
                         onChange={handleInputChange}
+                        className="dark-mode" // Apply dark mode class here
                     />
-                </div>
+                </Form.Group>
                 <button type="submit" disabled={loading}>
                     {loading ? 'Uploading...' : 'Submit'}
                 </button>
-                <button type="button" disabled={loading} onClick={handleCancel}>
+                <button disabled={loading} onClick={handleCancel}>
                     Cancel
                 </button>
-            </form>
+            </Form>
         </div>
     );
 };
