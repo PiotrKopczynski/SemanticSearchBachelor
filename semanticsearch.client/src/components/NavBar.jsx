@@ -9,10 +9,13 @@ const NavBar = () => {
                     <Link to="/">Home</Link>
                 </li>
                 <li>
-                    <Link to="/Create">Create</Link>
+                    <Link to="/Upload">Upload</Link>
                 </li>
                 <li>
                     <Link to="/Details">Details</Link>
+                </li>
+                <li>
+                    <Link to="/Secret">Secret Page :O</Link>
                 </li>
             </ul>
         </nav>
