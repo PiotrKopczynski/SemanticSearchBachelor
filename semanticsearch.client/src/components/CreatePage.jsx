@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { addDocument } from '../services/api';
-import { useNavigate } from 'react-router-dom';
+import { useNav|igate } from 'react-router-dom';
 
 const CreatePage = () => {
     const navigate = useNavigate();
@@ -45,6 +45,11 @@ const CreatePage = () => {
         }
     };
 
+    const handleCancel = () => {
+        console.log('Object creaton cancelled');
+        navigate(-1);
+    }
+
     return (
         <div>
             <h1>Create Document</h1>
@@ -81,6 +86,9 @@ const CreatePage = () => {
                 </div>
                 <button type="submit" disabled={loading}>
                     {loading ? 'Uploading...' : 'Submit'}
+                </button>
+                <button type="button" disabled={loading} onClick={handleCancel}>
+                    Cancel
                 </button>
             </form>
         </div>
