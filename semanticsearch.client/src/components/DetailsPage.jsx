@@ -26,6 +26,7 @@ const DetailsPage = () => {
 
     return (
         <div style={{ alignItems: 'unset', justifyContent: 'unset', display: 'block' }}>
+            <h1> Details for {post.title}</h1>
             <h2>{post.title}</h2>
             <p>Author: {post.author}</p>
             <p>Date: {post.createdAt}</p>
