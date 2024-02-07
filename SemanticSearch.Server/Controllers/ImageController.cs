@@ -31,7 +31,7 @@ namespace SemanticSearch.Server.Controllers
         {
             try
             {
-                var result = await _azureStorageService.GetBlob(id, "BlobName", "images");
+                var result = await _azureStorageService.GetBlob(id, "images");
                 if (result.Item1 == null || string.IsNullOrEmpty(result.Item2))
                 {
                     return BadRequest("Image retrieval failed");

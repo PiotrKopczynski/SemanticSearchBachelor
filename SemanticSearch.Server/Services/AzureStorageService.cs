@@ -10,6 +10,7 @@ namespace SemanticSearch.Server.Services
     {
         private BlobServiceClient _blobServiceClient;
         private readonly ILogger<ImageAnalysisService> _logger;
+        private readonly string _metadataKey = "Title";
 
         public AzureStorageService(BlobServiceClient blobServiceClient, ILogger<ImageAnalysisService> logger)
         {
@@ -17,7 +18,7 @@ namespace SemanticSearch.Server.Services
             _logger = logger;
         }
 
-        public async Task<(Stream?, string?)> GetBlob(string blobID, string metadataKey, string containerName)
+        public async Task<(Stream?, string?)> GetBlob(string blobID, string containerName)
         {
             try
             {
@@ -29,7 +30,7 @@ namespace SemanticSearch.Server.Services
                 // Retrieve the metadata of the blob.
                 var properties = await blobClient.GetPropertiesAsync();
                 // Check if the blob has a key value pair with the correct name.
-                if(properties.Value.Metadata.TryGetValue(metadataKey, out string? blobName)) 
+                if(properties.Value.Metadata.TryGetValue(_metadataKey, out string? blobName)) 
                 { 
                     var blobStream = await blobClient.OpenReadAsync();
                     return (blobStream, blobName);
@@ -72,7 +73,7 @@ namespace SemanticSearch.Server.Services
            
         }
 
-        public async Task<bool> UploadBlob(string blobID, string blobName, string containerName, Stream stream)
+        public async Task<bool> UploadBlob(string blobID, string title, string containerName, Stream stream)
         { // The method will check if the blob exists, if it does, it will be replaced. If not, the method
           // will create a temporary space until its uploaded.
             try
@@ -86,7 +87,7 @@ namespace SemanticSearch.Server.Services
 
                 // Set metadata for the blob
                 await blobClient.SetMetadataAsync(metadata: new Dictionary<string,string>{
-                    {"BlobName", blobName }
+                    {_metadataKey, title}
                 });
 
                 if (result != null)
@@ -95,13 +96,14 @@ namespace SemanticSearch.Server.Services
                 }
                 else
                 {
-                    _logger.LogError("[AzureStorageService] UploadAsync() returned null for blobName: {blobName}, containerName: {containerName}.", blobName, containerName);
+                    _logger.LogError("[AzureStorageService] UploadAsync() returned null for blobName: {blobName}, containerName: {containerName}.", title, containerName);
                     return false;
                 }
 
             }
             catch (Exception e)
             {
+                // Check for a specific exception.
                 if (e.InnerException is RequestFailedException requestFailedException)
                 {
                     _logger.LogError("[AzureStorageService] UploadBlob() failed because containerName: {containerName} was not found." +
@@ -110,7 +112,7 @@ namespace SemanticSearch.Server.Services
                 else
                 {
                     _logger.LogError("[AzureStorageService] UploadBlob() failed for blobName: {blobName}, containerName: {containerName}." +
-                        " Error message:{Message}", blobName, containerName, e.Message);
+                        " Error message:{Message}", title, containerName, e.Message);
                 }
                 return false;
             }
