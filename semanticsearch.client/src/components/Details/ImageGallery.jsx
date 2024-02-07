@@ -1,5 +1,7 @@
 import React from 'react';
 
+//Styling here needs to be done outside in a different css document at some point
+
 const ImageGallery = ({ images }) => {
     return (
         <div>

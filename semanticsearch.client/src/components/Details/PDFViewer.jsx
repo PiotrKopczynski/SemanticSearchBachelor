@@ -1,5 +1,7 @@
 import React from 'react';
 
+//Styling here needs to be done outside in a different css document at some point
+
 const PDFViewer = ({ pdfUrl }) => {
     return (
         <div style={{ width: '100%', height: '100vh' }}>
