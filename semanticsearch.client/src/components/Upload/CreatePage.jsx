@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Form, Button, Alert } from 'react-bootstrap';
-import { addDocument } from '../services/api';
+import { addDocument } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 
 const CreatePage = () => {
