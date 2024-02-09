@@ -71,7 +71,6 @@ export const getImage = async (id) => {
 
 export const addImage = async (imageData) => {
     try {
-        // Create a FormData object with the base64 image data
         const formData = new FormData();
         formData.append('image', formData);
 
