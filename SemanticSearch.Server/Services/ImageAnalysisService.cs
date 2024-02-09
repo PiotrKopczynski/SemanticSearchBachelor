@@ -1,51 +1,37 @@
 ﻿using Azure.AI.Vision.ImageAnalysis;
-using Azure.Identity;
 using Azure;
 
 namespace SemanticSearch.Server.Services
 {
     public class ImageAnalysisService : IImageAnalysisService
     {
-        private readonly IKeyVaultService _keyVaultService;
         private readonly ILogger<ImageAnalysisService> _logger;
-        private string? _apiKey;
+        private readonly string? _apiKey;
         private readonly string? _apiEndpoint;
-        private ImageAnalysisClient? _ocrClient;
+        private readonly ImageAnalysisClient _ocrClient;
 
-        public ImageAnalysisService(ILogger<ImageAnalysisService> logger, IConfiguration configuration, IKeyVaultService keyVaultService)
+        public ImageAnalysisService(ILogger<ImageAnalysisService> logger, IConfiguration configuration)
         {
             _logger = logger;
-            _keyVaultService = keyVaultService;
-            _apiKey = null;
-            _ocrClient = null;
+            _apiKey = configuration["ImageAnalysis:APIKey"];
+            _apiEndpoint = configuration["ImageAnalysis:Url"];
 
-            var url = configuration["ImageAnalysis:Url"];
-            if (url != null)
-            {
-                _apiEndpoint = url;
-                _logger.LogInformation("Successfully found the configuration 'ImageAnalysis:Url'");
+            if (_apiKey != null && _apiEndpoint != null) {
+                try
+                {
+                    // Try to create a client towards the ImageAnalysis API
+                    _ocrClient = new ImageAnalysisClient(new Uri(_apiEndpoint), new AzureKeyCredential(_apiKey));
+                    _logger.LogInformation("Successfully created the ImageAnalysis client");
+                }
+                catch (Exception e)
+                {
+                    throw new InvalidOperationException($"Failed to create the ImageAnalysis client: {e}", e);
+                };
             }
             else
             {
-                throw new InvalidOperationException("Could not find the configuration 'ImageAnalysis:Url'");
-            }
-        }
-
-        public async Task InitImageAnalysisService()
-        {
-            _logger.LogInformation("Trying to fetch the ImageAnalysis API key");
-            _apiKey = await _keyVaultService.GetSecret("OCR-API-Key");
-
-            try
-            {
-                // Try to create a client towards the ImageAnalysis API
-                _ocrClient = new ImageAnalysisClient(new Uri(_apiEndpoint), new AzureKeyCredential(_apiKey));
-                _logger.LogInformation("Successfully created the ImageAnalysis client");
-            }
-            catch (Exception e)
-            {
-                throw new InvalidOperationException($"Failed to create the ImageAnalysis client: {e}", e);
-            };
+                throw new InvalidOperationException("Could not find the configuration 'ImageAnalysis:Url' or 'ImageAnalysis:APIKey'");
+            }            
         }
 
         public async Task<ImageAnalysisResult> PerformOCR()
@@ -65,27 +51,22 @@ namespace SemanticSearch.Server.Services
                 return await Task.FromException<ImageAnalysisResult>(new FileNotFoundException($"The image file could not be found: {e}", e));
             }
 
-            // Check that the ImageAnalysis service has been initialized
-            if (_ocrClient != null)
+            try
             {
-                try
-                {
-                    // Analyzing the image with the ImageAnalysis client
-                    ImageAnalysisResult result = _ocrClient.Analyze(
-                    image,
-                    VisualFeatures.Read,
-                    new ImageAnalysisOptions { GenderNeutralCaption = true });
+                // Analyzing the image with the ImageAnalysis client
+                ImageAnalysisResult result = _ocrClient.Analyze(
+                image,
+                VisualFeatures.Read,
+                new ImageAnalysisOptions { GenderNeutralCaption = true });
 
-                    _logger.LogInformation("Successfully completed OCR on the image");
-                    return await Task.FromResult(result);
-                }
-                catch(Exception e) 
-                {
-                    _logger.LogError("Failed to perform OCR with the ImageAnalysis client");
-                    return await Task.FromException<ImageAnalysisResult>(new HttpRequestException($"Failed to perform OCR with the ImageAnalysis client: {e}", e));
-                }
+                _logger.LogInformation("Successfully completed OCR on the image");
+                return await Task.FromResult(result);
             }
-            else throw new InvalidOperationException("The ImageAnalysis service has not been initialized correctly");
+            catch(Exception e) 
+            {
+                _logger.LogError("Failed to perform OCR with the ImageAnalysis client");
+                return await Task.FromException<ImageAnalysisResult>(new HttpRequestException($"Failed to perform OCR with the ImageAnalysis client: {e}", e));
+            }
         }
     }
 }
