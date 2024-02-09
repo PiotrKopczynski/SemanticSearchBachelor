@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.Helpers;
 using SemanticSearch.Server.Models;
 
 namespace SemanticSearch.Server.Controllers
@@ -10,12 +11,15 @@ namespace SemanticSearch.Server.Controllers
     public class SearchController : ControllerBase
     {
         private readonly ISearchTableRepository _searchTableRepository;
+        private readonly IStopWordFilter _stopWordFilter;
         private readonly ILogger<SearchController> _logger;
 
         public SearchController(ISearchTableRepository searchTableRepository, 
+            IStopWordFilter stopWordFilter,
             ILogger<SearchController> logger)
         {
             _searchTableRepository = searchTableRepository;
+            _stopWordFilter = stopWordFilter;
             _logger = logger;
         }
 
@@ -51,6 +55,19 @@ namespace SemanticSearch.Server.Controllers
             }
             _logger.LogWarning("[SearchController] SearchTable addition failed for the searchtable: {searchTable}", searchTable);
             return BadRequest("SearchTable creation failed");
+        }
+
+        [HttpPost]
+        [Route("TestWordFiltering")]
+        // This endpoint is only used for testing of the stop word filtering methods.
+        public IActionResult FilterStopWords(string text)
+        {
+            var result = _stopWordFilter.FilterStopWords(text);
+            if (result == null)
+            {
+                return BadRequest("Word filtering failed.");
+            }
+            return Ok(result);
         }
     }
 }

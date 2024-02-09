@@ -1,4 +1,5 @@
 using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.Helpers;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
@@ -9,14 +10,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
 
 builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
-/*builder.Services.AddSingleton(serviceProvider =>
-{
-    var keyVaultService = serviceProvider.GetRequiredService<IKeyVaultService>();
-    var connectionString = keyVaultService.GetSecret("Image-Document-storage-key").Result;
-    return new BlobServiceClient(connectionString);
-});*/
-
-// Add HostedService to initialize other services 
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -50,6 +43,10 @@ loggerConfiguration.Filter.ByExcluding(e => e.Properties.TryGetValue("SourceCont
 
 var logger = loggerConfiguration.CreateLogger();
 builder.Logging.AddSerilog(logger);
+
+// Register the StopWordFilter. This is registered as a singleton such that the hashset of
+// stopword gets created only once during the applications lifetime.
+builder.Services.AddSingleton<IStopWordFilter, StopWordFilter>();
 
 var app = builder.Build();
 
