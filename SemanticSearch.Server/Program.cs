@@ -1,5 +1,3 @@
-using Azure.Storage.Blobs;
-using Microsoft.Extensions.DependencyInjection;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Services;
 using Serilog;
@@ -18,10 +16,7 @@ builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
     return new BlobServiceClient(connectionString);
 });*/
 
-builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
-
 // Add HostedService to initialize other services 
-builder.Services.AddHostedService<ServiceInitializer>();
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -30,7 +25,6 @@ builder.Services.AddSwaggerGen();
 // Add the Elasticsearch service
 await builder.Services.AddElasticSearch(builder.Configuration);
 // Add repositories
-builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
 builder.Services.AddScoped<IImageRepository, ImageRepository>();
 builder.Services.AddScoped<ISearchTableRepository, SearchTableRepository>();
 // Add Cors

@@ -4,6 +4,7 @@ using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Models;
 using Azure.AI.Vision.ImageAnalysis;
 using SemanticSearch.Server.Services;
+using iText.Kernel.Pdf;
 
 
 namespace SemanticSearch.Server.Controllers
@@ -32,16 +33,16 @@ namespace SemanticSearch.Server.Controllers
             try
             {
                 var result = await _azureStorageService.GetBlob(id, "images");
-                if (result.Item1 == null || string.IsNullOrEmpty(result.Item2))
+                if (result == null)
                 {
                     return BadRequest("Image retrieval failed");
                 }
                 // Create a FileStream to write the stream data to a file
                 using (var fileStream = System.IO.File.Create("result.png"))
                 {
-                    await result.Item1.CopyToAsync(fileStream);
+                    await result.CopyToAsync(fileStream);
                 }
-                return Ok(result.Item2);
+                return Ok("Upload successful");
             }
             catch (Exception e)
             {
@@ -57,9 +58,10 @@ namespace SemanticSearch.Server.Controllers
             // This method will overwrite an existing blob if the ID matches an existing blob.
             try
             {
-                // TODO: Add code for converting the image to pdf and adding the pdf to the document storage.
-                // TODO: Add code for converting the image text to a searchtable object and store it in the index.
-                
+                // TODO: Add code to the ImageRepository for performing OCR on the image.
+                // TODO: Add code to the ImageRepository for generating the metadata for the image and then storing the metadata and the image.
+                // TODO: Add code to the ImageRepository for converting the image text to a searchtable object and store it in the elasticsearch index.
+
                 //using FileStream stream = new FileStream("test.png", FileMode.Open); This opens a local file.
 
                 // Check the image file.
@@ -78,7 +80,7 @@ namespace SemanticSearch.Server.Controllers
                     // Resetting the memory stream position to the beginning to ensure that the entire content of the stream is sent to the storage.
                     stream.Position = 0;
                     //In the future the id will be obtained from indexing the searchtable
-                    var result = await _azureStorageService.UploadBlob("sgsdgg", title, "images", stream);
+                    var result = await _azureStorageService.UploadBlob("sgsdgg", "images", stream);
                     if (result)
                     {
                         return Ok(result);
@@ -111,9 +113,6 @@ namespace SemanticSearch.Server.Controllers
             // TODO: Add code for deleting the corresponding pdf and searchtable.
             try
             {
-                //For testing
-                id = "sgsdgg";
-
                 if (string.IsNullOrEmpty(id))
                 {
                     return BadRequest("Invalid id");
@@ -135,6 +134,15 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Image deletion failed");
             }
         }
+
+        [HttpGet]
+        [Route("GeneratePdf")]
+        public async Task<PdfDocument>GeneratePdf(string id)
+        {
+            throw new NotImplementedException();
+        }
+
+
         [HttpGet]
         [Route("ScanImage")]
         public async Task<ImageAnalysisResult> ScanImage()

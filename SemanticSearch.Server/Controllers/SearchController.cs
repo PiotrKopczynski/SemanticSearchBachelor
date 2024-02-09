@@ -23,6 +23,8 @@ namespace SemanticSearch.Server.Controllers
         [Route("SearchDocuments")]
         public async Task<IActionResult> SearchDocuments(string? searchString)
         {
+            // TODO: Add pagination of the results.
+            searchString = searchString ?? "";
             var result = await _searchTableRepository.Search(searchString);
             if (result == null)
             {
