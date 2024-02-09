@@ -4,7 +4,6 @@ namespace SemanticSearch.Server.Services
 {
     public interface IImageAnalysisService
     {
-        Task InitImageAnalysisService();
         Task<ImageAnalysisResult> PerformOCR();
     }
 }

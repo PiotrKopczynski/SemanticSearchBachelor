@@ -4,12 +4,10 @@ using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
-using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container
-builder.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
 builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
 
 builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();

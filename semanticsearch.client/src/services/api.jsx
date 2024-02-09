@@ -71,7 +71,11 @@ export const getImage = async (id) => {
 
 export const addImage = async (imageData) => {
     try {
-        const response = await axiosInstance.post('/api/Image/AddImage', imageData);
+        const formData = new FormData();
+        formData.append('image', formData);
+
+        // Send the FormData object to the backend
+        const response = await axiosInstance.post('/api/Image/AddImage', formData);
         return response.data;
     } catch (error) {
         handleError(error);
