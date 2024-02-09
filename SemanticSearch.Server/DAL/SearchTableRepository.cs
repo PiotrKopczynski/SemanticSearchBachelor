@@ -1,32 +1,35 @@
 ﻿using Elasticsearch.Net;
-using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Configuration;
 using Nest;
 using SemanticSearch.Server.Controllers;
 using SemanticSearch.Server.Models;
 
 namespace SemanticSearch.Server.DAL
 {
-    public class DocumentRepository : IDocumentRepository
+    public class SearchTableRepository : ISearchTableRepository
     {
         private readonly IElasticClient _elasticClient;
-        private readonly ILogger<DocumentController> _logger;
-        private readonly string? indexName = "document";
+        private readonly ILogger<SearchTableRepository> _logger;
+        private readonly IConfiguration _configuration;
 
-        public DocumentRepository(IElasticClient elasticClient, ILogger<DocumentController> logger)
+        public SearchTableRepository(IElasticClient elasticClient, 
+            ILogger<SearchTableRepository> logger,
+            IConfiguration configuration)
         {
             _elasticClient = elasticClient;
             _logger = logger;
+            _configuration = configuration;
         }
-        public async Task<ISearchResponse<Document>?> Search(string searchString)
+        public async Task<ISearchResponse<SearchTable>?> Search(string searchString)
         {
-			try
-			{
+            try
+            {
                 if (string.IsNullOrEmpty(searchString))
                 {
                     // TODO: Add handling of an empty searchString
                 }
-                return await _elasticClient.SearchAsync<Document>(s => s
-                    .Index(indexName)
+                return await _elasticClient.SearchAsync<SearchTable>(s => s
+                    .Index(_configuration["ELKConfiguration:searchTableIndex"])
                     .Query(q => q
                         .QueryString(qs => qs // Allows for wildcard searching, meaning that partial matches are also returned
                             .Fields(f => f // Choose which attributes to perform the query on
@@ -36,19 +39,19 @@ namespace SemanticSearch.Server.DAL
                 ))
                     .Size(10)
                     );
-			}
-			catch (Exception e)
-			{
+            }
+            catch (Exception e)
+            {
                 _logger.LogError("[DocumentRepository] Search() failed when SearchAsync() was called. Error message:{Message}", e.Message);
                 return null;
             }
         }
 
-        public async Task<IndexResponse> Add(Document document)
+        public async Task<IndexResponse> AddSearchTable(SearchTable searchTable)
         {
             // TODO: add code for creating a searchTable object from the document.
-            return await _elasticClient.IndexAsync(document, i => i
-            .Index(indexName)
+            return await _elasticClient.IndexAsync(searchTable, i => i
+            .Index(_configuration["ELKConfiguration:searchTableIndex"])
             .OpType(OpType.Index));
             /*
              * Getting the Id of the newly indexed document: indexResponse.Id;

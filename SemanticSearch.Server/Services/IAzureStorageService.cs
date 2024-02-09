@@ -1,0 +1,11 @@
+﻿namespace SemanticSearch.Server.Services
+{
+    public interface IAzureStorageService
+    {
+        Task<Stream?> GetBlob(string blobID, string containerName);
+        Task<List<string>?> GetAllBlobs(string containerName);
+        Task<bool> UploadBlob(string blobID, string containerName, Stream stream);
+        Task<bool> UploadBlobsInBatch(List<(string blobID, Stream stream)> blobs, string containerName);
+        Task<bool> DeleteBlob(string blobID, string containerName);
+    }
+}

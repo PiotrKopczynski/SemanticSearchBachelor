@@ -1,5 +1,4 @@
 using SemanticSearch.Server.DAL;
-using SemanticSearch.Server.Extensions;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
@@ -9,6 +8,16 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container
 builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
 
+builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
+/*builder.Services.AddSingleton(serviceProvider =>
+{
+    var keyVaultService = serviceProvider.GetRequiredService<IKeyVaultService>();
+    var connectionString = keyVaultService.GetSecret("Image-Document-storage-key").Result;
+    return new BlobServiceClient(connectionString);
+});*/
+
+// Add HostedService to initialize other services 
+
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
@@ -16,7 +25,9 @@ builder.Services.AddSwaggerGen();
 // Add the Elasticsearch service
 await builder.Services.AddElasticSearch(builder.Configuration);
 // Add repositories
-builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
+builder.Services.AddScoped<IImageRepository, ImageRepository>();
+builder.Services.AddScoped<ISearchTableRepository, SearchTableRepository>();
+// Add Cors
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(builder =>
