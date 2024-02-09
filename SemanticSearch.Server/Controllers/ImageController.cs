@@ -60,7 +60,7 @@ namespace SemanticSearch.Server.Controllers
                 // TODO: Add code for converting the image to pdf and adding the pdf to the document storage.
                 // TODO: Add code for converting the image text to a searchtable object and store it in the index.
                 
-                //using FileStream stream = new FileStream("test.png", FileMode.Open);
+                //using FileStream stream = new FileStream("test.png", FileMode.Open); This opens a local file.
 
                 // Check the image file.
                 if (image == null || image.Length == 0) 

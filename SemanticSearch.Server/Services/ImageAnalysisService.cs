@@ -9,7 +9,7 @@ namespace SemanticSearch.Server.Services
         private readonly IKeyVaultService _keyVaultService;
         private readonly ILogger<ImageAnalysisService> _logger;
         private string? _apiKey;
-        private readonly string? _apiEndpoint;
+        private readonly string _apiEndpoint;
         private ImageAnalysisClient? _ocrClient;
 
         public ImageAnalysisService(ILogger<ImageAnalysisService> logger, IConfiguration configuration, IKeyVaultService keyVaultService)

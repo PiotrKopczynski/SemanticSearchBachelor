@@ -1,7 +1,6 @@
 using Azure.Storage.Blobs;
 using Microsoft.Extensions.DependencyInjection;
 using SemanticSearch.Server.DAL;
-using SemanticSearch.Server.Extensions;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
@@ -13,12 +12,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IKeyVaultService, KeyVaultService>();
 builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
 
-builder.Services.AddSingleton(serviceProvider =>
+builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
+/*builder.Services.AddSingleton(serviceProvider =>
 {
     var keyVaultService = serviceProvider.GetRequiredService<IKeyVaultService>();
     var connectionString = keyVaultService.GetSecret("Image-Document-storage-key").Result;
     return new BlobServiceClient(connectionString);
-});
+});*/
 
 builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
 
@@ -33,6 +33,9 @@ builder.Services.AddSwaggerGen();
 await builder.Services.AddElasticSearch(builder.Configuration);
 // Add repositories
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
+builder.Services.AddScoped<IImageRepository, ImageRepository>();
+builder.Services.AddScoped<ISearchTableRepository, SearchTableRepository>();
+// Add Cors
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(builder =>

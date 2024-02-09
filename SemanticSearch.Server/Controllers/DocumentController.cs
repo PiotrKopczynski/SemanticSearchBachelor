@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using iText.Kernel.Pdf;
+using Microsoft.AspNetCore.Mvc;
 using Nest;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Models;
@@ -28,16 +29,10 @@ namespace SemanticSearch.Server.Controllers
         }
 
         [HttpPost]
-        [Route("AddDocument")]
-        public async Task<IActionResult> AddDocument([FromBody] Document document)
+        [Route("UploadDocument")]
+        public async Task<IActionResult> UploadDocument([FromBody] PdfDocument document)
         {
-            if (ModelState.IsValid)
-            {
-                var result = await _documentRepository.Add(document);
-                return Ok(result.IsValid);
-            }
-            _logger.LogWarning("[DocumentController] Document addition failed for the document: {document}", document);
-            return BadRequest("Document creation failed");
+            throw new NotImplementedException();
         }
 
         [HttpPatch]

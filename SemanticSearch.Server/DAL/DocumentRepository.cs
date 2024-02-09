@@ -1,63 +1,46 @@
 ﻿using Elasticsearch.Net;
+using iText.Kernel.Pdf;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Nest;
 using SemanticSearch.Server.Controllers;
 using SemanticSearch.Server.Models;
+using SemanticSearch.Server.Services;
 
 namespace SemanticSearch.Server.DAL
 {
     public class DocumentRepository : IDocumentRepository
     {
         private readonly IElasticClient _elasticClient;
+        private readonly IAzureStorageService _azureStorageService;
         private readonly ILogger<DocumentController> _logger;
-        private readonly string? indexName = "document";
 
-        public DocumentRepository(IElasticClient elasticClient, ILogger<DocumentController> logger)
+        public DocumentRepository(IElasticClient elasticClient,
+            IAzureStorageService azureStorageService,
+            ILogger<DocumentController> logger)
         {
             _elasticClient = elasticClient;
+            _azureStorageService = azureStorageService;
             _logger = logger;
         }
-        public async Task<ISearchResponse<Document>?> Search(string searchString)
+
+        public Task<bool> DeleteDocument(string id)
         {
-			try
-			{
-                if (string.IsNullOrEmpty(searchString))
-                {
-                    // TODO: Add handling of an empty searchString
-                }
-                return await _elasticClient.SearchAsync<Document>(s => s
-                    .Index(indexName)
-                    .Query(q => q
-                        .QueryString(qs => qs // Allows for wildcard searching, meaning that partial matches are also returned
-                            .Fields(f => f // Choose which attributes to perform the query on
-                                .Field(f => f.Title, boost: 10) // Boost the score of the Title attribute such that matches are more relevant
-                                .Field(f => f.Text))
-                            .Query($"*{searchString}*")
-                ))
-                    .Size(10)
-                    );
-			}
-			catch (Exception e)
-			{
-                _logger.LogError("[DocumentRepository] Search() failed when SearchAsync() was called. Error message:{Message}", e.Message);
-                return null;
-            }
+            // TODO: Add logic that deletes the pdf from the blob storage and the corresponding
+            // searchtable from the elasticsearch index.
+            throw new NotImplementedException();
         }
 
-        public async Task<IndexResponse> Add(Document document)
+        public Task<PdfDocument> GetDocument(string id, bool getPreviousVersions)
         {
-            // TODO: add code for creating a searchTable object from the document.
-            return await _elasticClient.IndexAsync(document, i => i
-            .Index(indexName)
-            .OpType(OpType.Index));
-            /*
-             * Getting the Id of the newly indexed document: indexResponse.Id;
-             * 
-             * Setting the Id of a document about to be indexed:
-             * var indexResponse = await _elasticClient.IndexDocumentAsync(document, idx => idx
-                    .Index("your_index_name")  // specify your index name
-                    .Id("your_desired_id")
-             */
+            // TODO: Add logic for getting a document(eventually also its previous versions), and by it's id.
+            throw new NotImplementedException();
+        }
+
+        public Task<IndexResponse> UploadDocument(PdfDocument document)
+        {
+            // TODO: Add logic for getting the text from the pdf, filter it and then upload the
+            // document into the blob storage and the searchtable into the elasticsearch index.
+            throw new NotImplementedException();
         }
     }
 }

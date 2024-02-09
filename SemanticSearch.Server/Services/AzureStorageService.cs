@@ -9,12 +9,14 @@ namespace SemanticSearch.Server.Services
     public class AzureStorageService : IAzureStorageService
     {
         private BlobServiceClient _blobServiceClient;
-        private readonly ILogger<ImageAnalysisService> _logger;
+        private readonly ILogger<ImageAnalysisService> _logger; 
         private readonly string _metadataKey = "Title";
 
-        public AzureStorageService(BlobServiceClient blobServiceClient, ILogger<ImageAnalysisService> logger)
+        public AzureStorageService(IConfiguration configuration,
+            ILogger<ImageAnalysisService> logger)
         {
-            _blobServiceClient = blobServiceClient;
+            var connectionString = configuration["AzureBlobStorage:connectionString"];
+            _blobServiceClient = new BlobServiceClient(connectionString);
             _logger = logger;
         }
 
