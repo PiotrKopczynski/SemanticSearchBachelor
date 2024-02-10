@@ -3,6 +3,6 @@
     public interface IStopWordFilter
     {
         void ReadStopWords(string file);
-        string? FilterStopWords(string inputText);
+        string FilterStopWords(string inputText);
     }
 }

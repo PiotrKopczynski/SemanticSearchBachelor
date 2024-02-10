@@ -31,11 +31,12 @@ namespace SemanticSearch.Server.Helpers
             }
         }
 
-        public string? FilterStopWords(string inputText)
+        public string FilterStopWords(string inputText)
         {
             if (_stopWordSet == null)
             {
-                _logger.LogError("[StopWordFiltering] The HashSet containing the stop words is null.");
+                _logger.LogWarning("[StopWordFiltering] The HashSet containing the stop words is null.");
+                return inputText;
             }
             try
             {
@@ -57,7 +58,7 @@ namespace SemanticSearch.Server.Helpers
             catch (Exception e)
             {
                 _logger.LogError("[StopWordFiltering] FilterStopWords failed. Error message: {Message}", e.Message);
-                return null;
+                return inputText;
             }
         }
 
