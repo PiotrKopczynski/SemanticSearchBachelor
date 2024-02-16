@@ -13,17 +13,17 @@ namespace SemanticSearch.Server.Controllers
     [ApiController]
     public class ImageController: ControllerBase
     {
+        private readonly IImageRepository _imageRepository;
         private readonly ILogger<ImageController> _logger;
-        private readonly IOCRRepository _ocr;
         private readonly IAzureStorageService _azureStorageService;
+        private readonly IImageAnalysisService _imageAnalysisService;
 
-        public ImageController(ILogger<ImageController> logger,
-            IOCRRepository ocr,
-            IAzureStorageService azureStorageService)
+        public ImageController(ILogger<ImageController> logger, IAzureStorageService azureStorageService, IImageRepository imageRepository, IImageAnalysisService imageAnalysisService)
         {
+            _imageRepository = imageRepository;
             _logger = logger;
-            _ocr = ocr;
             _azureStorageService = azureStorageService;
+            _imageAnalysisService = imageAnalysisService;
         }
 
         [HttpGet]
@@ -147,9 +147,8 @@ namespace SemanticSearch.Server.Controllers
         [Route("ScanImage")]
         public async Task<ImageAnalysisResult> ScanImage()
         {
-            _logger.LogInformation("Starting the process of scanning an image for text");
-            ImageAnalysisResult result = await _ocr.ScanImage();
-            _logger.LogInformation("Scanning of image completed succesfully");
+            var result = await _imageAnalysisService.PerformOCR();
+            _imageRepository.convertOCRToPDF(result);
             return result;
         }
     }

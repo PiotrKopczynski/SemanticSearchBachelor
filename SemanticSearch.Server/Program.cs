@@ -30,7 +30,6 @@ builder.Services.AddCors(options =>
 });
 
 // Add repositories
-builder.Services.AddScoped<IOCRRepository, OCRRepository>();
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()

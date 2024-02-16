@@ -363,3 +363,4 @@ FodyWeavers.xsd
 
 # Not to push our secrets
 appsettings*.json
+/SemanticSearch.Server/appsettings.json

@@ -1,9 +1,123 @@
-﻿using Azure.Storage.Blobs;
-using SemanticSearch.Server.Controllers;
+﻿using Azure.AI.Vision.ImageAnalysis;
+using iText.Kernel.Geom;
+using iText.Kernel.Pdf;
+using iText.Layout;
+using iText.Layout.Element;
 
 namespace SemanticSearch.Server.DAL
 {
     public class ImageRepository : IImageRepository
     {
+        private readonly ILogger _logger;
+
+        public ImageRepository(ILogger<ImageRepository> logger)
+        {
+            _logger = logger;
+        }
+        public void convertOCRToPDF(ImageAnalysisResult ocrResult)
+        {
+            // Read in the image and find the DPI. Later on we should be able to work directly on an image file that is provided to this function
+            double? verticalDPI;
+            double? horizontalDPI;
+            using (SixLabors.ImageSharp.Image image = SixLabors.ImageSharp.Image.Load("test1.png"))
+            {
+                if (image.Metadata.ResolutionUnits == SixLabors.ImageSharp.Metadata.PixelResolutionUnit.PixelsPerMeter)
+                {
+                    // Convert the resolution in pixels per meter to DPI
+                    verticalDPI = image.Metadata.VerticalResolution / 39.37;
+                    horizontalDPI = image.Metadata.HorizontalResolution / 39.37;
+                }
+                else if (image.Metadata.ResolutionUnits == SixLabors.ImageSharp.Metadata.PixelResolutionUnit.PixelsPerCentimeter)
+                {
+                    // Convert the resolution in pixels per centimeters to DPI
+                    verticalDPI = image.Metadata.VerticalResolution * 2.54;
+                    horizontalDPI = image.Metadata.HorizontalResolution * 2.54;
+                }
+                else if (image.Metadata.ResolutionUnits == SixLabors.ImageSharp.Metadata.PixelResolutionUnit.AspectRatio)
+                {
+                    // In this case we dont know the DPI of the image, we therefore set a default DPI as a best effort
+                    // We dont care about aspect ratio as we use the height and width of the image to create the PDF size
+                    verticalDPI = 300;
+                    horizontalDPI = 300;
+                    _logger.LogWarning("Used default DPI for image as we could not get the resolution of an image");
+                }
+                else
+                {
+                    // In this case we should already have the resolution in DPI
+                    verticalDPI = image.Metadata.VerticalResolution;
+                    horizontalDPI = image.Metadata.HorizontalResolution;
+                }
+            }
+
+            float height;
+            float width;
+
+            // Use the DPIs to calculate a height and width in points for the pdf
+            // First take height and width divided by DPIs to calculate size in inches,
+            // then multiply the size in inches by 72 to get size in points
+            if (verticalDPI == 0 || horizontalDPI == 0)
+            {
+                // If the metadata for the image has an invalid DPI, then we set DPI to a default of 300
+                height = ocrResult.Metadata.Height / 300f * 72;
+                width = ocrResult.Metadata.Width / 300f * 72;
+            } 
+            else
+            {
+                height = ocrResult.Metadata.Height / (float)verticalDPI * 72;
+                width = ocrResult.Metadata.Width / (float)horizontalDPI * 72;
+            }
+
+            // Generate a PDF document with a canvas to place text on. The PDF has the same format as the scanned image
+            var writer = new PdfWriter("test1.pdf");
+            var pdf = new PdfDocument(writer);
+            var page = pdf.AddNewPage(new PageSize(width, height));
+            var document = new Document(pdf);
+            var canvas = new Canvas(page, page.GetPageSize());
+
+            if (ocrResult.Read.Blocks.Count > 0)
+            {
+                // All the scanned text is currently returned in a single block
+                var textBlock = ocrResult.Read.Blocks[0];
+                // Loop through all the textlines 
+                for (int i = 0; i < textBlock.Lines.Count; i++)
+                {
+                    float averageBot = (float)(textBlock.Lines[i].BoundingPolygon[2].Y + textBlock.Lines[i].BoundingPolygon[3].Y) / 2;
+                    float averageTop = (float)(textBlock.Lines[i].BoundingPolygon[0].Y + textBlock.Lines[i].BoundingPolygon[1].Y) / 2;
+                    // TODO: Sometimes the font size varies small amounts between text that should be the same size
+                    // Calculate the height in points of the boundinpolygon by dividing height in pixels by vertical DPI, then multiplying it by 72
+                    // The boundingpolygon height seems to have some padding, so we divide it by 1.5 to get an appropriate font size
+                    Paragraph paragraph = new Paragraph().SetFontSize((averageBot - averageTop) / (float)verticalDPI * 48);
+
+                    foreach (var word in textBlock.Lines[i].Words)
+                    {
+                        if (word.Confidence > 0.8)
+                        {
+                            paragraph.Add($"{word.Text} ");
+                        }
+                        // Use "*" to warn about low confidence of a word
+                        else if (word.Confidence > 0.5)
+                        {
+                            paragraph.Add($"{word.Text}(*) ");
+                        }
+                        else
+                        {
+                            paragraph.Add($"{word.Text}(**) ");
+                        }
+                    }
+                    // Add the textline at the same position in the PDF as it was in the image. Convert y-coordinates from image grid to PDF grid,
+                    // since image has (0,0) at top left corner while PDF has (0,0) at bottom left corner. Also convert coordinates to points
+                    canvas.Add(paragraph.SetFixedPosition(textBlock.Lines[i].BoundingPolygon[3].X / (float)horizontalDPI * 72, height - textBlock.Lines[i].BoundingPolygon[3].Y / (float)verticalDPI * 72, width));
+                }
+                canvas.Close();
+                document.Close();
+            }
+            else
+            {
+                // TODO: Return an exception or empty PDF here
+                _logger.LogError("The OCR result did not contain any text");
+                canvas.Close();
+                document.Close();
+            }
+        }
     }
 }

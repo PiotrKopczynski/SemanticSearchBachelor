@@ -16,7 +16,8 @@ namespace SemanticSearch.Server.Services
             _apiKey = configuration["ImageAnalysis:APIKey"];
             _apiEndpoint = configuration["ImageAnalysis:Url"];
 
-            if (_apiKey != null && _apiEndpoint != null) {
+            if (_apiKey != null && _apiEndpoint != null)
+            {
                 try
                 {
                     // Try to create a client towards the ImageAnalysis API
@@ -31,7 +32,7 @@ namespace SemanticSearch.Server.Services
             else
             {
                 throw new InvalidOperationException("Could not find the configuration 'ImageAnalysis:Url' or 'ImageAnalysis:APIKey'");
-            }            
+            }
         }
 
         public async Task<ImageAnalysisResult> PerformOCR()
@@ -45,7 +46,7 @@ namespace SemanticSearch.Server.Services
                 using FileStream stream = new FileStream("test.png", FileMode.Open);
                 image = BinaryData.FromStream(stream);
             }
-            catch(Exception e)
+            catch (Exception e)
             {
                 _logger.LogError("Image file to perform OCR on was not found");
                 return await Task.FromException<ImageAnalysisResult>(new FileNotFoundException($"The image file could not be found: {e}", e));
@@ -62,7 +63,7 @@ namespace SemanticSearch.Server.Services
                 _logger.LogInformation("Successfully completed OCR on the image");
                 return await Task.FromResult(result);
             }
-            catch(Exception e) 
+            catch (Exception e)
             {
                 _logger.LogError("Failed to perform OCR with the ImageAnalysis client");
                 return await Task.FromException<ImageAnalysisResult>(new HttpRequestException($"Failed to perform OCR with the ImageAnalysis client: {e}", e));
@@ -70,3 +71,4 @@ namespace SemanticSearch.Server.Services
         }
     }
 }
+
