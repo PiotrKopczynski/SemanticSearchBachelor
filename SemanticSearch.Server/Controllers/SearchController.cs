@@ -28,7 +28,15 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> SearchDocuments(string? searchString)
         {
             // TODO: Add pagination of the results.
-            searchString = searchString ?? "";
+
+            // Check if searchString is null or empty
+            if (string.IsNullOrEmpty(searchString))
+            {
+                _logger.LogError("[SearchController] Search string is null or empty.");
+                return BadRequest(); // Return BadRequest without message
+            }
+
+            // Perform the search
             var result = await _searchTableRepository.Search(searchString);
             if (result == null)
             {
