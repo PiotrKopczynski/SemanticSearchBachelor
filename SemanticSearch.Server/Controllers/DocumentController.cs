@@ -78,15 +78,18 @@ namespace SemanticSearch.Server.Controllers
 
                   string title = entityPropertyDictionary["document"]["title"]
 
-                  SearchTable searchTable = new SearchTable(filteredText, title);
+                  Guid uuid = Guid.NewGuid();
+
+                  SearchTable searchTable = new SearchTable(uuid, filteredText, title);
             
                   var result = await _searchTableRepository.AddSearchTable(searchTable);
                   var id = result.Id;
+                  Add id to documentProperties
                   
                     
 
                   await _azureStorageService.UploadBlob(id, docuementStream);
-
+                  documentProperties["id"] = uuid;
                   await _metadataRepository("document", documentProperties);
                   await Create the edges inside the documentEdges dictionary.
                   
@@ -193,7 +196,8 @@ namespace SemanticSearch.Server.Controllers
             // Endpoint for testing the creation of a vertex
             try
             {
-                return Ok(await _metadataRepository.CreateVertex(label, properties));
+                await _metadataRepository.CreateVertex(label, properties);
+                return Ok("success!");
             }
             catch (Exception e)
             {
