@@ -1,0 +1,205 @@
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.Models;
+using Azure.AI.Vision.ImageAnalysis;
+using SemanticSearch.Server.Services;
+using iText.Kernel.Pdf;
+using SemanticSearch.Server.DTO;
+
+
+namespace SemanticSearch.Server.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class DocumentController: ControllerBase
+    {
+        private readonly IDocumentRepository _documentRepository;
+        private readonly ILogger<DocumentController> _logger;
+        private readonly IAzureStorageService _azureStorageService;
+        private readonly IImageAnalysisService _imageAnalysisService;
+        private readonly IMetadataRepository _metadataRepository;
+
+        public DocumentController(ILogger<DocumentController> logger,
+            IAzureStorageService azureStorageService,
+            IDocumentRepository imageRepository,
+            IImageAnalysisService imageAnalysisService,
+            IMetadataRepository metadataRepository)
+        {
+            _documentRepository = imageRepository;
+            _logger = logger;
+            _azureStorageService = azureStorageService;
+            _imageAnalysisService = imageAnalysisService;
+            _metadataRepository = metadataRepository;
+        }
+
+        [HttpGet]
+        [Route("GetDocument")]
+        public async Task<IActionResult> GetDocument(string id)
+        {
+            try
+            {
+                var result = await _azureStorageService.GetBlob(id, "images");
+                if (result == null)
+                {
+                    return BadRequest("Image retrieval failed");
+                }
+                // Create a FileStream to write the stream data to a file
+                using (var fileStream = System.IO.File.Create("result.png"))
+                {
+                    await result.CopyToAsync(fileStream);
+                }
+                return Ok("Upload successful");
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ImageController] Image retrieval failed for the image. Error message: {Message}", e.Message);
+                return BadRequest("Image retrieval failed with an exception");
+            }
+        }
+
+
+
+        [HttpPost]
+        [Route("UploadDocument")]
+        public async Task<IActionResult> UploadDocument(IFormFile document, [FromBody] UploadDocumentInputDTO uploadDocumentInputDTO)
+        {
+            throw new NotImplementedException();
+            // This method will overwrite an existing blob if the ID matches an existing blob.
+            /*/
+            try
+            {
+
+                /* if ("image" in document.ContentTyoe) ? documentProperties["isTextDocument"] = false : documentProperties["isTextDocument"] = true;
+
+                  string text = ExtractTextFrom(document);
+
+                  string filteredText = FilterStopWords(document);
+
+                  string title = entityPropertyDictionary["document"]["title"]
+
+                  SearchTable searchTable = new SearchTable(filteredText, title);
+            
+                  var result = await _searchTableRepository.AddSearchTable(searchTable);
+                  var id = result.Id;
+                  
+                    
+
+                  await _azureStorageService.UploadBlob(id, docuementStream);
+
+                  await _metadataRepository("document", documentProperties);
+                  await Create the edges inside the documentEdges dictionary.
+                  
+                  Add error handling
+                  Add database rollbacks in case of errors
+                 }
+                */
+
+            /*
+            //using FileStream stream = new FileStream("test.png", FileMode.Open); This opens a local file.
+
+            // Check the image file.
+            if (image == null || image.Length == 0) 
+            {
+                return BadRequest("No image was provided.");
+            }
+            if (string.IsNullOrEmpty(title))
+            {
+                return BadRequest("Invalid title.");
+            }
+            // Using defines a scope for disposable objects.
+            using (var stream = new MemoryStream())
+            {
+                await image.CopyToAsync(stream);
+                // Resetting the memory stream position to the beginning to ensure that the entire content of the stream is sent to the storage.
+                stream.Position = 0;
+                //In the future the id will be obtained from indexing the searchtable
+                var result = await _azureStorageService.UploadBlob("sgsdgg", "images", stream);
+                if (result)
+                {
+                    return Ok(result);
+                }
+                else
+                {
+                    return BadRequest("Image upload failed");
+                }
+            }
+
+        }
+        catch (Exception e)
+        {
+            _logger.LogError("[ImageController] Image addition failed for the image. Error message: {Message}", e.Message);
+            return BadRequest("Image upload resulted in an exception.");
+        }*/
+        }
+
+        [HttpPatch]
+        [Route("UpdateDocument")]
+        public async Task<IActionResult> UpdateDocument(string id)
+        {
+            throw new NotImplementedException();
+        }
+
+        [HttpDelete]
+        [Route("DeleteDocument")]
+        public async Task<IActionResult> DeleteDocument(string id)
+        {
+            // TODO: Add code for deleting the corresponding pdf and searchtable.
+            try
+            {
+                if (string.IsNullOrEmpty(id))
+                {
+                    return BadRequest("Invalid id");
+                }
+                var result = await _azureStorageService.DeleteBlob(id, "images");
+                if (result)
+                {
+                    return Ok(result);
+                }
+                else
+                {
+                    return BadRequest("Image deletion failed");
+                }
+
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ImageController] Image deletion failed for the id: {id}. Error message: {Message}", id, e.Message);
+                return BadRequest("Image deletion failed");
+            }
+        }
+
+        [HttpGet]
+        [Route("GeneratePdf")]
+        public async Task<PdfDocument>GeneratePdf(string id)
+        {
+            throw new NotImplementedException();
+        }
+
+
+        [HttpGet]
+        [Route("ScanImage")]
+        public async Task<ImageAnalysisResult> ScanImage()
+        {
+            var result = await _imageAnalysisService.PerformOCR();
+            _documentRepository.convertOCRToPDF(result);
+            return result;
+        }
+
+        [HttpPost]
+        [Route("TestVertexCreation")]
+        public async Task<IActionResult> TestVertexCreation(string label, [FromBody] Dictionary<string, object> properties)
+        {
+            // Endpoint for testing the creation of a vertex
+            try
+            {
+                return Ok(await _metadataRepository.CreateVertex(label, properties));
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ImageController] Vertex creation failed for the label: {label}, properties: {properties}. Error message: {Message}", label, properties, e.Message);
+                return BadRequest("Vertex addition resulted in an exception.");
+            }
+        }
+    }
+}

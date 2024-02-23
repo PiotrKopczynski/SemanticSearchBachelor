@@ -2,7 +2,7 @@
 
 namespace SemanticSearch.Server.DAL
 {
-    public interface IImageRepository
+    public interface IDocumentRepository
     {
         public void convertOCRToPDF(ImageAnalysisResult text);
     }

@@ -6,11 +6,11 @@ using iText.Layout.Element;
 
 namespace SemanticSearch.Server.DAL
 {
-    public class ImageRepository : IImageRepository
+    public class DocumentRepository : IDocumentRepository
     {
-        private readonly ILogger _logger;
+        private readonly ILogger<DocumentRepository> _logger;
 
-        public ImageRepository(ILogger<ImageRepository> logger)
+        public DocumentRepository(ILogger<DocumentRepository> logger)
         {
             _logger = logger;
         }

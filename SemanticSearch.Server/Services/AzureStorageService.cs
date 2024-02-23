@@ -29,20 +29,6 @@ namespace SemanticSearch.Server.Services
                 // Client that allows the access to the file using the file name.
                 var blobClient = containerClient.GetBlobClient(blobID);
 
-                /*
-                // Retrieve the metadata of the blob.
-                var properties = await blobClient.GetPropertiesAsync();
-                // Check if the blob has a key value pair with the correct name.
-                if(properties.Value.Metadata.TryGetValue(_metadataKey, out string? blobName)) 
-                { 
-                    var blobStream = await blobClient.OpenReadAsync();
-                    return (blobStream, blobName);
-                }
-                _logger.LogWarning("[AzureStorageService] GetBlob() returned nothing for blobName: {blobName}," +
-                    " containerName: {containerName}.", blobID, containerName);
-                return (null,null);
-                */
-
                 var result = await blobClient.OpenReadAsync();
 
                 if (result == null || result.Length == 0)

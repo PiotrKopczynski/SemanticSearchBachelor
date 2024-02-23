@@ -11,13 +11,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="itext7" Version="8.0.3" />
+    <PackageReference Include="Gremlin.Net" Version="3.7.1" />
     <PackageReference Include="Microsoft.AspNetCore.Cors" Version="2.2.0" />
     <PackageReference Include="Azure.Storage.Blobs" Version="12.19.1" />
     <PackageReference Include="Elastic.Clients.Elasticsearch" Version="8.12.0" />
 	  <PackageReference Include="Azure.AI.Vision.ImageAnalysis" Version="1.0.0-beta.1" />
 	  <PackageReference Include="Azure.Identity" Version="1.10.4" />
-	  <PackageReference Include="Azure.Security.KeyVault.Secrets" Version="4.6.0-beta.2" />
 	  <PackageReference Include="itext7" Version="8.0.3" />
 	  <PackageReference Include="itext7.bouncy-castle-adapter" Version="8.0.3" />
     <PackageReference Include="Microsoft.AspNetCore.SpaProxy">
@@ -33,10 +32,6 @@
     <ProjectReference Include="..\semanticsearch.client\semanticsearch.client.esproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="DTO\" />
   </ItemGroup>
 
 </Project>
