@@ -1,19 +1,110 @@
-﻿using Azure.AI.Vision.ImageAnalysis;
+﻿using Aspose.Words;
+using Azure.AI.Vision.ImageAnalysis;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
+using iText.Kernel.Pdf.Canvas.Parser;
+using iText.Kernel.Pdf.Canvas.Parser.Listener;
 using iText.Layout;
-using iText.Layout.Element;
 
-namespace SemanticSearch.Server.DAL
+namespace SemanticSearch.Server.Services
 {
-    public class DocumentRepository : IDocumentRepository
+    public class DocumentService : IDocumentService
     {
-        private readonly ILogger<DocumentRepository> _logger;
-
-        public DocumentRepository(ILogger<DocumentRepository> logger)
+        private readonly ILogger<DocumentService> _logger;
+        private readonly IImageAnalysisService _imageAnalysisService;
+        public DocumentService(ILogger<DocumentService> logger, IImageAnalysisService imageAnalysisService)
         {
             _logger = logger;
+            _imageAnalysisService = imageAnalysisService;
         }
+
+        public async Task<string> textFromDocument(IFormFile document)
+        {
+            string textResult = string.Empty;
+
+            // Extract text based on the document type
+            switch (document.ContentType.ToLower())
+            {
+                case "image/png" or "image/jpeg":
+                    try
+                    {
+                        var ocrResult = await _imageAnalysisService.PerformOCR(document);
+                        if (ocrResult.Read.Blocks.Count > 0)
+                        {
+                            // All the scanned text is currently returned in a single block
+                            foreach (var line in ocrResult.Read.Blocks[0].Lines)
+                            {
+                                textResult += " " + line.Text;
+                            }
+                        }
+                        else
+                        {
+                            _logger.LogError("[DocumentService] In textFromDoucment(), the OCR result did not contain any text");
+                        }
+                    }
+                    catch (Exception e) {
+                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to perform OCR on the document: {e}", e.Message);
+                        return await Task.FromException<string>(new IOException($"Failed to perform OCR on the document: {e.Message}"));
+                    }
+                        break;
+
+                case "application/pdf":
+                    try
+                    {
+                        using Stream stream = document.OpenReadStream();
+                        using var pdf = new PdfDocument(new PdfReader(stream));
+                        var strat = new LocationTextExtractionStrategy();
+
+                        for (int i = 0; i < pdf.GetNumberOfPages(); i++)
+                        {
+                            textResult += PdfTextExtractor.GetTextFromPage(pdf.GetPage(i), strat);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the PDF document: {e}", e.Message);
+                        return await Task.FromException<string>(new IOException($"Failed to read the uploaded PDF document: {e.Message}"));
+                    }
+                    break;
+
+                // Handles .doc and .docx word documents
+                case "application/msword" or "application /vnd.openxmlformats-officedocument.wordprocessingml.document":
+                    try
+                    {
+                        using Stream stream = document.OpenReadStream();
+                        var doc = new Aspose.Words.Document(stream);
+                        textResult += doc.ToString(SaveFormat.Text);
+                    }
+                    catch (Exception e) {
+                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the MS Word document: {e}", e.Message);
+                        return await Task.FromException<string>(new IOException($"Failed to read the uploaded MS Word document: {e.Message}"));
+                    }
+                    break;
+
+                case "text/plain":
+                    try
+                    {
+                        using Stream stream = document.OpenReadStream();
+                        using var reader = new StreamReader(stream);
+                        while (!reader.EndOfStream)
+                        {
+                            textResult += reader.ReadLine();
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the plain text document: {e}", e.Message);
+                        return await Task.FromException<string>(new IOException($"Failed to read the uploaded plain text document: {e.Message}"));
+                    }
+                    break;
+
+                default:
+                    _logger.LogError("[DocumentService] The document type provided for textFromDocument() is not supported");
+                    return await Task.FromException<string>(new InvalidOperationException("The document type provided is not supported"));
+        }
+            return textResult;
+        }
+
         public void convertOCRToPDF(ImageAnalysisResult ocrResult)
         {
             // Read in the image and find the DPI. Later on we should be able to work directly on an image file that is provided to this function
@@ -39,7 +130,7 @@ namespace SemanticSearch.Server.DAL
                     // We dont care about aspect ratio as we use the height and width of the image to create the PDF size
                     verticalDPI = 300;
                     horizontalDPI = 300;
-                    _logger.LogWarning("Used default DPI for image as we could not get the resolution of an image");
+                    _logger.LogWarning("[DocumentService] Used default DPI for image as we could not get the resolution of an image");
                 }
                 else
                 {
@@ -60,7 +151,7 @@ namespace SemanticSearch.Server.DAL
                 // If the metadata for the image has an invalid DPI, then we set DPI to a default of 300
                 height = ocrResult.Metadata.Height / 300f * 72;
                 width = ocrResult.Metadata.Width / 300f * 72;
-            } 
+            }
             else
             {
                 height = ocrResult.Metadata.Height / (float)verticalDPI * 72;
@@ -71,7 +162,7 @@ namespace SemanticSearch.Server.DAL
             var writer = new PdfWriter("test1.pdf");
             var pdf = new PdfDocument(writer);
             var page = pdf.AddNewPage(new PageSize(width, height));
-            var document = new Document(pdf);
+            var document = new iText.Layout.Document(pdf);
             var canvas = new Canvas(page, page.GetPageSize());
 
             if (ocrResult.Read.Blocks.Count > 0)
@@ -86,7 +177,7 @@ namespace SemanticSearch.Server.DAL
                     // TODO: Sometimes the font size varies small amounts between text that should be the same size
                     // Calculate the height in points of the boundinpolygon by dividing height in pixels by vertical DPI, then multiplying it by 72
                     // The boundingpolygon height seems to have some padding, so we divide it by 1.5 to get an appropriate font size
-                    Paragraph paragraph = new Paragraph().SetFontSize((averageBot - averageTop) / (float)verticalDPI * 48);
+                    iText.Layout.Element.Paragraph paragraph = new iText.Layout.Element.Paragraph().SetFontSize((averageBot - averageTop) / (float)verticalDPI * 48);
 
                     foreach (var word in textBlock.Lines[i].Words)
                     {
@@ -114,7 +205,7 @@ namespace SemanticSearch.Server.DAL
             else
             {
                 // TODO: Return an exception or empty PDF here
-                _logger.LogError("The OCR result did not contain any text");
+                _logger.LogError("[DocumentService] The OCR result did not contain any text");
                 canvas.Close();
                 document.Close();
             }

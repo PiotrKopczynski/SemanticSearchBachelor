@@ -2,10 +2,10 @@
 using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Models;
-using Azure.AI.Vision.ImageAnalysis;
 using SemanticSearch.Server.Services;
 using iText.Kernel.Pdf;
 using SemanticSearch.Server.DTO;
+using Elastic.Clients.Elasticsearch.Core.Get;
 
 
 namespace SemanticSearch.Server.Controllers
@@ -14,23 +14,20 @@ namespace SemanticSearch.Server.Controllers
     [ApiController]
     public class DocumentController: ControllerBase
     {
-        private readonly IDocumentRepository _documentRepository;
         private readonly ILogger<DocumentController> _logger;
         private readonly IAzureStorageService _azureStorageService;
-        private readonly IImageAnalysisService _imageAnalysisService;
         private readonly IMetadataRepository _metadataRepository;
+        private readonly IDocumentService _documentService;
 
         public DocumentController(ILogger<DocumentController> logger,
             IAzureStorageService azureStorageService,
-            IDocumentRepository imageRepository,
-            IImageAnalysisService imageAnalysisService,
-            IMetadataRepository metadataRepository)
+            IMetadataRepository metadataRepository,
+            IDocumentService documentService)
         {
-            _documentRepository = imageRepository;
             _logger = logger;
             _azureStorageService = azureStorageService;
-            _imageAnalysisService = imageAnalysisService;
             _metadataRepository = metadataRepository;
+            _documentService = documentService;
         }
 
         [HttpGet]
@@ -64,6 +61,37 @@ namespace SemanticSearch.Server.Controllers
         [Route("UploadDocument")]
         public async Task<IActionResult> UploadDocument(IFormFile document, [FromBody] UploadDocumentInputDTO uploadDocumentInputDTO)
         {
+            if (document == null)
+            {
+                _logger.LogError("[DocumentController] The uploaded document is null");
+                return BadRequest("The uploaded document is null");
+            }
+
+            // Set a max size for uploaded documents. The max size is currently the same as the max size for a MS word document
+            if (document.Length > 536870912)
+            {
+                _logger.LogError("[DocumentController] The uploaded document is too large");
+                return BadRequest("The uploaded document is too large");
+            }
+
+            // TODO: Maybe check the uploaded file for embedded scripts?
+
+            try
+            {
+                string text = await _documentService.textFromDocument(document);
+
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    _logger.LogError("[DocumentController] Could not find any text in the provided document");
+                    return BadRequest("Could not find any text in the provided document");
+                }
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[DocumentController] textFromDocument() returned an exception: {e}", e.Message);
+                return BadRequest($"Failed to read any text from the document {e.Message}");
+            }
+
             throw new NotImplementedException();
             // This method will overwrite an existing blob if the ID matches an existing blob.
             /*/
@@ -174,16 +202,6 @@ namespace SemanticSearch.Server.Controllers
         public async Task<PdfDocument>GeneratePdf(string id)
         {
             throw new NotImplementedException();
-        }
-
-
-        [HttpGet]
-        [Route("ScanImage")]
-        public async Task<ImageAnalysisResult> ScanImage()
-        {
-            var result = await _imageAnalysisService.PerformOCR();
-            _documentRepository.convertOCRToPDF(result);
-            return result;
         }
 
         [HttpPost]

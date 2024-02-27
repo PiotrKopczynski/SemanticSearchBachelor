@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspose.Words" Version="24.2.0" />
     <PackageReference Include="Gremlin.Net" Version="3.7.1" />
     <PackageReference Include="Microsoft.AspNetCore.Cors" Version="2.2.0" />
     <PackageReference Include="Azure.Storage.Blobs" Version="12.19.1" />
