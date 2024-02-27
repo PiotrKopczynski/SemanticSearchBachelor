@@ -83,13 +83,14 @@ namespace SemanticSearch.Server.DAL
            
         }
 
-        /*public async Task<bool> VertexExistsByIdAndLabel(object id, string label)
+        public async Task<bool> VertexExistsByIdAndLabel(object id, string label)
+            // Function checks whether 
             // Include label for better query performance
         {
             var query = $"g.V('{label}').has('id', '{id}')";
             var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
             return (result == null || result.FirstOrDefault() == null) ? false : true;
-        }*/
+        }
 
         public async Task<ResultSet<dynamic>?> CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
         // In this method, the vertex label is included for more efficient lookup. If the query did not execute but the database
