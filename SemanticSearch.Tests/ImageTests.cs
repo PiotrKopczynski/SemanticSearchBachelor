@@ -18,10 +18,14 @@ namespace SemanticSearch.Tests
             // Create mock dependencies
             var searchTableRepositoryMock = new Mock<ISearchTableRepository>();
             var stopWordFilterMock = new Mock<IStopWordFilter>();
+            var metaDataRepositoryMock = new Mock<IMetadataRepository>();
             var loggerMock = new Mock<ILogger<SearchController>>();
 
             // Create instance of SearchController with mock dependencies
-            _controller = new SearchController(searchTableRepositoryMock.Object, stopWordFilterMock.Object, loggerMock.Object);
+            _controller = new SearchController(searchTableRepositoryMock.Object,
+                stopWordFilterMock.Object,
+                metaDataRepositoryMock.Object,
+                loggerMock.Object);
         }
 
         [Fact]
