@@ -5,6 +5,6 @@ namespace SemanticSearch.Server.Services
     public interface IGremlinService
     {
         // Method that executes a query
-        Task<ResultSet<Dictionary<string, object>>?> ExecuteGremlinQureyAsync(string query);
+        Task<ResultSet<dynamic>?> ExecuteGremlinQueryAsync(string query);
     }
 }

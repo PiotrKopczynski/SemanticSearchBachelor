@@ -1,4 +1,5 @@
-﻿namespace SemanticSearch.Server.DTO
+﻿
+namespace SemanticSearch.Server.DTO
 {
     public class UploadDocumentInputDTO
     {

@@ -59,7 +59,7 @@ namespace SemanticSearch.Server.Controllers
 
         [HttpPost]
         [Route("UploadDocument")]
-        public async Task<IActionResult> UploadDocument(IFormFile document, [FromBody] UploadDocumentInputDTO uploadDocumentInputDTO)
+        public async Task<IActionResult> UploadDocument(IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
         {
             if (document == null)
             {
@@ -106,15 +106,18 @@ namespace SemanticSearch.Server.Controllers
 
                   string title = entityPropertyDictionary["document"]["title"]
 
-                  SearchTable searchTable = new SearchTable(filteredText, title);
+                  Guid uuid = Guid.NewGuid();
+
+                  SearchTable searchTable = new SearchTable(uuid, filteredText, title);
             
                   var result = await _searchTableRepository.AddSearchTable(searchTable);
                   var id = result.Id;
+                  Add id to documentProperties
                   
                     
 
                   await _azureStorageService.UploadBlob(id, docuementStream);
-
+                  documentProperties["id"] = uuid;
                   await _metadataRepository("document", documentProperties);
                   await Create the edges inside the documentEdges dictionary.
                   
@@ -211,11 +214,38 @@ namespace SemanticSearch.Server.Controllers
             // Endpoint for testing the creation of a vertex
             try
             {
-                return Ok(await _metadataRepository.CreateVertex(label, properties));
+                await _metadataRepository.CreateVertex(label, properties);
+                return Ok("success!");
             }
             catch (Exception e)
             {
                 _logger.LogError("[ImageController] Vertex creation failed for the label: {label}, properties: {properties}. Error message: {Message}", label, properties, e.Message);
+                return BadRequest("Vertex addition resulted in an exception.");
+            }
+        }
+
+        [HttpPost]
+        [Route("TestEdgeCreation")]
+        public async Task<IActionResult> TestEdgeCreation(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
+        {
+            // Endpoint for testing the creation of a vertex
+            try
+            {
+                var result = await _metadataRepository.CreateEdge(fromVertexLabel, fromVertexId, toVertexLabel, toVertexId);
+                if (result != null && result.Count > 0)
+                {
+                    return Ok(result);
+                }
+                else
+                {
+                    return BadRequest("The method finished successfully but the edge was not created");
+                }
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ImageController] Edge creation failed for the fromVertexLabel: {fromVertexLabel}, " +
+                    "fromVertexId: {fromVertexId}, toVertexLabel: {toVertexLabel}, toVertexId: {toVertexId}. " +
+                    "Error message: {Message}", fromVertexLabel, fromVertexId, toVertexLabel, toVertexId, e.Message);
                 return BadRequest("Vertex addition resulted in an exception.");
             }
         }
