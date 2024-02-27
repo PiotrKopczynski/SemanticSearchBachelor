@@ -13,13 +13,14 @@ builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
 
 builder.Services.AddSingleton<IGremlinService, GremlinService>();
 
+builder.Services.AddSingleton<IDocumentService, DocumentService>();
+
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // Add repositories
-builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
 builder.Services.AddScoped<ISearchTableRepository, SearchTableRepository>();
 builder.Services.AddScoped<IMetadataRepository, MetadataRepository>();
 // Add Cors

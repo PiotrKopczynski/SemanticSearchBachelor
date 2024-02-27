@@ -26,7 +26,7 @@ namespace SemanticSearch.Server.Services
                 }
                 catch (Exception e)
                 {
-                    throw new InvalidOperationException($"Failed to create the ImageAnalysis client: {e}", e);
+                    throw new InvalidOperationException($"Failed to create the ImageAnalysis client: {e.Message}");
                 };
             }
             else
@@ -35,38 +35,21 @@ namespace SemanticSearch.Server.Services
             }
         }
 
-        public async Task<ImageAnalysisResult> PerformOCR()
+        public async Task<ImageAnalysisResult> PerformOCR(IFormFile image)
         {
-            BinaryData? image;
 
             try
             {
-                // Create a filestream to read an image to binary data from a local file
-                _logger.LogInformation("Reading local image");
-                using FileStream stream = new FileStream("test.png", FileMode.Open);
-                image = BinaryData.FromStream(stream);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("Image file to perform OCR on was not found");
-                return await Task.FromException<ImageAnalysisResult>(new FileNotFoundException($"The image file could not be found: {e}", e));
-            }
+                // Create a read stream from the file and convert it to binary data
+                using Stream stream = image.OpenReadStream();
+                ImageAnalysisResult result = _ocrClient.Analyze(BinaryData.FromStream(stream), VisualFeatures.Read, new ImageAnalysisOptions { GenderNeutralCaption = true });
 
-            try
-            {
-                // Analyzing the image with the ImageAnalysis client
-                ImageAnalysisResult result = _ocrClient.Analyze(
-                image,
-                VisualFeatures.Read,
-                new ImageAnalysisOptions { GenderNeutralCaption = true });
-
-                _logger.LogInformation("Successfully completed OCR on the image");
                 return await Task.FromResult(result);
             }
             catch (Exception e)
             {
-                _logger.LogError("Failed to perform OCR with the ImageAnalysis client");
-                return await Task.FromException<ImageAnalysisResult>(new HttpRequestException($"Failed to perform OCR with the ImageAnalysis client: {e}", e));
+                _logger.LogError("Failed to perform OCR on the image with the ImageAnalysis client: {e}", e.Message);
+                return await Task.FromException<ImageAnalysisResult>(new HttpRequestException($"Failed to perform OCR on the image with the ImageAnalysis client: {e.Message}"));
             }
         }
     }
