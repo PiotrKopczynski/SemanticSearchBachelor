@@ -62,7 +62,7 @@ namespace SemanticSearch.Server.Controllers
 
         [HttpPost]
         [Route("UploadDocument")]
-        public async Task<IActionResult> UploadDocument(IFormFile document, [FromBody] UploadDocumentInputDTO uploadDocumentInputDTO)
+        public async Task<IActionResult> UploadDocument([FromForm] IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
         {
             throw new NotImplementedException();
             // This method will overwrite an existing blob if the ID matches an existing blob.

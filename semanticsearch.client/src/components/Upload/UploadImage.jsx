@@ -1,15 +1,22 @@
 import React, { useState } from 'react';
-import { addImage } from '../../services/api';
+import { UploadDocument } from '../../services/api';
 
 const UploadImage = () => {
-    const [selectedImage, setSelectedImage] = useState(null);
+    const [selectedFile, setSelectedFile] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
+    const [metadata, setMetadata] = useState({
+        documentProperties: {
+            title: '',
+            description: ''
+        },
+        documentEdges: {}
+    });
 
-    const handleImageChange = (event) => {
+    const handleFileChange = (event) => {
         const file = event.target.files[0];
-        setSelectedImage(file);
+        setSelectedFile(file);
 
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -18,27 +25,42 @@ const UploadImage = () => {
         reader.readAsDataURL(file);
     };
 
+    const handleMetadataChange = (event) => {
+        const { name, value } = event.target;
+        setMetadata({
+            ...metadata,
+            documentProperties: {
+                ...metadata.documentProperties,
+                [name]: value
+            }
+        });
+    };
+
     const handleUpload = async () => {
         try {
             setLoading(true);
-            if (!selectedImage) {
-                setErrorMessage('Please select an image to upload.');
+            if (!selectedFile) {
+                setErrorMessage('Please select a file to upload.');
                 return;
             }
 
-            const formData = new FormData();
-            formData.append('image', selectedImage);
+            const response = await UploadDocument(selectedFile, metadata);
+            console.log('Upload response:', response);
 
-            const response = await addImage(formData);
-            console.log('Image upload response:', response);
-
-            // Reset the state after successful upload
-            setSelectedImage(null);
+            // Reset state after successful upload
+            setSelectedFile(null);
             setPreviewImage(null);
+            setMetadata({
+                documentProperties: {
+                    title: '',
+                    description: ''
+                },
+                documentEdges: {}
+            });
             setErrorMessage('');
         } catch (error) {
-            console.error('Error uploading image:', error);
-            setErrorMessage('Error uploading image. Please try again.');
+            console.error('Error uploading document:', error);
+            setErrorMessage('Error uploading document. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -46,7 +68,7 @@ const UploadImage = () => {
 
     return (
         <div>
-            <h2>Upload Image</h2>
+            <h2>Upload Document</h2>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             {previewImage && (
                 <div>
@@ -54,7 +76,15 @@ const UploadImage = () => {
                     <img src={previewImage} alt="Preview" style={{ maxWidth: '100%', maxHeight: '200px' }} />
                 </div>
             )}
-            <input type="file" accept="image/*" onChange={handleImageChange} />
+            <input type="file" accept=".pdf,.doc,.docx,.txt,.png,.jpg" onChange={handleFileChange} />
+            <div>
+                <label>Title:</label>
+                <input type="text" name="title" value={metadata.documentProperties.title} onChange={handleMetadataChange} />
+            </div>
+            <div>
+                <label>Description:</label>
+                <textarea name="description" value={metadata.documentProperties.description} onChange={handleMetadataChange}></textarea>
+            </div>
             <button onClick={handleUpload} disabled={loading}>
                 {loading ? 'Uploading...' : 'Upload'}
             </button>

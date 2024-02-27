@@ -26,9 +26,14 @@ export const getDocument = async (id) => {
     }
 };
 
-export const addDocument = async (documentData) => {
+export const UploadDocument = async (documentFile, uploadDocumentInputDTO) => {
     try {
-        const response = await axiosInstance.post('/api/Document/AddDocument', documentData);
+        const formData = new FormData();
+        formData.append('document', documentFile);
+
+        formData.append('uploadDocumentInputDTO', uploadDocumentInputDTO);
+
+        const response = await axiosInstance.post('/api/Document/UploadDocument', formData);
 
         // Check if response is false
         if (response.data === false) {
