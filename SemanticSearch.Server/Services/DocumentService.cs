@@ -12,15 +12,18 @@ namespace SemanticSearch.Server.Services
     {
         private readonly ILogger<DocumentService> _logger;
         private readonly IImageAnalysisService _imageAnalysisService;
+        private static HashSet<string>? _stopWordSet;
         public DocumentService(ILogger<DocumentService> logger, IImageAnalysisService imageAnalysisService)
         {
             _logger = logger;
             _imageAnalysisService = imageAnalysisService;
+            ReadStopWords("StopWordList-ENG-NO.txt");
         }
 
-        public async Task<string> textFromDocument(IFormFile document)
+        public async Task<(string, bool)> textFromDocument(IFormFile document)
         {
             string textResult = string.Empty;
+            bool isTextDocument = true;
 
             // Extract text based on the document type
             switch (document.ContentType.ToLower())
@@ -28,6 +31,7 @@ namespace SemanticSearch.Server.Services
                 case "image/png" or "image/jpeg":
                     try
                     {
+                        isTextDocument = false;
                         var ocrResult = await _imageAnalysisService.PerformOCR(document);
                         if (ocrResult.Read.Blocks.Count > 0)
                         {
@@ -44,7 +48,7 @@ namespace SemanticSearch.Server.Services
                     }
                     catch (Exception e) {
                         _logger.LogError("[DocumentService] In textFromDoucment(), failed to perform OCR on the document: {e}", e.Message);
-                        return await Task.FromException<string>(new IOException($"Failed to perform OCR on the document: {e.Message}"));
+                        throw;
                     }
                         break;
 
@@ -63,7 +67,7 @@ namespace SemanticSearch.Server.Services
                     catch (Exception e)
                     {
                         _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the PDF document: {e}", e.Message);
-                        return await Task.FromException<string>(new IOException($"Failed to read the uploaded PDF document: {e.Message}"));
+                        throw;
                     }
                     break;
 
@@ -77,7 +81,7 @@ namespace SemanticSearch.Server.Services
                     }
                     catch (Exception e) {
                         _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the MS Word document: {e}", e.Message);
-                        return await Task.FromException<string>(new IOException($"Failed to read the uploaded MS Word document: {e.Message}"));
+                        throw;
                     }
                     break;
 
@@ -94,15 +98,15 @@ namespace SemanticSearch.Server.Services
                     catch (Exception e)
                     {
                         _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the plain text document: {e}", e.Message);
-                        return await Task.FromException<string>(new IOException($"Failed to read the uploaded plain text document: {e.Message}"));
+                        throw;
                     }
                     break;
 
                 default:
                     _logger.LogError("[DocumentService] The document type provided for textFromDocument() is not supported");
-                    return await Task.FromException<string>(new InvalidOperationException("The document type provided is not supported"));
+                    throw new Exception();
         }
-            return textResult;
+            return (textResult, isTextDocument);
         }
 
         public void convertOCRToPDF(ImageAnalysisResult ocrResult)
@@ -208,6 +212,54 @@ namespace SemanticSearch.Server.Services
                 _logger.LogError("[DocumentService] The OCR result did not contain any text");
                 canvas.Close();
                 document.Close();
+            }
+        }
+
+        public void ReadStopWords(string file)
+        {
+            // Unordered list of unique words.
+            _stopWordSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                string[] stopWordsArray = File.ReadAllLines(file);
+                // Use UnionWith to make the addition in bulk and not one by one.
+                _stopWordSet.UnionWith(stopWordsArray);
+
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[StopWordFiltering] Error reading text file: {file}. Error message: {Message}", file, e.Message);
+            }
+        }
+
+        public string FilterStopWords(string inputText)
+        {
+            if (_stopWordSet == null)
+            {
+                _logger.LogWarning("[StopWordFiltering] The HashSet containing the stop words is null.");
+                return inputText;
+            }
+            try
+            {
+                // Split the input string into words 
+                string[] words = inputText.Split(new[] { ' ', '\t', '\n', '\r', '.', ',', ';', ':', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
+
+                var filteredWords = new List<string>();
+                foreach (string word in words)
+                {
+                    if (_stopWordSet != null && !_stopWordSet.Contains(word.ToLower())) // Make the method case insensitive
+                    {
+                        filteredWords.Add(word);
+                    }
+                }
+
+                // Append the words back into a string and return it
+                return string.Join(" ", filteredWords);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[StopWordFiltering] FilterStopWords failed. Error message: {Message}", e.Message);
+                return inputText;
             }
         }
     }

@@ -5,7 +5,7 @@ using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
 using iText.Kernel.Pdf;
 using SemanticSearch.Server.DTO;
-using Elastic.Clients.Elasticsearch.Core.Get;
+using Gremlin.Net.Structure;
 
 
 namespace SemanticSearch.Server.Controllers
@@ -18,16 +18,19 @@ namespace SemanticSearch.Server.Controllers
         private readonly IAzureStorageService _azureStorageService;
         private readonly IMetadataRepository _metadataRepository;
         private readonly IDocumentService _documentService;
+        private readonly ISearchTableRepository _searchTableRepository;
 
         public DocumentController(ILogger<DocumentController> logger,
             IAzureStorageService azureStorageService,
             IMetadataRepository metadataRepository,
-            IDocumentService documentService)
+            IDocumentService documentService,
+            ISearchTableRepository searchTableRepository)
         {
             _logger = logger;
             _azureStorageService = azureStorageService;
             _metadataRepository = metadataRepository;
             _documentService = documentService;
+            _searchTableRepository = searchTableRepository;
         }
 
         [HttpGet]
@@ -75,10 +78,11 @@ namespace SemanticSearch.Server.Controllers
             }
 
             // TODO: Maybe check the uploaded file for embedded scripts?
-
+            string text;
+            bool isTextDocument;
             try
             {
-                string text = await _documentService.textFromDocument(document);
+                (text, isTextDocument) = await _documentService.textFromDocument(document);
 
                 if (string.IsNullOrWhiteSpace(text))
                 {
@@ -86,40 +90,97 @@ namespace SemanticSearch.Server.Controllers
                     return BadRequest("Could not find any text in the provided document");
                 }
             }
+            // Legg til flere catches for spesifike exceptions
             catch (Exception e)
             {
                 _logger.LogError("[DocumentController] textFromDocument() returned an exception: {e}", e.Message);
                 return BadRequest($"Failed to read any text from the document {e.Message}");
             }
 
+            string uuid = Guid.NewGuid().ToString();
+
+            try
+            {
+                using Stream documentStream = document.OpenReadStream();
+                await _azureStorageService.UploadBlob(uuid, documentStream);
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
+
+            uploadDocumentInputDTO.documentProperties["isTextDocument"] = isTextDocument;
+            uploadDocumentInputDTO.documentProperties["id"] = isTextDocument;
+
+            string filteredText;
+            try
+            {
+                filteredText = _documentService.FilterStopWords(text);
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
+
+            // Add error handling that checks that the title key exists in the dictionary
+            string title = uploadDocumentInputDTO.documentProperties["title"].ToString();
+     
+
+            SearchTable searchTable = new SearchTable
+            {
+                Id = uuid,
+                Title = title,
+                Text = filteredText
+            };
+
+            try
+            {
+                // Use the IndexResponse object for error handling.
+                var result = await _searchTableRepository.AddSearchTable(searchTable);
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
+
+            try
+            {
+                await _metadataRepository.CreateVertex("document", uploadDocumentInputDTO.documentProperties);
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
+
+            try
+            {
+                foreach (var edge in uploadDocumentInputDTO.documentEdges)
+                {
+                    // Add error handling that checks if keys exist
+                    await _metadataRepository.CreateEdge(edge["fromVertexLabel"], edge["fromVertexId"],
+                        edge["toVertexLabel"], edge["toVertexId"]);
+                }
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
+
+
             throw new NotImplementedException();
+            return Ok("Success!");
             // This method will overwrite an existing blob if the ID matches an existing blob.
             /*/
             try
             {
-
-                /* if ("image" in document.ContentTyoe) ? documentProperties["isTextDocument"] = false : documentProperties["isTextDocument"] = true;
-
-                  string text = ExtractTextFrom(document);
-
-                  string filteredText = FilterStopWords(document);
-
-                  string title = entityPropertyDictionary["document"]["title"]
-
-                  Guid uuid = Guid.NewGuid();
-
-                  SearchTable searchTable = new SearchTable(uuid, filteredText, title);
             
-                  var result = await _searchTableRepository.AddSearchTable(searchTable);
-                  var id = result.Id;
-                  Add id to documentProperties
                   
                     
-
-                  await _azureStorageService.UploadBlob(id, docuementStream);
-                  documentProperties["id"] = uuid;
-                  await _metadataRepository("document", documentProperties);
-                  await Create the edges inside the documentEdges dictionary.
                   
                   Add error handling
                   Add database rollbacks in case of errors
@@ -223,7 +284,7 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Vertex addition resulted in an exception.");
             }
         }
-
+        
         [HttpPost]
         [Route("TestEdgeCreation")]
         public async Task<IActionResult> TestEdgeCreation(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
@@ -231,15 +292,8 @@ namespace SemanticSearch.Server.Controllers
             // Endpoint for testing the creation of a vertex
             try
             {
-                var result = await _metadataRepository.CreateEdge(fromVertexLabel, fromVertexId, toVertexLabel, toVertexId);
-                if (result != null && result.Count > 0)
-                {
-                    return Ok(result);
-                }
-                else
-                {
-                    return BadRequest("The method finished successfully but the edge was not created");
-                }
+                await _metadataRepository.CreateEdge(fromVertexLabel, fromVertexId, toVertexLabel, toVertexId);
+                return Ok("success!");
             }
             catch (Exception e)
             {

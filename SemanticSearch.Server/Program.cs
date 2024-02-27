@@ -1,5 +1,4 @@
 using SemanticSearch.Server.DAL;
-using SemanticSearch.Server.Helpers;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
@@ -53,10 +52,6 @@ var loggerFactory = LoggerFactory.Create(builder =>
 
 // Add the Elasticsearch service
 await builder.Services.AddElasticSearch(builder.Configuration, loggerFactory.CreateLogger("Elasticsearch"));
-
-// Register the StopWordFilter. This is registered as a singleton such that the hashset of
-// stopword gets created only once during the applications lifetime.
-builder.Services.AddSingleton<IStopWordFilter, StopWordFilter>();
 
 var app = builder.Build();
 

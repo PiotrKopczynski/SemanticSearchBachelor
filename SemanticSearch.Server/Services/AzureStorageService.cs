@@ -10,14 +10,15 @@ namespace SemanticSearch.Server.Services
     public class AzureStorageService : IAzureStorageService
     {
         private BlobServiceClient _blobServiceClient;
-        private readonly ILogger<ImageAnalysisService> _logger; 
-
+        private readonly ILogger<ImageAnalysisService> _logger;
+        private readonly string _containerName;
         public AzureStorageService(IConfiguration configuration,
             ILogger<ImageAnalysisService> logger)
         {
             var connectionString = configuration["AzureBlobStorage:connectionString"];
             _blobServiceClient = new BlobServiceClient(connectionString);
             _logger = logger;
+            _containerName = "documents";
         }
 
         public async Task<Stream?> GetBlob(string blobID, string containerName)
@@ -72,13 +73,13 @@ namespace SemanticSearch.Server.Services
            
         }
 
-        public async Task<bool> UploadBlob(string blobID, string containerName, Stream stream)
+        public async Task<bool> UploadBlob(string blobID, Stream stream)
         { // The method will check if the blob exists, if it does, it will be replaced. If not, the method
           // will create a temporary space until its uploaded.
             try
             {
                 // Client that allows the access of data inside container.
-                var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
+                var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
                 // Client that allows the access to the file using the file name.
                 var blobClient = containerClient.GetBlobClient(blobID);
 
@@ -95,7 +96,7 @@ namespace SemanticSearch.Server.Services
                 }
                 else
                 {
-                    _logger.LogError("[AzureStorageService] UploadAsync() returned null for blobID: {blobID}, containerName: {containerName}.", blobID, containerName);
+                    _logger.LogError("[AzureStorageService] UploadAsync() returned null for blobID: {blobID}.", blobID);
                     return false;
                 }
 
@@ -106,12 +107,12 @@ namespace SemanticSearch.Server.Services
                 if (e.InnerException is RequestFailedException requestFailedException)
                 {
                     _logger.LogError("[AzureStorageService] UploadBlob() failed because containerName: {containerName} was not found." +
-                        " Error message:{Message}", containerName, e.Message);
+                        " Error message:{Message}", _containerName, e.Message);
                 }
                 else
                 {
                     _logger.LogError("[AzureStorageService] UploadBlob() failed for blobID: {blobID}, containerName: {containerName}." +
-                        " Error message:{Message}", blobID, containerName, e.Message);
+                        " Error message:{Message}", blobID, _containerName, e.Message);
                 }
                 return false;
             }

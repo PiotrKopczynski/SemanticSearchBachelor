@@ -108,7 +108,7 @@ namespace SemanticSearch.Server.DAL
             return (result == null || result.FirstOrDefault() == null) ? false : true;
         }
 
-        public async Task<ResultSet<dynamic>?> CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
+        public async Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
         // Function: Creates an edge between the given vertices. The edge label is set automatically based on the label of the destination vertex.
         // In this method, the vertex label is included for more efficient lookup. If the query did not execute but the database
         // did not return an error, the returned result set will be empty.
@@ -132,7 +132,6 @@ namespace SemanticSearch.Server.DAL
                     throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
                         $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
                 }
-                return result;
             }
             catch (GremlinQueryExecutionException e)
             {
