@@ -39,7 +39,7 @@ namespace SemanticSearch.Server.Controllers
         {
             try
             {
-                var result = await _azureStorageService.GetBlob(id, "images");
+                var result = await _azureStorageService.GetBlob(id);
                 if (result == null)
                 {
                     return BadRequest("Image retrieval failed");
@@ -101,8 +101,7 @@ namespace SemanticSearch.Server.Controllers
 
             try
             {
-                using Stream documentStream = document.OpenReadStream();
-                await _azureStorageService.UploadBlob(uuid, documentStream);
+                await _azureStorageService.UploadBlob(uuid, document);
             }
             catch (Exception)
             {
@@ -243,7 +242,7 @@ namespace SemanticSearch.Server.Controllers
                 {
                     return BadRequest("Invalid id");
                 }
-                var result = await _azureStorageService.DeleteBlob(id, "images");
+                var result = await _azureStorageService.DeleteBlob(id);
                 if (result)
                 {
                     return Ok(result);

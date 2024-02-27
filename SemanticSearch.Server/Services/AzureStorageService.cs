@@ -1,56 +1,74 @@
 ﻿using Azure;
-using Azure.AI.Vision.ImageAnalysis;
+using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
-using Elastic.Clients.Elasticsearch;
-using System.Data.Common;
 
 namespace SemanticSearch.Server.Services
 {
     public class AzureStorageService : IAzureStorageService
     {
-        private BlobServiceClient _blobServiceClient;
         private readonly ILogger<ImageAnalysisService> _logger;
-        private readonly string _containerName;
+        // Client that contains the reference to a container within the Blob Storage.
+        private readonly BlobContainerClient _containerClient;
         public AzureStorageService(IConfiguration configuration,
             ILogger<ImageAnalysisService> logger)
         {
-            var connectionString = configuration["AzureBlobStorage:connectionString"];
-            _blobServiceClient = new BlobServiceClient(connectionString);
+            // Create an instance of the BlobServiceClient to retrieve the containerClient
+            var blobServiceClient = new BlobServiceClient(configuration["AzureBlobStorage:ConnectionString"]);
+            _containerClient = blobServiceClient.GetBlobContainerClient(configuration["AzureBlobStorage:ContainerName"]);
             _logger = logger;
-            _containerName = "documents";
         }
 
-        public async Task<Stream?> GetBlob(string blobID, string containerName)
+        public async Task<Stream?> GetBlob(string blobId)
         {
+            // Client that allows the access to the blob using the blob name.
+            // Creating a BlobClient does not make any service calls so no exceptions will be thrown.
+            var blobClient = _containerClient.GetBlobClient(blobId);
             try
             {
-                // Client that allows the access of data inside container.
-                var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
-                // Client that allows the access to the file using the file name.
-                var blobClient = containerClient.GetBlobClient(blobID);
-
+                // The method below does not return null. 
                 var result = await blobClient.OpenReadAsync();
 
-                if (result == null || result.Length == 0)
+                // Check whether the blob is empty
+                if (result.Length == 0)
                 {
-                    return null;
+                    // TODO: Choose to handle this here or further up the stack.
+                    _logger.LogWarning("[AzureStorageService] The OpenReadAsync method inside GetBlob returned an empty blob for the blobID: {blobId}.", blobId);
                 }
-
                 return result;
+            }
+            catch (RequestFailedException e)
+            {
+                if (e.Status == 404)
+                {
+                    _logger.LogError("[AzureStorageService] Blob not found in GetBlob for blobId: {Message}. Error message:{Message}", blobId, e.Message);
+                }
+                _logger.LogError("[AzureStorageService] Request to Azure Storage service failed in GetBlob for blobId: {blobId}. Error message:{Message}", blobId, e.Message);
+                throw;
+            }
+            catch (ArgumentException e)
+            {
+                _logger.LogError("[AzureStorageService] Invalid containerName or blobId: {blobId} provided in GetBlob. Error message:{Message}", blobId, e.Message);
+                throw;
+            }
+            catch (AuthenticationFailedException e)
+            {
+                _logger.LogError("[AzureStorageService] Authentication to the AzureBlobService failed in GetBlob for blobId: {blobId}. Error message: {Message}", blobId, e.Message);
+                throw;
             }
             catch (Exception e)
             {
-                _logger.LogError("[AzureStorageService] GetBlob() failed for blobID: {blobID}," +
-                    " containerName: {containerName}, Error message:{Message}", blobID, containerName, e.Message);
-                return null;
+                _logger.LogError("[AzureStorageService] GetBlob() failed with an unknown exception for blobID: {blobId}. Error message:{Message}", blobId, e.Message);
+                throw;
             }
         }
 
-        public async Task<List<string>?> GetAllBlobs(string containerName)
+        // The method below is possibly unnecessary
+        /*public async Task<List<string>?> GetAllBlobs(string containerName)
         {
             try
             {
+                //TODO: Add error handling
                 // Client that allows the access of data inside container.
                 var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
 
@@ -71,80 +89,89 @@ namespace SemanticSearch.Server.Services
                 return null;
             }
            
-        }
+        }*/
 
-        public async Task<bool> UploadBlob(string blobID, Stream stream)
+        public async Task UploadBlob(string blobId, IFormFile document)
         { // The method will check if the blob exists, if it does, it will be replaced. If not, the method
           // will create a temporary space until its uploaded.
+
+            // Client that allows the access to the blob using the blob name.
+            // Creating a BlobClient does not make any service calls so no exceptions will be thrown.
+            var blobClient = _containerClient.GetBlobClient(blobId);
             try
+            {      
+                // Convert the IFormFile to a stream and upload it to the storage.
+                using (var stream = new MemoryStream())
+                {
+                    await document.CopyToAsync(stream);
+                    // Resetting the memory stream position to the beginning to ensure that the entire content of the stream is sent to the storage.
+                    stream.Position = 0;
+                    await blobClient.UploadAsync(stream, overwrite: true);
+                }
+            }
+            catch (RequestFailedException e)
             {
-                // Client that allows the access of data inside container.
-                var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
-                // Client that allows the access to the file using the file name.
-                var blobClient = containerClient.GetBlobClient(blobID);
-
-                var result = await blobClient.UploadAsync(stream, overwrite:true);
-
-                // Set metadata for the blob (Not needed anymore)
-                /*await blobClient.SetMetadataAsync(metadata: new Dictionary<string,string>{
-                    {_metadataKey, title}
-                });*/
-
-                if (result != null)
-                {
-                    return true;
-                }
-                else
-                {
-                    _logger.LogError("[AzureStorageService] UploadAsync() returned null for blobID: {blobID}.", blobID);
-                    return false;
-                }
-
+                _logger.LogError("[AzureStorageService] Request to Azure Storage service failed in UploadBlob for blobId: {blobId}. Error message:{Message}", blobId, e.Message);
+                throw;
+            }
+            catch (ArgumentException e)
+            {
+                _logger.LogError("[AzureStorageService] Invalid containerName or blobId: {blobId} provided in UploadBlob. Error message:{Message}", blobId, e.Message);
+                throw;
+            }
+            catch (AuthenticationFailedException e)
+            {
+                _logger.LogError("[AzureStorageService] Authentication to the AzureBlobService failed in UploadBlob for blobId: {blobId}. Error message: {Message}", blobId, e.Message);
+                throw;
+            }
+            catch (IOException e)
+            {
+                _logger.LogError("[AzureStorageService] UpladBlob encountered an error reading the file or writing to stream for blobId: {blobId}. Error message: {Message}", blobId, e.Message);
+                throw;
             }
             catch (Exception e)
             {
-                // Check for a specific exception.
-                if (e.InnerException is RequestFailedException requestFailedException)
-                {
-                    _logger.LogError("[AzureStorageService] UploadBlob() failed because containerName: {containerName} was not found." +
-                        " Error message:{Message}", _containerName, e.Message);
-                }
-                else
-                {
-                    _logger.LogError("[AzureStorageService] UploadBlob() failed for blobID: {blobID}, containerName: {containerName}." +
-                        " Error message:{Message}", blobID, _containerName, e.Message);
-                }
-                return false;
+                _logger.LogError("[AzureStorageService] UploadBlob() failed with an unknown exception for blobID: {blobID}. Error message:{Message}", blobId, e.Message);
+                throw;
             }
         }
 
-        public Task<bool> UploadBlobsInBatch(List<(string blobID, Stream stream)> blobs, string containerName)
+        public Task UploadBlobsInBatch(List<(string blobId, IFormFile document)> blobs)
         {
             throw new NotImplementedException();
         }
 
-        public async Task<bool> DeleteBlob(string blobID, string containerName)
+        public async Task<bool> DeleteBlob(string blobId)
+        // Function: The method deletes a blob and returns true if the blob was succesfully deleted,
+        // or returns false if the blob that was to be deleted did not exist.
         {
+            // Client that allows the access to the blob using the blob name.
+            // Creating a BlobClient does not make any service calls so no exceptions will be thrown.
+            var blobClient = _containerClient.GetBlobClient(blobId);
             try
             {
-                // Client that allows the access of data inside container.
-                var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
-                // Client that allows the access to the file using the file name.
-                var blobClient = containerClient.GetBlobClient(blobID);
-
                 // Delete the blob and all of its snapshots.
                 var result = await blobClient.DeleteIfExistsAsync(snapshotsOption: DeleteSnapshotsOption.IncludeSnapshots);
                 if (!result.Value)
                 {
-                    _logger.LogError("[AzureStorageService] DeleteIfExistsAsync() failed either because the blob does not exist, or the operation failed" +
-                        " for blobName: {blobName}, containerName: {containerName}.", blobID, containerName);
+                    _logger.LogWarning("[AzureStorageService] DeleteIfExistsAsync() failed either because the blob does not exist, or the operation failed" +
+                        " for blobName: {blobName}.", blobId);
                 }
                 return result.Value;
             }
+            catch (RequestFailedException e)
+            {
+                _logger.LogError("[AzureStorageService] Request to Azure Storage service failed in UploadBlob for blobId: {blobId}. Error message:{Message}", blobId, e.Message);
+                throw;
+            }
+            catch (AuthenticationFailedException e)
+            {
+                _logger.LogError("[AzureStorageService] Authentication to the AzureBlobService failed in DeleteBlob for blobId: {blobId}. Error message: {Message}", blobId, e.Message);
+                throw;
+            }
             catch (Exception e)
             {
-                _logger.LogError("[AzureStorageService] DeleteBlob() failed for blobID: {blobID}, containerName: {containerName}," +
-                    " Error message:{Message}", blobID, containerName, e.Message);
+                _logger.LogError("[AzureStorageService] DeleteBlob() failed with an unknown exception for blobID: {blobID}. Error message:{Message}", blobId, e.Message);
                 return false;
             }
         }
