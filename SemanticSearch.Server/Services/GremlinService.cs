@@ -52,10 +52,10 @@ namespace SemanticSearch.Server.Services
             }
         }
 
-        public async Task<ResultSet<Dictionary<string, object>>?>ExecuteGremlinQueryAsync(string query)
+        public async Task<ResultSet<dynamic>?>ExecuteGremlinQueryAsync(string query)
         {
             // The Submit Async method will throw a ResponseException if there is an error
-            return await _gremlinClient.SubmitAsync<Dictionary<string, object>>(query);
+            return await _gremlinClient.SubmitAsync<dynamic>(query);
         }
     }
 }

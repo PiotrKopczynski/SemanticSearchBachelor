@@ -3,6 +3,7 @@ using Gremlin.Net.Driver;
 using Gremlin.Net.Driver.Exceptions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using SemanticSearch.Server.Services;
+using System.Reflection.Emit;
 
 namespace SemanticSearch.Server.DAL
 {
@@ -19,8 +20,10 @@ namespace SemanticSearch.Server.DAL
         }
 
         public async Task CreateVertex(string label, Dictionary<string, object> properties)
+            // Function: Create a vertex in the graph database. Inserting a vertex with an id that
+            // already exists, will not yield an error, and overwrite the existing vertex.
         {
-            try // Check if the vertex already exists
+            /*try // Check if the vertex already exists
             {
                 var id = properties["id"];
                 if (await VertexExistsByIdAndLabel(id, label))
@@ -37,33 +40,39 @@ namespace SemanticSearch.Server.DAL
             {
                 _logger.LogError("[MetadataRepository] CreateVertex tried to create a vertex with an id that already exists.");
                 throw;
+            }*/
+            // Check that the properties contain the id
+            if (!properties.ContainsKey("id"))
+            {
+                throw new InvalidDataException("[MetadataRepository] The properties given as input in the CreateVertex method do not contain the id property.");
             }
+            var query = $"g.addV('{label}')";
+            // Add each property to the query string
+            foreach (var property in properties)
+            {
+                query += $".property('{property.Key}','{property.Value}')";
+            }
+
+            // Add the current date as the partition key
+            DateTime currentDateTime = DateTime.UtcNow;
+            string creationDate = currentDateTime.ToString("yyyy-MM-dd HH:00");
+
+            query += $".property('creationDate','{creationDate}')";
+
             try
             {
-                var query = $"g.addV('{label}')";
-                foreach (var property in properties)
-                {
-                    query += $".property('{property.Key}','{property.Value}')";
-                }
-
-                // Add the necessary partition key
-                DateTime currentDateTime = DateTime.UtcNow;
-                string creationDate = currentDateTime.ToString("yyyy-MM-dd HH:00");
-                query += $".property('creationDate','{creationDate}')";
-
-
                 await _gremlinService.ExecuteGremlinQueryAsync(query);
             }
             catch (KeyNotFoundException e)
             {
-                _logger.LogError("[MetadataRepository] The provided dictionary of properties: {properties} is missing the id property." +
+                _logger.LogError("[MetadataRepository] The provided dictionary of properties: {properties} to CreateVertex is missing the id property." +
                     " Error message: {Message}", properties, e.Message);
-                throw new KeyNotFoundException("The incoming properties lack the id", e);
+                throw new KeyNotFoundException("[MetadataRepository] The input properties of CreateVertex lack the id", e);
             }
             catch (ResponseException e)
             {
-                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed when trying to insert " +
-                    "a vertex with the label: {label}, properties {properties} . Error message: {Message}", label, properties, e.Message);
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed inside of CreateVertex when trying to insert " +
+                    "a vertex with the label: {label}, properties {properties}. Error message: {Message}", label, properties, e.Message);
                 throw;
             }
             catch (Exception e)
@@ -74,27 +83,61 @@ namespace SemanticSearch.Server.DAL
            
         }
 
-        public async Task<bool> VertexExistsByIdAndLabel(object id, string label)
+        /*public async Task<bool> VertexExistsByIdAndLabel(object id, string label)
             // Include label for better query performance
         {
             var query = $"g.V('{label}').has('id', '{id}')";
             var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
             return (result == null || result.FirstOrDefault() == null) ? false : true;
-        }
+        }*/
 
-        public async Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId, string edgeLabel)
-        // In this method, the vertex label is included for more efficient lookup
+        public async Task<ResultSet<dynamic>?> CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
+        // In this method, the vertex label is included for more efficient lookup. If the query did not execute but the database
+        // did not return an error, the returned result set will be empty.
         {
-            var query = $"g.V('{fromVertexLabel}').has('id','{fromVertexId}').as('source')" +
-                $".V('{toVertexLabel}').has('{toVertexId}', '{toVertexId}').as('target')" +
+            // Create the edgeLabel based on the label of the source vertex. Possibly change this in the future so the edge can have a custom name.
+            string edgeLabel = string.Concat("has", toVertexLabel.First().ToString().ToUpper(), toVertexLabel.AsSpan(1));
+            var query = $"g.V().hasLabel('{fromVertexLabel}').has('id','{fromVertexId}').as('source')" +
+                $".V().hasLabel('{toVertexLabel}').has('id', '{toVertexId}').as('target')" +
                 $".select('source').addE('{edgeLabel}').to(select('target'))";
-
-            await _gremlinService.ExecuteGremlinQueryAsync(query);
+            try
+            {
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (ResponseException e)
+            {
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed inside of CreateEdge when trying to create an edge given " +
+                    "fromVertexLabel: {fromVertexLabel}, fromVertexId {fromVertexId}, toVertexLabel: {toVertexLabel}, toVertexId {toVertexId}" +
+                    ". Error message: {Message}", fromVertexLabel, fromVertexId, toVertexLabel, toVertexId, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[MetadataRepository] CreateEdge method ran into an unknown exception. Error message {Message}", e.Message);
+                throw;
+            }
         }
 
-        public Task<List<string>> GetAllEntityNames(string label, string nameProperty)
+        public async Task<ResultSet<dynamic>?> SearchEntitiesById(string label, string? searchString)
         {
-            throw new NotImplementedException();
+            // The following search is case-sensitive
+            var query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";
+            try
+            {
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (ResponseException e)
+            {
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed inside of GetAllEntityNames when trying to retrieve " +
+                    "vertices with the label: {label}, and containing the searchString: {searchString} inside of the id property." +
+                    " Error message: {Message}", label, searchString, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[MetadataRepository] GetAllEntity method ran into an unknown exception. Error message {Message}", e.Message);
+                throw;
+            }
         }
     }
 }

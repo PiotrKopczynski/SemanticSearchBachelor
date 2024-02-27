@@ -12,14 +12,17 @@ namespace SemanticSearch.Server.Controllers
     {
         private readonly ISearchTableRepository _searchTableRepository;
         private readonly IStopWordFilter _stopWordFilter;
+        private readonly IMetadataRepository _metadataRepository;
         private readonly ILogger<SearchController> _logger;
 
         public SearchController(ISearchTableRepository searchTableRepository, 
             IStopWordFilter stopWordFilter,
+            IMetadataRepository metadataRepository,
             ILogger<SearchController> logger)
         {
             _searchTableRepository = searchTableRepository;
             _stopWordFilter = stopWordFilter;
+            _metadataRepository = metadataRepository;
             _logger = logger;
         }
 
@@ -76,6 +79,19 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Word filtering failed.");
             }
             return Ok(result);
+        }
+
+        [HttpGet]
+        [Route("TestEntitySearch")]
+        // This endpoint is only used for testing of the stop word filtering methods.
+        public IActionResult TestEntitySearch(string label,string? searchString)
+        {
+            var result = _metadataRepository.SearchEntitiesById(label, searchString);
+            if (result == null)
+            {
+                return BadRequest("Epic fail.");
+            }
+            return Ok(result.Result);
         }
     }
 }

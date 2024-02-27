@@ -205,5 +205,31 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Vertex addition resulted in an exception.");
             }
         }
+
+        [HttpPost]
+        [Route("TestEdgeCreation")]
+        public async Task<IActionResult> TestEdgeCreation(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
+        {
+            // Endpoint for testing the creation of a vertex
+            try
+            {
+                var result = await _metadataRepository.CreateEdge(fromVertexLabel, fromVertexId, toVertexLabel, toVertexId);
+                if (result != null && result.Count > 0)
+                {
+                    return Ok(result);
+                }
+                else
+                {
+                    return BadRequest("The method finished successfully but the edge was not created");
+                }
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ImageController] Edge creation failed for the fromVertexLabel: {fromVertexLabel}, " +
+                    "fromVertexId: {fromVertexId}, toVertexLabel: {toVertexLabel}, toVertexId: {toVertexId}. " +
+                    "Error message: {Message}", fromVertexLabel, fromVertexId, toVertexLabel, toVertexId, e.Message);
+                return BadRequest("Vertex addition resulted in an exception.");
+            }
+        }
     }
 }
