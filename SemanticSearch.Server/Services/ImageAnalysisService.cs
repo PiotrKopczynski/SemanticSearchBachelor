@@ -1,5 +1,6 @@
 ﻿using Azure.AI.Vision.ImageAnalysis;
 using Azure;
+using Azure.Identity;
 
 namespace SemanticSearch.Server.Services
 {
@@ -26,11 +27,13 @@ namespace SemanticSearch.Server.Services
                 }
                 catch (Exception e)
                 {
-                    throw new InvalidOperationException($"Failed to create the ImageAnalysis client: {e.Message}");
+                    _logger.LogError("[ImageAnalysisService] Failed to create the ImageAnalysis client: {e}", e.Message);
+                    throw;
                 };
             }
             else
             {
+                _logger.LogError("[ImageAnalysisService] Could not find the configuration 'ImageAnalysis:Url' or 'ImageAnalysis:APIKey'");
                 throw new InvalidOperationException("Could not find the configuration 'ImageAnalysis:Url' or 'ImageAnalysis:APIKey'");
             }
         }
@@ -46,10 +49,34 @@ namespace SemanticSearch.Server.Services
 
                 return await Task.FromResult(result);
             }
-            catch (Exception e)
+            catch (AuthenticationFailedException e)
             {
-                _logger.LogError("Failed to perform OCR on the image with the ImageAnalysis client: {e}", e.Message);
-                return await Task.FromException<ImageAnalysisResult>(new HttpRequestException($"Failed to perform OCR on the image with the ImageAnalysis client: {e.Message}"));
+                _logger.LogError("[ImageAnalysisService] The authentication to perform OCR with Azure AI Image Analysis failed: {e}", e.Message);
+                throw;
+            }
+            catch (HttpRequestException e)
+            {
+                _logger.LogError("[ImageAnalysisService] Failed to request OCR from Azure AI Image Analysis: {e}", e.Message);
+                throw;
+            }
+            catch (NotSupportedException e)
+            {
+                _logger.LogError("[ImageAnalysisService] The image file provided to performOCR() is not supported by 'OpenReadStream': {e}", e.Message);
+                throw;
+            }
+            catch (FileNotFoundException e)
+            {
+                _logger.LogError("[ImageAnalysisService] Failed to find the image file to perform OCR on: {e}", e.Message);
+                throw;
+            }
+            catch (IOException e)
+            {
+                _logger.LogError("[ImageAnalysisService] Something went wrong when trying to read the image file to perform OCR on: {e}", e.Message);
+                throw;
+            }
+            catch (Exception e) {
+                _logger.LogError("[ImageAnalysisService] Unknown failure when trying to perform OCR: {e}", e.Message);
+                throw;
             }
         }
     }
