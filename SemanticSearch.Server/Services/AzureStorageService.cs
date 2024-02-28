@@ -13,10 +13,28 @@ namespace SemanticSearch.Server.Services
         public AzureStorageService(IConfiguration configuration,
             ILogger<ImageAnalysisService> logger)
         {
-            // Create an instance of the BlobServiceClient to retrieve the containerClient
-            var blobServiceClient = new BlobServiceClient(configuration["AzureBlobStorage:ConnectionString"]);
-            _containerClient = blobServiceClient.GetBlobContainerClient(configuration["AzureBlobStorage:ContainerName"]);
             _logger = logger;
+            try
+            {
+                // Create an instance of the BlobServiceClient to retrieve the containerClient
+                var blobServiceClient = new BlobServiceClient(configuration["AzureBlobStorage:ConnectionString"]);
+                _containerClient = blobServiceClient.GetBlobContainerClient(configuration["AzureBlobStorage:ContainerName"]);
+            }
+            catch (ArgumentException e)
+            {
+                _logger.LogError("[AzureStorageService] Invalid configuration string provided in the constructor. Error message: {Message}", e.Message);
+                throw;
+            }
+            catch (FormatException e)
+            {
+                _logger.LogError("[AzureStorageService] Invalid format on the configuration string provided in the constructor. Error message: {Message}", e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[AzureStorageService] Costructor failed with an unexpected exception. Error message: {Message}", e.Message);
+                throw;
+            }
         }
 
         public async Task<Stream?> GetBlob(string blobId)
@@ -58,7 +76,7 @@ namespace SemanticSearch.Server.Services
             }
             catch (Exception e)
             {
-                _logger.LogError("[AzureStorageService] GetBlob() failed with an unknown exception for blobID: {blobId}. Error message:{Message}", blobId, e.Message);
+                _logger.LogError("[AzureStorageService] GetBlob() failed with an unexpected exception for blobID: {blobId}. Error message:{Message}", blobId, e.Message);
                 throw;
             }
         }
@@ -131,7 +149,7 @@ namespace SemanticSearch.Server.Services
             }
             catch (Exception e)
             {
-                _logger.LogError("[AzureStorageService] UploadBlob() failed with an unknown exception for blobID: {blobID}. Error message:{Message}", blobId, e.Message);
+                _logger.LogError("[AzureStorageService] UploadBlob() failed with an unexpected exception for blobID: {blobID}. Error message:{Message}", blobId, e.Message);
                 throw;
             }
         }
@@ -171,7 +189,7 @@ namespace SemanticSearch.Server.Services
             }
             catch (Exception e)
             {
-                _logger.LogError("[AzureStorageService] DeleteBlob() failed with an unknown exception for blobID: {blobID}. Error message:{Message}", blobId, e.Message);
+                _logger.LogError("[AzureStorageService] DeleteBlob() failed with an unexpected exception for blobID: {blobID}. Error message:{Message}", blobId, e.Message);
                 return false;
             }
         }
