@@ -1,10 +1,13 @@
 ﻿using Aspose.Words;
 using Azure.AI.Vision.ImageAnalysis;
+using iText.Kernel.Exceptions;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
 using iText.Kernel.Pdf.Canvas.Parser.Listener;
 using iText.Layout;
+using SemanticSearch.Server.CustomExceptions;
+using System.ComponentModel;
 
 namespace SemanticSearch.Server.Services
 {
@@ -46,8 +49,10 @@ namespace SemanticSearch.Server.Services
                             _logger.LogError("[DocumentService] In textFromDoucment(), the OCR result did not contain any text");
                         }
                     }
-                    catch (Exception e) {
-                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to perform OCR on the document: {e}", e.Message);
+                    // Exceptions have been handled individually in performOCR already
+                    catch (Exception) 
+                    {
+                        _logger.LogError("[DocumentService] Exception: In textFromDoucment(), failed to perform OCR on the document");
                         throw;
                     }
                         break;
@@ -64,9 +69,29 @@ namespace SemanticSearch.Server.Services
                             textResult += PdfTextExtractor.GetTextFromPage(pdf.GetPage(i), strat);
                         }
                     }
+                    catch (PdfException e)
+                    {
+                        _logger.LogError("[DocumentService] There is something wrong with the PDF provided for text extraction: {e}", e.Message);
+                        throw;
+                    }
+                    catch (NotSupportedException e)
+                    {
+                        _logger.LogError("[DocumentService] The PDF file provided to textFromDocument() is not supported by 'OpenReadStream': {e}", e.Message);
+                        throw;
+                    }
+                    catch (FileNotFoundException e)
+                    {
+                        _logger.LogError("[DocumentService] Failed to find the PDF file to extract text from: {e}", e.Message);
+                        throw;
+                    }
+                    catch (IOException e)
+                    {
+                        _logger.LogError("[DocumentService] Something went wrong when trying to read the PDF file to extract text from: {e}", e.Message);
+                        throw;
+                    }
                     catch (Exception e)
                     {
-                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the PDF document: {e}", e.Message);
+                        _logger.LogError("[DocumentService] Unkown failure when trying to extract text from a PDF document: {e}", e.Message);
                         throw;
                     }
                     break;
@@ -79,8 +104,34 @@ namespace SemanticSearch.Server.Services
                         var doc = new Aspose.Words.Document(stream);
                         textResult += doc.ToString(SaveFormat.Text);
                     }
-                    catch (Exception e) {
-                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the MS Word document: {e}", e.Message);
+                    catch (UnsupportedFileFormatException e)
+                    {
+                        _logger.LogError("[DocumentService] The MS Word file provided to textFromDocument() does not have the correct format: {e}", e.Message);
+                        throw;
+                    }
+                    catch (LicenseException e)
+                    {
+                        _logger.LogError("[DocumentService] The provdided license for Aspose is not valid: {e}", e.Message);
+                        throw;
+                    }
+                    catch (NotSupportedException e)
+                    {
+                        _logger.LogError("[DocumentService] The MS Word file provided to textFromDocument() is not supported by 'OpenReadStream': {e}", e.Message);
+                        throw;
+                    }
+                    catch (FileNotFoundException e)
+                    {
+                        _logger.LogError("[DocumentService] Failed to find the MS Word file to extract text from: {e}", e.Message);
+                        throw;
+                    }
+                    catch (IOException e)
+                    {
+                        _logger.LogError("[DocumentService] Something went wrong when trying to read the MS Word file to extract text from: {e}", e.Message);
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        _logger.LogError("[DocumentService] Unkown failure when trying to extract text from a MS Word document: {e}", e.Message);
                         throw;
                     }
                     break;
@@ -95,6 +146,21 @@ namespace SemanticSearch.Server.Services
                             textResult += reader.ReadLine();
                         }
                     }
+                    catch (ArgumentException e)
+                    {
+                        _logger.LogError("[DocumentService] In textFromDocument(), the stream from the plain text document is not valid for StreamReader: {e}", e.Message);
+                        throw;
+                    }
+                    catch (FileNotFoundException e)
+                    {
+                        _logger.LogError("[DocumentService] Failed to find the plain text file to extract text from: {e}", e.Message);
+                        throw;
+                    }
+                    catch (IOException e)
+                    {
+                        _logger.LogError("[DocumentService] Something went wrong when trying to read the plain text file to extract text from: {e}", e.Message);
+                        throw;
+                    }
                     catch (Exception e)
                     {
                         _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the plain text document: {e}", e.Message);
@@ -104,7 +170,7 @@ namespace SemanticSearch.Server.Services
 
                 default:
                     _logger.LogError("[DocumentService] The document type provided for textFromDocument() is not supported");
-                    throw new Exception();
+                    throw new UnsupportedDocumentException("The document type provided for text extraction is not supported");
         }
             return (textResult, isTextDocument);
         }
@@ -239,28 +305,20 @@ namespace SemanticSearch.Server.Services
                 _logger.LogWarning("[StopWordFiltering] The HashSet containing the stop words is null.");
                 return inputText;
             }
-            try
-            {
-                // Split the input string into words 
-                string[] words = inputText.Split(new[] { ' ', '\t', '\n', '\r', '.', ',', ';', ':', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
+            // Split the input string into words 
+            string[] words = inputText.Split(new[] { ' ', '\t', '\n', '\r', '.', ',', ';', ':', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
 
-                var filteredWords = new List<string>();
-                foreach (string word in words)
+            var filteredWords = new List<string>();
+            foreach (string word in words)
+            {
+                if (_stopWordSet != null && !_stopWordSet.Contains(word.ToLower())) // Make the method case insensitive
                 {
-                    if (_stopWordSet != null && !_stopWordSet.Contains(word.ToLower())) // Make the method case insensitive
-                    {
-                        filteredWords.Add(word);
-                    }
+                    filteredWords.Add(word);
                 }
+            }
 
-                // Append the words back into a string and return it
-                return string.Join(" ", filteredWords);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[StopWordFiltering] FilterStopWords failed. Error message: {Message}", e.Message);
-                return inputText;
-            }
+            // Append the words back into a string and return it
+            return string.Join(" ", filteredWords);
         }
     }
 }

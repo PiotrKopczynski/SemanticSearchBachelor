@@ -6,6 +6,13 @@ using SemanticSearch.Server.Services;
 using iText.Kernel.Pdf;
 using SemanticSearch.Server.DTO;
 using Gremlin.Net.Structure;
+using Azure.Identity;
+using iText.Kernel.Exceptions;
+using Aspose.Words;
+using System.ComponentModel;
+using Gremlin.Net.Driver.Exceptions;
+using SemanticSearch.Server.CustomExceptions;
+using System.Reflection.Emit;
 
 
 namespace SemanticSearch.Server.Controllers
@@ -80,6 +87,7 @@ namespace SemanticSearch.Server.Controllers
             // TODO: Maybe check the uploaded file for embedded scripts?
             string text;
             bool isTextDocument;
+
             try
             {
                 (text, isTextDocument) = await _documentService.textFromDocument(document);
@@ -90,11 +98,50 @@ namespace SemanticSearch.Server.Controllers
                     return BadRequest("Could not find any text in the provided document");
                 }
             }
-            // Legg til flere catches for spesifike exceptions
-            catch (Exception e)
+            catch (PdfException)
             {
-                _logger.LogError("[DocumentController] textFromDocument() returned an exception: {e}", e.Message);
-                return BadRequest($"Failed to read any text from the document {e.Message}");
+                _logger.LogError("[DocumentController] PdfException: The uploaded PDF document is invalid");
+                return BadRequest("The uploaded PDF document is invalid");
+            }
+            catch (LicenseException)
+            {
+                _logger.LogError("[DocumentController] LicenseException: The service for reading text from MS Word documents are unavailable");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for reading text from MS Word documents are unavailable");
+            }
+            catch (AuthenticationFailedException)
+            {
+                _logger.LogError("[DocumentController] AuthenticationFailedException: The service for extracting text from image documents are unavailable");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents are unavailable");
+            }
+            catch (HttpRequestException)
+            {
+                _logger.LogError("[DocumentController] HttpRequestException: The service for extracting text from image documents are unavailable");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents are unavailable");
+            }
+            catch (UnsupportedFileFormatException)
+            {
+                _logger.LogError("[DocumentController] UnsupportedFileFormatException: The format of the uploaded MS Word document is not supported");
+                return BadRequest("The format of the uploaded MS Word document is not supported");
+            }
+            catch (ArgumentException)
+            {
+                _logger.LogError("[DocumentController] ArgumentException: The uploaded document is invalid");
+                return BadRequest("The uploaded document is invalid");
+            }
+            catch (NotSupportedException)
+            {
+                _logger.LogError("[DocumentController] NotSupportedException: The uploaded document is invalid");
+                return BadRequest("The uploaded document is invalid");
+            }
+            catch (FileNotFoundException)
+            {
+                _logger.LogError("[DocumentController] FileNotFoundException: Could not read the uploaded document from disk");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server could not read the uploaded document from disk");
+            }
+            catch (Exception)
+            {
+                _logger.LogError("[DocumentController] Exception: Failed to extract text from the uploaded document");
+                return BadRequest("Failed to extract text from the uploaded document");
             }
 
             string uuid = Guid.NewGuid().ToString();
@@ -113,18 +160,14 @@ namespace SemanticSearch.Server.Controllers
             uploadDocumentInputDTO.documentProperties["isTextDocument"] = isTextDocument;
             uploadDocumentInputDTO.documentProperties["id"] = isTextDocument;
 
-            string filteredText;
-            try
-            {
-                filteredText = _documentService.FilterStopWords(text);
-            }
-            catch (Exception)
-            {
+            string filteredText = _documentService.FilterStopWords(text);
 
-                throw;
+            if (!uploadDocumentInputDTO.documentProperties.ContainsKey("title"))
+            {
+                _logger.LogError("No title was provided for the document");
+                return BadRequest("No title was provided for the document");
             }
 
-            // Add error handling that checks that the title key exists in the dictionary
             string title = uploadDocumentInputDTO.documentProperties["title"].ToString();
      
 
@@ -150,10 +193,30 @@ namespace SemanticSearch.Server.Controllers
             {
                 await _metadataRepository.CreateVertex("document", uploadDocumentInputDTO.documentProperties);
             }
+            catch (KeyNotFoundException)
+            {
+                _logger.LogError("[DocumentController] KeyNotFoundException: Failed to create a vertex because no ID was provdided as a property for the document");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a unique ID for the document");
+            }
+            catch (ResponseException)
+            {
+                _logger.LogError("[DocumentController] ResponseException: Got an error response from the Gremlin server when trying to create a vertex");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a vertex for the document in the Gremlin database");
+            }
+            catch (GremlinQueryExecutionException)
+            {
+                _logger.LogError("[DocumentController] GremlinQueryExecutionException: The Gremlin query to create a vertex failed");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a vertex for the document in the Gremlin database");
+            }
+            catch (InvalidOperationException)
+            {
+                _logger.LogError("[DocumentController] InvalidOperationException: The query response from the Gremlin server was null when trying to create a vertex");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a vertex for the document in the Gremlin database");
+            }
             catch (Exception)
             {
-
-                throw;
+                _logger.LogError("[DocumentController] Exception: Unknown error occured when trying to create a vertex in the Gremlin database");
+                return BadRequest("Unknown error occured when trying to create a vertex in the Gremlin database");
             }
 
             try
@@ -165,10 +228,25 @@ namespace SemanticSearch.Server.Controllers
                         edge["toVertexLabel"], edge["toVertexId"]);
                 }
             }
+            catch (GremlinQueryExecutionException)
+            {
+                _logger.LogError("[DocumentController] GremlinQueryExecutionException: The Gremlin query to create an edge failed");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create an edge in the Gremlin database");
+            }
+            catch (ResponseException)
+            {
+                _logger.LogError("[DocumentController] ResponseException: Got an error response from the Gremlin server when trying to create an edge");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create an edge in the Gremlin database");
+            }
+            catch (InvalidOperationException)
+            {
+                _logger.LogError("[DocumentController] InvalidOperationException: The query response from the Gremlin server was null when trying to create an edge");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create an edge in the Gremlin database");
+            }
             catch (Exception)
             {
-
-                throw;
+                _logger.LogError("[DocumentController] Exception: Unknown error occured when trying to create an edge in the Gremlin database");
+                return BadRequest("Unknown error occured when trying to create an edge in the Gremlin database");
             }
 
 
