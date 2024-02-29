@@ -144,7 +144,7 @@ namespace SemanticSearch.Server.Services
             }
             catch (IOException e)
             {
-                _logger.LogError("[AzureStorageService] UpladBlob encountered an error reading the file or writing to stream for blobId: {blobId}. Error message: {Message}", blobId, e.Message);
+                _logger.LogError("[AzureStorageService] UploadBlob encountered an error reading the file or writing to stream for blobId: {blobId}. Error message: {Message}", blobId, e.Message);
                 throw;
             }
             catch (Exception e)
@@ -173,13 +173,13 @@ namespace SemanticSearch.Server.Services
                 if (!result.Value)
                 {
                     _logger.LogWarning("[AzureStorageService] DeleteIfExistsAsync() failed either because the blob does not exist, or the operation failed" +
-                        " for blobName: {blobName}.", blobId);
+                        " for blobId: {blobId}.", blobId);
                 }
                 return result.Value;
             }
             catch (RequestFailedException e)
             {
-                _logger.LogError("[AzureStorageService] Request to Azure Storage service failed in UploadBlob for blobId: {blobId}. Error message:{Message}", blobId, e.Message);
+                _logger.LogError("[AzureStorageService] Request to Azure Storage service failed in DeleteBlob for blobId: {blobId}. Error message:{Message}", blobId, e.Message);
                 throw;
             }
             catch (AuthenticationFailedException e)

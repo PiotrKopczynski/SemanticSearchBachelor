@@ -11,7 +11,8 @@ namespace SemanticSearch.Server.Services
             ElasticClient client;
             try
             {
-                string uri = configuration["ELKConfiguration:Uri"] ?? throw new InvalidOperationException("ELKConfiguration:Uri is missing from the configuration.");
+                string uri = configuration["ELKConfiguration:Uri"] ?? throw new
+                    InvalidOperationException("ELKConfiguration:Uri is missing from the configuration.");
                 var elasticSettings = new ConnectionSettings(new Uri(uri));
                 //AddDefaultMappings(elasticSettings);
                 client = new ElasticClient(elasticSettings);
@@ -40,7 +41,8 @@ namespace SemanticSearch.Server.Services
             }
             try
             {
-                string indexName = configuration["ELKConfiguration:searchTableIndex"] ?? throw new InvalidOperationException("ELKConfiguration:searchTableIndex is missing from the configuration.");
+                string indexName = configuration["ELKConfiguration:searchTableIndex"] ??
+                    throw new InvalidOperationException("ELKConfiguration:searchTableIndex is missing from the configuration.");
                 await CreateIndex(client, indexName, logger);
             }
             catch (InvalidOperationException e)
