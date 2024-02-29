@@ -2,10 +2,10 @@
 {
     public interface IAzureStorageService
     {
-        Task<Stream?> GetBlob(string blobID, string containerName);
-        Task<List<string>?> GetAllBlobs(string containerName);
-        Task<bool> UploadBlob(string blobID, Stream stream);
-        Task<bool> UploadBlobsInBatch(List<(string blobID, Stream stream)> blobs, string containerName);
-        Task<bool> DeleteBlob(string blobID, string containerName);
+        Task<Stream?> GetBlob(string blobId);
+        //Task<List<string>?> GetAllBlobs();
+        Task UploadBlob(string blobID, IFormFile document);
+        Task UploadBlobsInBatch(List<(string blobId, IFormFile document)> blobs);
+        Task<bool> DeleteBlob(string blobId);
     }
 }

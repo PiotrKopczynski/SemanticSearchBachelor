@@ -46,7 +46,7 @@ namespace SemanticSearch.Server.Controllers
         {
             try
             {
-                var result = await _azureStorageService.GetBlob(id, "images");
+                var result = await _azureStorageService.GetBlob(id);
                 if (result == null)
                 {
                     return BadRequest("Image retrieval failed");
@@ -71,6 +71,7 @@ namespace SemanticSearch.Server.Controllers
         [Route("UploadDocument")]
         public async Task<IActionResult> UploadDocument(IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
         {
+            // TODO: Maybe add check here before inserting any data that checks the conenction to each database.
             if (document == null)
             {
                 _logger.LogError("[DocumentController] The uploaded document is null");
@@ -148,8 +149,7 @@ namespace SemanticSearch.Server.Controllers
 
             try
             {
-                using Stream documentStream = document.OpenReadStream();
-                await _azureStorageService.UploadBlob(uuid, documentStream);
+                await _azureStorageService.UploadBlob(uuid, document);
             }
             catch (Exception)
             {
@@ -252,55 +252,6 @@ namespace SemanticSearch.Server.Controllers
 
             throw new NotImplementedException();
             return Ok("Success!");
-            // This method will overwrite an existing blob if the ID matches an existing blob.
-            /*/
-            try
-            {
-            
-                  
-                    
-                  
-                  Add error handling
-                  Add database rollbacks in case of errors
-                 }
-                */
-
-            /*
-            //using FileStream stream = new FileStream("test.png", FileMode.Open); This opens a local file.
-
-            // Check the image file.
-            if (image == null || image.Length == 0) 
-            {
-                return BadRequest("No image was provided.");
-            }
-            if (string.IsNullOrEmpty(title))
-            {
-                return BadRequest("Invalid title.");
-            }
-            // Using defines a scope for disposable objects.
-            using (var stream = new MemoryStream())
-            {
-                await image.CopyToAsync(stream);
-                // Resetting the memory stream position to the beginning to ensure that the entire content of the stream is sent to the storage.
-                stream.Position = 0;
-                //In the future the id will be obtained from indexing the searchtable
-                var result = await _azureStorageService.UploadBlob("sgsdgg", "images", stream);
-                if (result)
-                {
-                    return Ok(result);
-                }
-                else
-                {
-                    return BadRequest("Image upload failed");
-                }
-            }
-
-        }
-        catch (Exception e)
-        {
-            _logger.LogError("[ImageController] Image addition failed for the image. Error message: {Message}", e.Message);
-            return BadRequest("Image upload resulted in an exception.");
-        }*/
         }
 
         [HttpPatch]
@@ -321,7 +272,7 @@ namespace SemanticSearch.Server.Controllers
                 {
                     return BadRequest("Invalid id");
                 }
-                var result = await _azureStorageService.DeleteBlob(id, "images");
+                var result = await _azureStorageService.DeleteBlob(id);
                 if (result)
                 {
                     return Ok(result);
