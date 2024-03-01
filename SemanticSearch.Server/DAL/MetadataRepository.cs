@@ -21,7 +21,7 @@ namespace SemanticSearch.Server.DAL
             _logger = logger;
         }
 
-        public async Task CreateVertex(string label, Dictionary<string, object> properties)
+        public async Task CreateVertex(string label, Dictionary<string, object?> properties)
             // Function: Create a vertex in the graph database. Inserting a vertex with an id that
             // already exists, will not yield an error. An overwrite of the existing vertex will happen instead.
         {
@@ -63,16 +63,19 @@ namespace SemanticSearch.Server.DAL
 
             try
             {
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
-                if (result == null)
-                {
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ?? 
                     throw new InvalidOperationException("The query result is unexpectedly null");
-                }
                 if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
                 {
                     throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
                         $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
                 }
+            }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null for the provided dictionary of properties: {properties} to CreateVertex." +
+                    " Error message: {Message}", properties, e.Message);
+                throw;
             }
             catch (KeyNotFoundException e)
             {
@@ -88,12 +91,14 @@ namespace SemanticSearch.Server.DAL
             }
             catch (GremlinQueryExecutionException e)
             {
-                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of CreateVertex returned a result containing an error: {Message}", e.Message);
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of CreateVertex for label: {label}, properties {properties} " +
+                    "returned a result containing an error: {Message}", label, properties, e.Message);
                 throw;
             }
             catch (Exception e)
             {
-                _logger.LogError("[MetadataRepository] CreateVertex method ran into an unknown exception. Error message {Message}", e.Message);
+                _logger.LogError("[MetadataRepository] CreateVertex method ran into an unknown exception for label: {label}, properties {properties}. " +
+                    "Error message {Message}", label, properties,e.Message);
                 throw;
             }
            
@@ -103,9 +108,42 @@ namespace SemanticSearch.Server.DAL
             // Function checks whether the vertex with the given label and id exists. 
             // The function includes label for better query performance.
         {
-            var query = $"g.V('{label}').has('id', '{id}')";
-            var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
-            return (result == null || result.FirstOrDefault() == null) ? false : true;
+            try
+            {
+                var query = $"g.V('{label}').has('id', '{id}')";
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ?? 
+                    throw new InvalidOperationException("The query result is unexpectedly null");
+                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
+                {
+                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
+                        $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
+                }
+                return (result == null || result.FirstOrDefault() == null) ? false : true;
+            }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in VertexExistsByIdAndLabel for id: {id}, label: {label}." +
+                    " Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (ResponseException e)
+            {
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method returned an exception inside of VertexExistsByIdAndLabel when trying to insert " +
+                    "a vertex with the id {id}, label: {label}. Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (GremlinQueryExecutionException e)
+            {
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of VertexExistsByIdAndLabel for id: {id}, label: {label}" +
+                    " returned a result containing an error: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[MetadataRepository] VertexExistsByIdAndLabel method ran into an unknown exception for label: {label}, id {id}. " +
+                    "Error message {Message}", id, label,  e.Message);
+                throw;
+            }
         }
 
         public async Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
@@ -122,20 +160,26 @@ namespace SemanticSearch.Server.DAL
             
             try
             {
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
-                if (result == null)
-                {
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ??
                     throw new InvalidOperationException("The query result is unexpectedly null");
-                }
                 if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
                 {
                     throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
                         $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
                 }
             }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in CreateEdge for the provided " +
+                    "fromVertexLabel: {fromVertexLabel}, fromVertexId {fromVertexId}, toVertexLabel: {toVertexLabel}, toVertexId {toVertexId}" +
+                    ". Error message: {Message}", fromVertexLabel, fromVertexId, toVertexLabel, toVertexId, e.Message);
+                throw;
+            }
             catch (GremlinQueryExecutionException e)
             {
-                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of CreateEdge returned a result containing an error: {Message}", e.Message);
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of CreateEdge returned a result containing an error: {Message}" +
+                    " for fromVertexLabel: {fromVertexLabel}, fromVertexId {fromVertexId}, toVertexLabel: {toVertexLabel}, toVertexId {toVertexId}",
+                    fromVertexLabel, fromVertexId, toVertexLabel, toVertexId, e.Message);
                 throw;
             }
             catch (ResponseException e)
@@ -147,7 +191,9 @@ namespace SemanticSearch.Server.DAL
             }
             catch (Exception e)
             {
-                _logger.LogError("[MetadataRepository] CreateEdge method ran into an unknown exception. Error message {Message}", e.Message);
+                _logger.LogError("[MetadataRepository] CreateEdge method ran into an unknown exception for " +
+                    "fromVertexLabel: {fromVertexLabel}, fromVertexId {fromVertexId}, toVertexLabel: {toVertexLabel}, toVertexId {toVertexId}. " +
+                    "Error message {Message}", fromVertexLabel, fromVertexId, toVertexLabel, toVertexId, e.Message);
                 throw;
             }
         }
@@ -158,7 +204,26 @@ namespace SemanticSearch.Server.DAL
             var query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";
             try
             {
-                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ??
+                    throw new InvalidOperationException("The query result is unexpectedly null");
+                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
+                {
+                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
+                        $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
+                }
+                return result;
+            }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in SearchEntitiesById for the provided " +
+                    "label: {label}, searchString: {searchString}. Error message: {Message}", label, searchString, e.Message);
+                throw;
+            }
+            catch (GremlinQueryExecutionException e)
+            {
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of SearchEntitiesById returned a result containing an error: {Message}" +
+                    " for label: {label}, searchString: {searchString}.", label, searchString, e.Message);
+                throw;
             }
             catch (ResponseException e)
             {
@@ -169,7 +234,8 @@ namespace SemanticSearch.Server.DAL
             }
             catch (Exception e)
             {
-                _logger.LogError("[MetadataRepository] GetAllEntity method ran into an unknown exception. Error message {Message}", e.Message);
+                _logger.LogError("[MetadataRepository] GetAllEntity method ran into an unknown exception for label: {label}, searchString: {searchString}." +
+                    " Error message {Message}", label, searchString, e.Message);
                 throw;
             }
         }

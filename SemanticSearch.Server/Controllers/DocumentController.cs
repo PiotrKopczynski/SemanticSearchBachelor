@@ -72,10 +72,7 @@ namespace SemanticSearch.Server.Controllers
         [HttpPost]
         [Route("UploadDocument")]
         public async Task<IActionResult> UploadDocument(IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
-        {
-            // TODO: Maybe add check here before inserting any data that checks the conenction to each database.
-            // TODO: Add document properties for version control
-            
+        {        
             if (document == null)
             {
                 _logger.LogError("[DocumentController] The uploaded document is null");
@@ -90,10 +87,10 @@ namespace SemanticSearch.Server.Controllers
             }
 
             // Check that documentEdges contain the necessary keys
-            if (uploadDocumentInputDTO.documentEdges != null)
+            if (uploadDocumentInputDTO.DocumentEdges != null)
             {
                 var wrongDocumentEdgesKey = BadRequest("Invalid relationship information.");
-                foreach (var edge in uploadDocumentInputDTO.documentEdges)
+                foreach (var edge in uploadDocumentInputDTO.DocumentEdges)
                 {
                     if (!edge.ContainsKey("fromVertexLabel"))
                     {
@@ -181,6 +178,17 @@ namespace SemanticSearch.Server.Controllers
             //Generate the document id
             string uuid = Guid.NewGuid().ToString();
 
+            //Add the extracted text
+            uploadDocumentInputDTO.DocumentProperties["isTextDocument"] = isTextDocument;
+            uploadDocumentInputDTO.DocumentProperties["id"] = isTextDocument;
+            // Add properties for version control
+            uploadDocumentInputDTO.DocumentProperties["versionId"] = 1; // An int that will increment by one for each update
+            uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = ""; // The Id of the newest version
+            uploadDocumentInputDTO.DocumentProperties["previousVersionId"] = "";
+            uploadDocumentInputDTO.DocumentProperties["nextVersionId"] = "";
+            uploadDocumentInputDTO.DocumentProperties["isDepreciated"] = false;
+            uploadDocumentInputDTO.DocumentProperties["depreciationDate"] = null;
+
             //Upload the document to the Azure Blob Storage.
             try
             {
@@ -212,13 +220,12 @@ namespace SemanticSearch.Server.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error ocurred when trying to upload the document.");
             }
 
-            uploadDocumentInputDTO.documentProperties["isTextDocument"] = isTextDocument;
-            uploadDocumentInputDTO.documentProperties["id"] = isTextDocument;
+
 
             string filteredText = _documentService.FilterStopWords(text);
 
             // Use TryGetValue to avoid looking up the key twice
-            if (!uploadDocumentInputDTO.documentProperties.TryGetValue("title", out object? title))
+            if (!uploadDocumentInputDTO.DocumentProperties.TryGetValue("title", out object? title))
             {
                 _logger.LogError("[DocumentController] No title was provided for the document in UploadDocument");
                 return BadRequest("No title was provided for the document");
@@ -264,7 +271,7 @@ namespace SemanticSearch.Server.Controllers
             // Create a node in the graph database
             try
             {
-                await _metadataRepository.CreateVertex("document", uploadDocumentInputDTO.documentProperties);
+                await _metadataRepository.CreateVertex("document", uploadDocumentInputDTO.DocumentProperties);
             }
             catch (KeyNotFoundException)
             {
@@ -292,12 +299,12 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Unexpected error ocurred when trying to upload the document.");
             }
             // Check whether any edges need to be created
-            if (uploadDocumentInputDTO.documentEdges != null && uploadDocumentInputDTO.documentEdges.Any())
+            if (uploadDocumentInputDTO.DocumentEdges != null && uploadDocumentInputDTO.DocumentEdges.Any())
             {
                 // Create the corresponding edges in the graph database
                 try
                 {
-                    foreach (var edge in uploadDocumentInputDTO.documentEdges)
+                    foreach (var edge in uploadDocumentInputDTO.DocumentEdges)
                     {
                         // The keys of documentEdges have been checked previously in the method.
                         await _metadataRepository.CreateEdge(edge["fromVertexLabel"], edge["fromVertexId"],

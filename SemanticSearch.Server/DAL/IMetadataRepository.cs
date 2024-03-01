@@ -4,7 +4,7 @@ namespace SemanticSearch.Server.DAL
 {
     public interface IMetadataRepository
     {
-        Task CreateVertex(string label, Dictionary<string, object> properties);
+        Task CreateVertex(string label, Dictionary<string, object?> properties);
         Task<bool> VertexExistsByIdAndLabel(object id, string label);
         // Include the label for query efficiency
         Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId);
