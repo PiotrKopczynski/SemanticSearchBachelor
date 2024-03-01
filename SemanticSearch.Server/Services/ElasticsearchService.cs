@@ -95,6 +95,12 @@ namespace SemanticSearch.Server.Services
                     "Error message: {Message}", indexName, e.Message);
                 throw;
             }
+            catch (InvalidOperationException e)
+            {
+                // The exception message is informative enough in this case.
+                logger.LogError("[ElasticsearchService] InvalidOperationException in CreateIndex: Error message: {Message}", e.Message);
+                throw;
+            }
             catch (Exception e)
             {
                 logger.LogError("[ElasticsearchService] CreateIndex failed for indexName: {indexName} with an unexpected exception. Error message:{Message}", indexName, e.Message);
