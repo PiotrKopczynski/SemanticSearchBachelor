@@ -121,3 +121,55 @@ export const searchDocuments = async (searchString) => {
         handleError(error);
     }
 };
+
+// Sample data for document properties
+const documentProperties = [
+    { value: 'property1', label: 'Property 1' },
+    { value: 'property2', label: 'Property 2' },
+    { value: 'property3', label: 'Property 3' },
+    { value: 'property4', label: 'Property 4' },
+    { value: 'property5', label: 'Property 5' },
+];
+
+// Simulate fetching document properties from the server
+export const getDocumentProperties = () => {
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            resolve(documentProperties);
+        }, 500);
+    });
+};
+
+// Simulate searching document properties based on query
+export const searchDocumentProperties = (query) => {
+    return new Promise((resolve) => {
+        const filteredProperties = documentProperties.filter(property =>
+            property.label.toLowerCase().includes(query.toLowerCase())
+        );
+        setTimeout(() => {
+            resolve(filteredProperties);
+        }, 300);
+    });
+};
+
+// Simulate validating document property
+export const validateDocumentProperty = (property) => {
+    return new Promise((resolve) => {
+        // Simulate server-side validation (e.g., check if property exists in database)
+        const isValid = !!property;
+        setTimeout(() => {
+            resolve(isValid);
+        }, 300);
+    });
+};
+
+// Simulate creating a new document property
+export const createDocumentProperty = (property) => {
+    return new Promise((resolve) => {
+        // Simulate server-side creation of the property (e.g., save to database)
+        setTimeout(() => {
+            // In a real API, you might return the newly created property or an ID
+            resolve(property);
+        }, 500);
+    });
+};

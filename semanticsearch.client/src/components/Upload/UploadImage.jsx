@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { UploadDocument } from '../../services/api';
+import DocumentPropertyDropdown from './DocumentPropertyDropdown';
 
 const UploadImage = () => {
     const [selectedFile, setSelectedFile] = useState(null);
@@ -88,6 +89,7 @@ const UploadImage = () => {
             <button onClick={handleUpload} disabled={loading}>
                 {loading ? 'Uploading...' : 'Upload'}
             </button>
+            <DocumentPropertyDropdown></DocumentPropertyDropdown>
         </div>
     );
 };
