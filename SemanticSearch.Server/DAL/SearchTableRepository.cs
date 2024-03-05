@@ -19,11 +19,15 @@ namespace SemanticSearch.Server.DAL
             _logger = logger;
             _indexName = configuration["ELKConfiguration:searchTableIndex"] ?? throw new InvalidOperationException("ELKConfiguration:searchTableIndex is missing from the configuration."); ;        
         }
-        public async Task<PaginatedSearchResults> Search(string searchString, List<string> idList, object[]? searchAfterValues = null)
+        public async Task<ISearchResponse<SearchTable>?> Search(string searchString, List<string> idList, int? pageNumber, int? pageSize)
         {
+            // A number describing which page of results to display
+            pageNumber ??= 1;
+            // The amout of results to return each page
+            pageSize ??= 10;
             try
             {
-                var response = await _elasticClient.SearchAsync<SearchTable>(s => s
+                return await _elasticClient.SearchAsync<SearchTable>(s => s
                     .Index(_indexName)
                     .Query(q => q
                         .Bool(b => b
@@ -38,27 +42,14 @@ namespace SemanticSearch.Server.DAL
                                     // If the searchString is empty it will be handled
                                     .Query($"*{searchString}*")))))
                     // Sort the results based on the text-search relevance.
-                    .Sort(ss => ss
+                    /*.Sort(ss => ss
                         .Field(f => f
                             .Field("_score")
-                            .Order(SortOrder.Descending)))
-                    // Add pagination based on a list of values that represents the sort values of the last hit on the previous page.
-                    .SearchAfter(searchAfterValues)
+                            .Order(SortOrder.Descending)))*/
+                    // Return the results after the value inside of the from clause.
+                    .From((pageNumber - 1) * pageSize)
                     // Limit the number of returned results.
-                    .Size(10));
-
-                // Initialize the searchAfterValues and perform checks to avoid exceptions
-                object[]? searchAfterValuesTemp = null;
-                if (response.Hits.Any() && response.Hits.Last().Sorts != null)
-                {
-                    searchAfterValuesTemp = response.Hits.Last().Sorts.ToArray();
-                }
-
-                return new PaginatedSearchResults
-                {
-                    Results = response,
-                    SearchAfterValues = searchAfterValuesTemp
-                };
+                    .Size(pageSize));
             }
             catch (ElasticsearchClientException e)
             {

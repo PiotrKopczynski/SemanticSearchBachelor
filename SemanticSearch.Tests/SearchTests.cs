@@ -64,12 +64,15 @@ namespace SemanticSearch.Tests
             // Arrange
             string searchString = "a"; // Single character search string
             var expectedResult = new SearchResult { Documents = new List<Document>() }; // Mocked search result
+            List<string> idList = new List<string>();
+            int pageNumber = 1;
+            int pageSize = 10;
 
             // Set up the mock repository to return the predefined result
             var searchTableRepositoryMock = new Mock<ISearchTableRepository>();
             // Dummy search response
             ISearchResponse<SearchTable> dummySearchResponse = new SearchResponse<SearchTable>();
-            searchTableRepositoryMock.Setup(repo => repo.Search(It.IsAny<string>())).ReturnsAsync(dummySearchResponse);
+            searchTableRepositoryMock.Setup(repo => repo.Search(It.IsAny<string>(), idList, pageNumber, pageSize)).ReturnsAsync(dummySearchResponse);
 
             // Instance of SearchController with the mocked searchTableRepository
             var controller = new SearchController(searchTableRepositoryMock.Object,

@@ -27,7 +27,7 @@ namespace SemanticSearch.Server.Controllers
         [Route("SearchDocuments")]
         public async Task<IActionResult> SearchDocuments(string? searchString)
         {
-            // TODO: Add pagination of the results.
+            // TODO: Inform the user if there are no results to show.
 
             // Check if searchString is null or empty
             if (string.IsNullOrEmpty(searchString))
@@ -37,9 +37,10 @@ namespace SemanticSearch.Server.Controllers
             }
             // Temporary variables to avoid errors.
             List<string> idList = new List<string>();
-            object[]? searchAfterValues = null;
+            int pageNumber = 1;
+            int pageSize = 10;
             // Perform the search
-            var result = await _searchTableRepository.Search(searchString, idList, searchAfterValues);
+            var result = await _searchTableRepository.Search(searchString, idList, pageNumber, pageSize);
             if (result == null)
             {
                 _logger.LogError("[SearchController] Documents not found while executing _documentRepository.Search()");
@@ -48,12 +49,7 @@ namespace SemanticSearch.Server.Controllers
             else
             {
                 //var id = result.Hits.Select(h => h.Id).ToList(); // Id's of the documents for future use in the frontend
-                return Ok(new
-                {
-                    Documents = result.Results.Documents.ToList(),
-                    // Return SearchAfterValues that the frontend can use to require the next or previous page of result.
-                    result.SearchAfterValues
-                });
+                return Ok( result.Documents.ToList());
             }
         }
 

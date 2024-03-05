@@ -5,7 +5,7 @@ namespace SemanticSearch.Server.DAL
 {
     public interface ISearchTableRepository
     {
-        Task<PaginatedSearchResults> Search(string searchString, List<string> idList, object[]? afterSearchValues);
+        Task<ISearchResponse<SearchTable>?> Search(string searchString, List<string> idList, int? pageNumber, int? pageSize);
         Task AddSearchTable(SearchTable searchTable);
         Task<DeleteResponse> DeleteSearchTable(string id);
         Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, SearchTable updatedSearchTable);
