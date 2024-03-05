@@ -178,9 +178,8 @@ namespace SemanticSearch.Server.Controllers
             //Generate the document id
             string uuid = Guid.NewGuid().ToString();
 
-            //Add the extracted text
             uploadDocumentInputDTO.DocumentProperties["isTextDocument"] = isTextDocument;
-            uploadDocumentInputDTO.DocumentProperties["id"] = isTextDocument;
+            uploadDocumentInputDTO.DocumentProperties["id"] = uuid;
             // Add properties for version control
             uploadDocumentInputDTO.DocumentProperties["versionId"] = 1; // An int that will increment by one for each update
             uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = ""; // The Id of the newest version
@@ -217,11 +216,11 @@ namespace SemanticSearch.Server.Controllers
             catch (Exception)
             {
                 _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error ocurred when trying to upload the document to Azure Blob Storage");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error ocurred when trying to upload the document.");
+                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
             }
 
 
-
+            //Filter the extracted text
             string filteredText = _documentService.FilterStopWords(text);
 
             // Use TryGetValue to avoid looking up the key twice
@@ -265,7 +264,7 @@ namespace SemanticSearch.Server.Controllers
             catch (Exception)
             {
                 _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error ocurred when trying to upload the SearchTable to Elasticsearch");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error ocurred when trying to upload the document.");
+                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
             }
 
             // Create a node in the graph database
@@ -296,7 +295,7 @@ namespace SemanticSearch.Server.Controllers
             catch (Exception)
             {
                 _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error occured when trying to create a vertex in the Gremlin database");
-                return BadRequest("Unexpected error ocurred when trying to upload the document.");
+                return BadRequest("Unexpected error occurred when trying to upload the document.");
             }
             // Check whether any edges need to be created
             if (uploadDocumentInputDTO.DocumentEdges != null && uploadDocumentInputDTO.DocumentEdges.Any())

@@ -32,7 +32,7 @@ namespace SemanticSearch.Server.DAL
                             .Must(m => m
                                 .QueryString(qs => qs
                                     .Fields(f => f
-                                        // Bost the relevance of a match in the Title field
+                                        // Boost the relevance of a match in the Title field
                                         .Field(f => f.Title, boost: 10)
                                         .Field(f => f.Text))
                                     // If the searchString is empty it will be handled
@@ -162,7 +162,7 @@ namespace SemanticSearch.Server.DAL
             }
             catch (ElasticsearchClientException e)
             {
-                _logger.LogError("[SearchTableRepository] Elasticsearch client error in UpdateeSearchTable when trying" +
+                _logger.LogError("[SearchTableRepository] Elasticsearch client error in UpdateSearchTable when trying" +
                     " to update a document with the id: {id}. Error message: {Message}", id, e.Message);
                 throw;
             }
