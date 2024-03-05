@@ -176,7 +176,7 @@ namespace SemanticSearch.Server.Controllers
             uploadDocumentInputDTO.DocumentProperties["id"] = uuid;
             // Add properties for version control
             uploadDocumentInputDTO.DocumentProperties["versionId"] = 1; // An int that will increment by one for each update
-            uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = ""; // The Id of the newest version
+            uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = uuid; // The Id of the newest version
             uploadDocumentInputDTO.DocumentProperties["previousVersionId"] = "";
             uploadDocumentInputDTO.DocumentProperties["nextVersionId"] = "";
             uploadDocumentInputDTO.DocumentProperties["isDepreciated"] = false;
