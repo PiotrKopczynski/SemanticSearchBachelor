@@ -71,7 +71,7 @@ namespace SemanticSearch.Server.Controllers
 
         [HttpPost]
         [Route("UploadDocument")]
-        public async Task<IActionResult> UploadDocument(IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
+        public async Task<IActionResult> UploadDocument([FromForm] IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
         {        
             if (document == null)
             {
