@@ -15,6 +15,7 @@ using SemanticSearch.Server.CustomExceptions;
 using System.Reflection.Emit;
 using Azure;
 using Elasticsearch.Net;
+using Newtonsoft.Json;
 
 
 namespace SemanticSearch.Server.Controllers
@@ -72,7 +73,10 @@ namespace SemanticSearch.Server.Controllers
         [HttpPost]
         [Route("UploadDocument")]
         public async Task<IActionResult> UploadDocument([FromForm] IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
-        {        
+        {
+            // Use this to deserialize a JSON in case we get problems with recieving an UploadDocumentInputDTO FromForm
+            //var uploadDocumentInputDTO = JsonConvert.DeserializeObject<UploadDocumentInputDTO>(dto);
+
             if (document == null)
             {
                 _logger.LogError("[DocumentController] The uploaded document is null");
@@ -100,16 +104,6 @@ namespace SemanticSearch.Server.Controllers
                     if (!edge.ContainsKey("fromVertexId"))
                     {
                         _logger.LogError("[DocumentController] No fromVertexId was provided for an edge in UploadDocument");
-                        return wrongDocumentEdgesKey;
-                    }
-                    if (!edge.ContainsKey("toVertexLabel"))
-                    {
-                        _logger.LogError("[DocumentController] No toVertexLabel was provided for an edge in UploadDocument");
-                        return wrongDocumentEdgesKey;
-                    }
-                    if (!edge.ContainsKey("toVertexId"))
-                    {
-                        _logger.LogError("[DocumentController] No toVertexId was provided for an edge in UploadDocument");
                         return wrongDocumentEdgesKey;
                     }
                 }
@@ -307,7 +301,7 @@ namespace SemanticSearch.Server.Controllers
                     {
                         // The keys of documentEdges have been checked previously in the method.
                         await _metadataRepository.CreateEdge(edge["fromVertexLabel"], edge["fromVertexId"],
-                            edge["toVertexLabel"], edge["toVertexId"]);
+                            "document", uuid);
                     }
                 }
                 catch (GremlinQueryExecutionException)

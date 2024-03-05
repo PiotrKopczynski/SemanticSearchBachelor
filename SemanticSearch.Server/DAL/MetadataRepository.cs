@@ -25,25 +25,7 @@ namespace SemanticSearch.Server.DAL
             // Function: Create a vertex in the graph database. Inserting a vertex with an id that
             // already exists, will not yield an error. An overwrite of the existing vertex will happen instead.
         {
-            /*try // Check if the vertex already exists
-            {
-                var id = properties["id"];
-                if (await VertexExistsByIdAndLabel(id, label))
-                {       
-                    throw new InvalidDataException("[MetadataRepository] CreateVertex tried to create a vertex with an id that already exists.");
-                }
-            }
-            catch (ResponseException e)
-            {
-                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed inside the FindVertex. Error message: {Message}", e.Message);
-                throw;
-            }
-            catch (InvalidDataException) 
-            {
-                _logger.LogError("[MetadataRepository] CreateVertex tried to create a vertex with an id that already exists.");
-                throw;
-            }*/
-            // Check that the properties contain the id
+            // Check that properties contain the id
             if (!properties.ContainsKey("id"))
             {
                 throw new KeyNotFoundException("[MetadataRepository] The properties given as input in the CreateVertex method do not contain the id property.");
@@ -67,8 +49,12 @@ namespace SemanticSearch.Server.DAL
                     throw new InvalidOperationException("The query result is unexpectedly null");
                 if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
                 {
-                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
-                        $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
+                    // Check the status code for errors
+                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
+                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
+                    {
+                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
+                    }
                 }
             }
             catch (InvalidOperationException e)
@@ -115,8 +101,12 @@ namespace SemanticSearch.Server.DAL
                     throw new InvalidOperationException("The query result is unexpectedly null");
                 if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
                 {
-                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
-                        $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
+                    // Check the status code for errors
+                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
+                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
+                    {
+                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
+                    }
                 }
                 return (result == null || result.FirstOrDefault() == null) ? false : true;
             }
@@ -164,8 +154,12 @@ namespace SemanticSearch.Server.DAL
                     throw new InvalidOperationException("The query result is unexpectedly null");
                 if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
                 {
-                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
-                        $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
+                    // Check the status code for errors
+                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
+                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
+                    {
+                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
+                    }
                 }
             }
             catch (InvalidOperationException e)
@@ -208,8 +202,12 @@ namespace SemanticSearch.Server.DAL
                     throw new InvalidOperationException("The query result is unexpectedly null");
                 if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
                 {
-                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: " +
-                        $"{result.StatusAttributes["x-ms-status-code"]}: {result.StatusAttributes["x-ms-status-description"]}");
+                    // Check the status code for errors
+                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
+                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
+                    {
+                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
+                    }
                 }
                 return result;
             }
