@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Form, Button, Alert } from 'react-bootstrap';
-import { addDocument } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 
 const CreatePage = () => {
@@ -33,15 +32,9 @@ const CreatePage = () => {
         try {
             setLoading(true); // Set loading to true before making the request
 
-            const response = await addDocument(formData);
+            console.error('Error: Object not created successfully');
+            setErrorMessage('Error: Object not created successfully');
 
-            if (response.data === false) {
-                console.error('Error: Object not created successfully');
-                setErrorMessage('Error: Object not created successfully');
-            } else {
-                console.log('Response:', response.data);
-                navigate('/');
-            }
         } catch (error) {
             console.error('Error:', error);
             // Handle other errors here
