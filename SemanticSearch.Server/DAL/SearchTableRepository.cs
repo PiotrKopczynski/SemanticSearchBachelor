@@ -1,8 +1,7 @@
 ﻿using Elasticsearch.Net;
-using Microsoft.Extensions.Configuration;
 using Nest;
-using SemanticSearch.Server.Controllers;
 using SemanticSearch.Server.Models;
+using OpType = Elasticsearch.Net.OpType;
 
 namespace SemanticSearch.Server.DAL
 {
@@ -10,7 +9,7 @@ namespace SemanticSearch.Server.DAL
     {
         private readonly IElasticClient _elasticClient;
         private readonly ILogger<SearchTableRepository> _logger;
-        private readonly IConfiguration _configuration;
+        private readonly string _indexName;
 
         public SearchTableRepository(IElasticClient elasticClient, 
             ILogger<SearchTableRepository> logger,
@@ -18,27 +17,53 @@ namespace SemanticSearch.Server.DAL
         {
             _elasticClient = elasticClient;
             _logger = logger;
-            _configuration = configuration;
+            _indexName = configuration["ELKConfiguration:searchTableIndex"] ?? throw new InvalidOperationException("ELKConfiguration:searchTableIndex is missing from the configuration."); ;        
         }
-        public async Task<ISearchResponse<SearchTable>?> Search(string searchString)
+        public async Task<PaginatedSearchResults> Search(string searchString, List<string> idList, object[]? searchAfterValues = null)
         {
             try
             {
-                if (string.IsNullOrEmpty(searchString))
-                {
-                    // TODO: Add handling of an empty searchString
-                }
-                return await _elasticClient.SearchAsync<SearchTable>(s => s
-                    .Index(_configuration["ELKConfiguration:searchTableIndex"])
+                var response = await _elasticClient.SearchAsync<SearchTable>(s => s
+                    .Index(_indexName)
                     .Query(q => q
-                        .QueryString(qs => qs // Allows for wildcard searching, meaning that partial matches are also returned
-                            .Fields(f => f // Choose which attributes to perform the query on
-                                .Field(f => f.Title, boost: 10) // Boost the score of the Title attribute such that matches are more relevant
-                                .Field(f => f.Text))
-                            .Query($"*{searchString}*")
-                ))
-                    .Size(10)
-                    );
+                        .Bool(b => b
+                            //First apply a filter based on a list of Id's only if the list is not null and not empty
+                            .Filter(f => idList != null && idList.Any() ? f.Ids(i => i.Values(idList)) : null)
+                            .Must(m => m
+                                .QueryString(qs => qs
+                                    .Fields(f => f
+                                        // Boost the relevance of a match in the Title field
+                                        .Field(f => f.Title, boost: 10)
+                                        .Field(f => f.Text))
+                                    // If the searchString is empty it will be handled
+                                    .Query($"*{searchString}*")))))
+                    // Sort the results based on the text-search relevance.
+                    .Sort(ss => ss
+                        .Field(f => f
+                            .Field("_score")
+                            .Order(SortOrder.Descending)))
+                    // Add pagination based on a list of values that represents the sort values of the last hit on the previous page.
+                    .SearchAfter(searchAfterValues)
+                    // Limit the number of returned results.
+                    .Size(10));
+
+                // Initialize the searchAfterValues and perform checks to avoid exceptions
+                object[]? searchAfterValuesTemp = null;
+                if (response.Hits.Any() && response.Hits.Last().Sorts != null)
+                {
+                    searchAfterValuesTemp = response.Hits.Last().Sorts.ToArray();
+                }
+
+                return new PaginatedSearchResults
+                {
+                    Results = response,
+                    SearchAfterValues = searchAfterValuesTemp
+                };
+            }
+            catch (ElasticsearchClientException e)
+            {
+                _logger.LogError("[SearchTableRepository] Elasticsearch client error in Search for the searchString: {searchString}. Error message: {Message}", searchString, e.Message);
+                throw;
             }
             catch (Exception e)
             {
@@ -47,20 +72,105 @@ namespace SemanticSearch.Server.DAL
             }
         }
 
-        public async Task<IndexResponse> AddSearchTable(SearchTable searchTable)
+        public async Task AddSearchTable(SearchTable searchTable)
         {
-            // TODO: add code for creating a searchTable object from the document.
-            return await _elasticClient.IndexAsync(searchTable, i => i
-            .Index(_configuration["ELKConfiguration:searchTableIndex"])
-            .OpType(OpType.Index));
-            /*
-             * Getting the Id of the newly indexed document: indexResponse.Id;
-             * 
-             * Setting the Id of a document about to be indexed:
-             * var indexResponse = await _elasticClient.IndexDocumentAsync(document, idx => idx
-                    .Index("your_index_name")  // specify your index name
-                    .Id("your_desired_id")
-             */
+            try
+            {
+                var result =  await _elasticClient.IndexAsync(searchTable, i => i
+                .Index(_indexName)
+                // Use OpType.Index to overwrite if a document with that Id already exists. Use OpType.create to give an error when trying to index a document with an existing Id.
+                .OpType(OpType.Index));
+
+                if (!result.IsValid)
+                {
+                    _logger.LogError("[SearchTableRepository] Elasticsearch failed to add the document with the title: {title}. Error message: {ServerError}", searchTable.Title, result.ServerError);
+                    throw new InvalidOperationException($"Elasticsearch failed to create a document: {result.ServerError}");
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // The exception has already been logged.
+                throw;
+            }
+            catch (ElasticsearchClientException e)
+            {
+                _logger.LogError("[SearchTableRepository] Elasticsearch client error in AddSearchTable for the searchTable with the title: {title}. Error message: {Message}", searchTable.Title, e.Message);
+                throw;
+            }
+            catch (ArgumentException e)
+            {
+                _logger.LogError("[SearchTableRepository] Invalid searchTable (with the title:{title}) provided to AddSearchTable. Error message: {Message}", searchTable.Title, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ElasticsearchService] AddSearchTable failed with an unexpected exception for the searchTable with the title: {title}. Error message:{Message}", searchTable.Title, e.Message);
+                throw;
+            }            
+        }
+
+        public async Task<DeleteResponse> DeleteSearchTable(string id)
+        {
+            try
+            {
+                // In the future can change from the strongly-typed function if we want to store different objects in Elasticsearch.
+                var result = await _elasticClient.DeleteAsync<SearchTable>(id);
+                if (!result.IsValid)
+                {
+                    _logger.LogError("[SearchTableRepository] Elasticsearch failed to delete the document with id: {id}. Error message: {ServerError}", id, result.ServerError);
+                    throw new InvalidOperationException($"Elasticsearch failed to delete a document: {result.ServerError}");
+                }
+
+                return result;
+            }
+            catch (InvalidOperationException)
+            {
+                // The exception has already been logged.
+                throw;
+            }
+            catch (ElasticsearchClientException e)
+            {
+                _logger.LogError("[SearchTableRepository] Elasticsearch client error in DeleteSearchTable when trying" +
+                    " to delete a document with the id: {id}. Error message: {Message}", id, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ElasticsearchService] DeleteSearchTable failed with an unexpected exception for the id: {id}. Error message:{Message}", id, e.Message);
+                throw;
+            }
+        }
+
+        public async Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, SearchTable updatedSearchTable)
+        {
+            try
+            {
+                var result = await _elasticClient.UpdateAsync<SearchTable>(id, u => u
+                .Index(_indexName)
+                .Doc(updatedSearchTable));
+                if (!result.IsValid)
+                {
+                    _logger.LogError("[SearchTableRepository] Elasticsearch failed to update the document with id: {id}. Error message: {ServerError}", id, result.ServerError);
+                    throw new InvalidOperationException($"Elasticsearch failed to update a document: {result.ServerError}");
+                }
+                return result;
+            }
+            catch (InvalidOperationException)
+            {
+                // The exception has already been logged.
+                throw;
+            }
+            catch (ElasticsearchClientException e)
+            {
+                _logger.LogError("[SearchTableRepository] Elasticsearch client error in UpdateSearchTable when trying" +
+                    " to update a document with the id: {id}. Error message: {Message}", id, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[ElasticsearchService] UpdateSearchTable failed with an unexpected exception for the id: {id}. Error message:{Message}", id, e.Message);
+                throw;
+            }    
         }
     }
 }

@@ -13,6 +13,8 @@ using System.ComponentModel;
 using Gremlin.Net.Driver.Exceptions;
 using SemanticSearch.Server.CustomExceptions;
 using System.Reflection.Emit;
+using Azure;
+using Elasticsearch.Net;
 
 
 namespace SemanticSearch.Server.Controllers
@@ -70,8 +72,7 @@ namespace SemanticSearch.Server.Controllers
         [HttpPost]
         [Route("UploadDocument")]
         public async Task<IActionResult> UploadDocument(IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
-        {
-            // TODO: Maybe add check here before inserting any data that checks the conenction to each database.
+        {        
             if (document == null)
             {
                 _logger.LogError("[DocumentController] The uploaded document is null");
@@ -85,10 +86,39 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("The uploaded document is too large");
             }
 
+            // Check that documentEdges contain the necessary keys
+            if (uploadDocumentInputDTO.DocumentEdges != null)
+            {
+                var wrongDocumentEdgesKey = BadRequest("Invalid relationship information.");
+                foreach (var edge in uploadDocumentInputDTO.DocumentEdges)
+                {
+                    if (!edge.ContainsKey("fromVertexLabel"))
+                    {
+                        _logger.LogError("[DocumentController] No fromVertexLabel was provided for an edge in UploadDocument");
+                        return wrongDocumentEdgesKey;
+                    }
+                    if (!edge.ContainsKey("fromVertexId"))
+                    {
+                        _logger.LogError("[DocumentController] No fromVertexId was provided for an edge in UploadDocument");
+                        return wrongDocumentEdgesKey;
+                    }
+                    if (!edge.ContainsKey("toVertexLabel"))
+                    {
+                        _logger.LogError("[DocumentController] No toVertexLabel was provided for an edge in UploadDocument");
+                        return wrongDocumentEdgesKey;
+                    }
+                    if (!edge.ContainsKey("toVertexId"))
+                    {
+                        _logger.LogError("[DocumentController] No toVertexId was provided for an edge in UploadDocument");
+                        return wrongDocumentEdgesKey;
+                    }
+                }
+            }
+
             // TODO: Maybe check the uploaded file for embedded scripts?
             string text;
             bool isTextDocument;
-
+            // EXTRACT TEXT FROM THE DOCUMENT
             try
             {
                 (text, isTextDocument) = await _documentService.textFromDocument(document);
@@ -101,156 +131,206 @@ namespace SemanticSearch.Server.Controllers
             }
             catch (PdfException)
             {
-                _logger.LogError("[DocumentController] PdfException: The uploaded PDF document is invalid");
+                _logger.LogError("[DocumentController] PdfException in UploadDocument: The uploaded PDF document is invalid");
                 return BadRequest("The uploaded PDF document is invalid");
             }
             catch (LicenseException)
             {
-                _logger.LogError("[DocumentController] LicenseException: The service for reading text from MS Word documents are unavailable");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for reading text from MS Word documents are unavailable");
+                _logger.LogError("[DocumentController] LicenseException in UploadDocument: The service for reading text from MS Word documents is unavailable");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for reading text from MS Word documents is unavailable");
             }
             catch (AuthenticationFailedException)
             {
-                _logger.LogError("[DocumentController] AuthenticationFailedException: The service for extracting text from image documents are unavailable");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents are unavailable");
+                _logger.LogError("[DocumentController] AuthenticationFailedException in UploadDocument: The service for extracting text from image documents is unavailable");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents is unavailable");
             }
             catch (HttpRequestException)
             {
-                _logger.LogError("[DocumentController] HttpRequestException: The service for extracting text from image documents are unavailable");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents are unavailable");
+                _logger.LogError("[DocumentController] HttpRequestException in UploadDocument: The service for extracting text from image documents is unavailable");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents is unavailable");
             }
             catch (UnsupportedFileFormatException)
             {
-                _logger.LogError("[DocumentController] UnsupportedFileFormatException: The format of the uploaded MS Word document is not supported");
+                _logger.LogError("[DocumentController] UnsupportedFileFormatException in UploadDocument: The format of the uploaded MS Word document is not supported");
                 return BadRequest("The format of the uploaded MS Word document is not supported");
             }
             catch (ArgumentException)
             {
-                _logger.LogError("[DocumentController] ArgumentException: The uploaded document is invalid");
+                _logger.LogError("[DocumentController] ArgumentException in UploadDocument: The uploaded document is invalid");
                 return BadRequest("The uploaded document is invalid");
             }
             catch (NotSupportedException)
             {
-                _logger.LogError("[DocumentController] NotSupportedException: The uploaded document is invalid");
+                _logger.LogError("[DocumentController] NotSupportedException in UploadDocument: The uploaded document is invalid");
                 return BadRequest("The uploaded document is invalid");
             }
             catch (FileNotFoundException)
             {
-                _logger.LogError("[DocumentController] FileNotFoundException: Could not read the uploaded document from disk");
+                _logger.LogError("[DocumentController] FileNotFoundException in UploadDocument: Could not read the uploaded document from disk");
                 return StatusCode(StatusCodes.Status500InternalServerError, "The server could not read the uploaded document from disk");
             }
             catch (Exception)
             {
-                _logger.LogError("[DocumentController] Exception: Failed to extract text from the uploaded document");
+                _logger.LogError("[DocumentController] Exception in UploadDocument: Failed to extract text from the uploaded document");
                 return BadRequest("Failed to extract text from the uploaded document");
             }
 
+            //Generate the document id
             string uuid = Guid.NewGuid().ToString();
 
+            uploadDocumentInputDTO.DocumentProperties["isTextDocument"] = isTextDocument;
+            uploadDocumentInputDTO.DocumentProperties["id"] = uuid;
+            // Add properties for version control
+            uploadDocumentInputDTO.DocumentProperties["versionId"] = 1; // An int that will increment by one for each update
+            uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = ""; // The Id of the newest version
+            uploadDocumentInputDTO.DocumentProperties["previousVersionId"] = "";
+            uploadDocumentInputDTO.DocumentProperties["nextVersionId"] = "";
+            uploadDocumentInputDTO.DocumentProperties["isDepreciated"] = false;
+            uploadDocumentInputDTO.DocumentProperties["depreciationDate"] = null;
+
+            //Upload the document to the Azure Blob Storage.
             try
             {
                 await _azureStorageService.UploadBlob(uuid, document);
             }
+            catch (RequestFailedException)
+            {
+                _logger.LogError("[DocumentController] RequestFailedException in UploadDocument: Request to Azure Storage service failed.");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server could not upload the data to one of the services.");
+            }
+            catch (ArgumentException)
+            {
+                _logger.LogError("[DocumentController] ArgumentException in UploadDocument: Invalid document information or wrong application settings provided.");
+                return BadRequest("Invalid document information provided or wrong application settings.");
+            }
+            catch (AuthenticationFailedException)
+            {
+                _logger.LogError("[DocumentController] AuthenticationFailedException in UploadDocument: Authentication to the AzureBlobService failed.");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "Authentication to one of the services failed.");
+            }
+            catch (IOException)
+            {
+                _logger.LogError("[DocumentController] IOException in UploadDocument: Encountered an error while reading the file or writing to stream.");
+                return StatusCode(StatusCodes.Status500InternalServerError, "Encountered an error while reading the file or writing to stream.");
+            }
             catch (Exception)
             {
-
-                throw;
+                _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error ocurred when trying to upload the document to Azure Blob Storage");
+                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
             }
 
-            uploadDocumentInputDTO.documentProperties["isTextDocument"] = isTextDocument;
-            uploadDocumentInputDTO.documentProperties["id"] = isTextDocument;
 
+            //Filter the extracted text
             string filteredText = _documentService.FilterStopWords(text);
 
-            if (!uploadDocumentInputDTO.documentProperties.ContainsKey("title"))
+            // Use TryGetValue to avoid looking up the key twice
+            if (!uploadDocumentInputDTO.DocumentProperties.TryGetValue("title", out object? title))
             {
-                _logger.LogError("No title was provided for the document");
+                _logger.LogError("[DocumentController] No title was provided for the document in UploadDocument");
                 return BadRequest("No title was provided for the document");
             }
+            if (title == null || title is not string)
+            {
+                _logger.LogError("[DocumentController] The title value is null or invalid in UploadDocument");
+                return BadRequest("The title value is invalid");
+            }
 
-            string title = uploadDocumentInputDTO.documentProperties["title"].ToString();
-     
-
-            SearchTable searchTable = new SearchTable
+            // Upload the text and title to Elasticsearch
+            SearchTable searchTable = new()
             {
                 Id = uuid,
-                Title = title,
+                Title = (string)title,
                 Text = filteredText
             };
-
             try
             {
-                // Use the IndexResponse object for error handling.
-                var result = await _searchTableRepository.AddSearchTable(searchTable);
+                await _searchTableRepository.AddSearchTable(searchTable);
+            }
+            catch (InvalidOperationException)
+            {
+                _logger.LogError("[DocumentController] InvalidOperationException in UploadDocument: Elasticsearch failed to add the document.");
+                return StatusCode(StatusCodes.Status500InternalServerError, "One of the services failed to process the request.");
+            }
+            catch (ElasticsearchClientException)
+            {
+                _logger.LogError("[DocumentController] ElasticsearchClientException in UploadDocument: An Elasticsearch client error ocurred.");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "One of the data storage services is unavailable.");
+            }
+            catch (ArgumentException)
+            {
+                _logger.LogError("[DocumentController] ArgumentException in UploadDocument: Invalid SearchTable information or wrong application settings provided.");
+                return BadRequest("Invalid document information provided or wrong application settings.");
             }
             catch (Exception)
             {
-
-                throw;
+                _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error ocurred when trying to upload the SearchTable to Elasticsearch");
+                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
             }
 
+            // Create a node in the graph database
             try
             {
-                await _metadataRepository.CreateVertex("document", uploadDocumentInputDTO.documentProperties);
+                await _metadataRepository.CreateVertex("document", uploadDocumentInputDTO.DocumentProperties);
             }
             catch (KeyNotFoundException)
             {
-                _logger.LogError("[DocumentController] KeyNotFoundException: Failed to create a vertex because no ID was provdided as a property for the document");
+                _logger.LogError("[DocumentController] KeyNotFoundException in UploadDocument: Failed to create a vertex because no ID was provdided as a property for the document");
                 return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a unique ID for the document");
             }
             catch (ResponseException)
             {
-                _logger.LogError("[DocumentController] ResponseException: Got an error response from the Gremlin server when trying to create a vertex");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a vertex for the document in the Gremlin database");
+                _logger.LogError("[DocumentController] ResponseException in UploadDocument: Got an error response from the Gremlin server when trying to create a vertex");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
             }
             catch (GremlinQueryExecutionException)
             {
-                _logger.LogError("[DocumentController] GremlinQueryExecutionException: The Gremlin query to create a vertex failed");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a vertex for the document in the Gremlin database");
+                _logger.LogError("[DocumentController] GremlinQueryExecutionException in UploadDocument: The Gremlin query to create a vertex failed");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
             }
             catch (InvalidOperationException)
             {
-                _logger.LogError("[DocumentController] InvalidOperationException: The query response from the Gremlin server was null when trying to create a vertex");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a vertex for the document in the Gremlin database");
+                _logger.LogError("[DocumentController] InvalidOperationException in UploadDocument: The query response from the Gremlin server was null when trying to create a vertex");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
             }
             catch (Exception)
             {
-                _logger.LogError("[DocumentController] Exception: Unknown error occured when trying to create a vertex in the Gremlin database");
-                return BadRequest("Unknown error occured when trying to create a vertex in the Gremlin database");
+                _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error occured when trying to create a vertex in the Gremlin database");
+                return BadRequest("Unexpected error occurred when trying to upload the document.");
             }
-
-            try
+            // Check whether any edges need to be created
+            if (uploadDocumentInputDTO.DocumentEdges != null && uploadDocumentInputDTO.DocumentEdges.Any())
             {
-                foreach (var edge in uploadDocumentInputDTO.documentEdges)
+                // Create the corresponding edges in the graph database
+                try
                 {
-                    // Add error handling that checks if keys exist
-                    await _metadataRepository.CreateEdge(edge["fromVertexLabel"], edge["fromVertexId"],
-                        edge["toVertexLabel"], edge["toVertexId"]);
+                    foreach (var edge in uploadDocumentInputDTO.DocumentEdges)
+                    {
+                        // The keys of documentEdges have been checked previously in the method.
+                        await _metadataRepository.CreateEdge(edge["fromVertexLabel"], edge["fromVertexId"],
+                            edge["toVertexLabel"], edge["toVertexId"]);
+                    }
+                }
+                catch (GremlinQueryExecutionException)
+                {
+                    _logger.LogError("[DocumentController] GremlinQueryExecutionException in UploadDocument: The Gremlin query to create an edge failed");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
+                }
+                catch (ResponseException)
+                {
+                    _logger.LogError("[DocumentController] ResponseException in UploadDocument: Got an error response from the Gremlin server when trying to create an edge");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
+                }
+                catch (InvalidOperationException)
+                {
+                    _logger.LogError("[DocumentController] InvalidOperationException in UploadDocument: The query response from the Gremlin server was null when trying to create an edge");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
+                }
+                catch (Exception)
+                {
+                    _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error occured when trying to create an edge in the Gremlin database");
+                    return BadRequest("Unexpected error ocurred when trying to upload the document.");
                 }
             }
-            catch (GremlinQueryExecutionException)
-            {
-                _logger.LogError("[DocumentController] GremlinQueryExecutionException: The Gremlin query to create an edge failed");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create an edge in the Gremlin database");
-            }
-            catch (ResponseException)
-            {
-                _logger.LogError("[DocumentController] ResponseException: Got an error response from the Gremlin server when trying to create an edge");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create an edge in the Gremlin database");
-            }
-            catch (InvalidOperationException)
-            {
-                _logger.LogError("[DocumentController] InvalidOperationException: The query response from the Gremlin server was null when trying to create an edge");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create an edge in the Gremlin database");
-            }
-            catch (Exception)
-            {
-                _logger.LogError("[DocumentController] Exception: Unknown error occured when trying to create an edge in the Gremlin database");
-                return BadRequest("Unknown error occured when trying to create an edge in the Gremlin database");
-            }
-
-
-            throw new NotImplementedException();
             return Ok("Success!");
         }
 

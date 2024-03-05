@@ -22,6 +22,7 @@ namespace SemanticSearch.Server.Controllers
             _logger = logger;
         }
 
+        //Change method to Post when we add filters to the search
         [HttpGet]
         [Route("SearchDocuments")]
         public async Task<IActionResult> SearchDocuments(string? searchString)
@@ -34,9 +35,11 @@ namespace SemanticSearch.Server.Controllers
                 _logger.LogError("[SearchController] Search string is null or empty.");
                 return BadRequest(); // Return BadRequest without message
             }
-
+            // Temporary variables to avoid errors.
+            List<string> idList = new List<string>();
+            object[]? searchAfterValues = null;
             // Perform the search
-            var result = await _searchTableRepository.Search(searchString);
+            var result = await _searchTableRepository.Search(searchString, idList, searchAfterValues);
             if (result == null)
             {
                 _logger.LogError("[SearchController] Documents not found while executing _documentRepository.Search()");
@@ -45,7 +48,12 @@ namespace SemanticSearch.Server.Controllers
             else
             {
                 //var id = result.Hits.Select(h => h.Id).ToList(); // Id's of the documents for future use in the frontend
-                return Ok(result.Documents.ToList());
+                return Ok(new
+                {
+                    Documents = result.Results.Documents.ToList(),
+                    // Return SearchAfterValues that the frontend can use to require the next or previous page of result.
+                    result.SearchAfterValues
+                });
             }
         }
 
@@ -57,8 +65,8 @@ namespace SemanticSearch.Server.Controllers
         {
             if (ModelState.IsValid)
             {
-                var result = await _searchTableRepository.AddSearchTable(searchTable);
-                return Ok(result.IsValid);
+                await _searchTableRepository.AddSearchTable(searchTable);
+                return Ok("Success!");
             }
             _logger.LogWarning("[SearchController] SearchTable addition failed for the searchtable: {searchTable}", searchTable);
             return BadRequest("SearchTable creation failed");
