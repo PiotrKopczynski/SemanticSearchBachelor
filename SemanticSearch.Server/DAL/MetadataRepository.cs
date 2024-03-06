@@ -46,7 +46,7 @@ namespace SemanticSearch.Server.DAL
             try
             {
                 var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ?? 
-                    throw new InvalidOperationException("The query result is unexpectedly null");
+                    throw new InvalidOperationException("The gremlin query result is unexpectedly null");
                 if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
                 {
                     // Check the status code for errors
@@ -225,15 +225,61 @@ namespace SemanticSearch.Server.DAL
             }
             catch (ResponseException e)
             {
-                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed inside of GetAllEntityNames when trying to retrieve " +
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed inside of SearchEntitiesById when trying to retrieve " +
                     "vertices with the label: {label}, and containing the searchString: {searchString} inside of the id property." +
                     " Error message: {Message}", label, searchString, e.Message);
                 throw;
             }
             catch (Exception e)
             {
-                _logger.LogError("[MetadataRepository] GetAllEntity method ran into an unknown exception for label: {label}, searchString: {searchString}." +
+                _logger.LogError("[MetadataRepository] SearchEntitiesById method ran into an unknown exception for label: {label}, searchString: {searchString}." +
                     " Error message {Message}", label, searchString, e.Message);
+                throw;
+            }
+        }
+
+        public async Task<ResultSet<dynamic>?> SearchEntityLabels(string? searchString)
+        {
+            // The following search is case-sensitive
+            var query = $"g.V().hasLabel(containing('{searchString}')).label().dedup()";
+            try
+            {
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ??
+                    throw new InvalidOperationException("The query result is unexpectedly null");
+                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
+                {
+                    // Check the status code for errors
+                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
+                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
+                    {
+                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
+                    }
+                }
+                return result;
+            }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in SearchEntityLabels for the provided " +
+                    "searchString: {searchString}. Error message: {Message}", searchString, e.Message);
+                throw;
+            }
+            catch (GremlinQueryExecutionException e)
+            {
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of SearchEntityLabels returned a result containing an error: {Message}" +
+                    " for searchString: {searchString}.", searchString, e.Message);
+                throw;
+            }
+            catch (ResponseException e)
+            {
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method failed inside of SearchEntityLabels when trying to retrieve " +
+                    "vertices containing the searchString: {searchString} inside of the id property." +
+                    " Error message: {Message}", searchString, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[MetadataRepository] SearchEntityLabels method ran into an unknown exception for searchString: {searchString}." +
+                    " Error message {Message}", searchString, e.Message);
                 throw;
             }
         }

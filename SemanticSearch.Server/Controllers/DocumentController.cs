@@ -112,7 +112,7 @@ namespace SemanticSearch.Server.Controllers
             // TODO: Maybe check the uploaded file for embedded scripts?
             string text;
             bool isTextDocument;
-            // EXTRACT TEXT FROM THE DOCUMENT
+            // Extract text from the document
             try
             {
                 (text, isTextDocument) = await _documentService.textFromDocument(document);
@@ -175,6 +175,7 @@ namespace SemanticSearch.Server.Controllers
             uploadDocumentInputDTO.DocumentProperties["isTextDocument"] = isTextDocument;
             uploadDocumentInputDTO.DocumentProperties["id"] = uuid;
             // Add properties for version control
+            // TODO: Consider implementing a stack containin the document ID's for easier deletion
             uploadDocumentInputDTO.DocumentProperties["versionId"] = 1; // An int that will increment by one for each update
             uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = uuid; // The Id of the newest version
             uploadDocumentInputDTO.DocumentProperties["previousVersionId"] = "";
@@ -217,8 +218,8 @@ namespace SemanticSearch.Server.Controllers
             //Filter the extracted text
             string filteredText = _documentService.FilterStopWords(text);
 
-            // Use TryGetValue to avoid looking up the key twice
-            if (!uploadDocumentInputDTO.DocumentProperties.TryGetValue("title", out object? title))
+            // Check for the required title property
+            if (!uploadDocumentInputDTO.DocumentProperties.TryGetValue("title", out object? title)) // Use TryGetValue to avoid looking up the key twice
             {
                 _logger.LogError("[DocumentController] No title was provided for the document in UploadDocument");
                 return BadRequest("No title was provided for the document");
@@ -292,7 +293,7 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Unexpected error occurred when trying to upload the document.");
             }
             // Check whether any edges need to be created
-            if (uploadDocumentInputDTO.DocumentEdges != null && uploadDocumentInputDTO.DocumentEdges.Any())
+            if (uploadDocumentInputDTO.DocumentEdges != null && uploadDocumentInputDTO.DocumentEdges.Count != 0)
             {
                 // Create the corresponding edges in the graph database
                 try

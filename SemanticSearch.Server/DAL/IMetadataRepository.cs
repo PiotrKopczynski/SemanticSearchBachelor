@@ -9,5 +9,6 @@ namespace SemanticSearch.Server.DAL
         // Include the label for query efficiency
         Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId);
         Task<ResultSet<dynamic>?> SearchEntitiesById(string label, string? searchString);
+        Task<ResultSet<dynamic>?> SearchEntityLabels(string? searchString);
     }
 }
