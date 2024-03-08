@@ -1,11 +1,7 @@
 ﻿using Gremlin.Net.Driver.Exceptions;
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Identity.Client;
 using SemanticSearch.Server.CustomExceptions;
 using System.ComponentModel.DataAnnotations;
-using System.Threading;
 
 namespace SemanticSearch.Server.ExceptionHandlers
 {

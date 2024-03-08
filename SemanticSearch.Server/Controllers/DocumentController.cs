@@ -1,21 +1,20 @@
-﻿using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
 using iText.Kernel.Pdf;
 using SemanticSearch.Server.DTO;
-using Gremlin.Net.Structure;
 using Azure.Identity;
 using iText.Kernel.Exceptions;
 using Aspose.Words;
 using System.ComponentModel;
 using Gremlin.Net.Driver.Exceptions;
 using SemanticSearch.Server.CustomExceptions;
-using System.Reflection.Emit;
 using Azure;
 using Elasticsearch.Net;
-using Newtonsoft.Json;
+using SemanticSearch.Server.Validation;
+using System.ComponentModel.DataAnnotations;
+
 
 
 namespace SemanticSearch.Server.Controllers
@@ -43,71 +42,87 @@ namespace SemanticSearch.Server.Controllers
             _searchTableRepository = searchTableRepository;
         }
 
+
+        /// <summary>
+        /// Endpoint for getting document metadata.
+        /// </summary>
+        /// <returns>
+        /// Returns the graph properties of a document and labels and id's of all vertexes that are connected by an edge
+        /// to the document. For returned format examples see GetEntityProperties and GetAdjacentVertexLabelAndId documentation.
+        /// </returns>
+        /// <exception cref="ValidationException"></exception>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
         [HttpGet]
-        [Route("GetDocument")]
-        public async Task<IActionResult> GetDocument(string id)
+        [Route("GetDocumentMetadata")]
+
+        public async Task<IActionResult>GetDocumentMetadata(string id)
         {
-            try
+            DocumentValidation.ValidateId(id);
+
+            var documentProperties = await _metadataRepository.GetEntityProperties(id, "document");
+            if (documentProperties != null && documentProperties.Count == 0)
             {
-                var result = await _azureStorageService.GetBlob(id);
-                if (result == null)
+                return NotFound(new ProblemDetails
                 {
-                    return BadRequest("Image retrieval failed");
-                }
-                // Create a FileStream to write the stream data to a file
-                using (var fileStream = System.IO.File.Create("result.png"))
-                {
-                    await result.CopyToAsync(fileStream);
-                }
-                return Ok("Upload successful");
+                    Title = "The document was not found for the given id."
+                });
             }
-            catch (Exception e)
+            var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
+
+            // TODO: Decide to handle the exceptions in the middleware or locally.
+            return Ok(new {
+                DocumentProperties = documentProperties,
+                DocumentRelations = documentRelations
+            });
+        }
+
+        /// <summary>
+        /// Endpoint for getting the document file.
+        /// </summary>
+        /// <returns>
+        /// Returns the document file as a FileStreamResult.
+        /// </returns>
+        /// <exception cref="ValidationException"></exception>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
+        [HttpGet]
+        [Route("GetDocumentFile")]
+        public async Task<IActionResult> GetDocumentFile(string id)
+        {
+            DocumentValidation.ValidateId(id);
+
+            var result = await _azureStorageService.GetBlob(id);
+            if (result == null || result.Length == 0)
             {
-                _logger.LogError("[ImageController] Image retrieval failed for the image. Error message: {Message}", e.Message);
-                return BadRequest("Image retrieval failed with an exception");
+                return NotFound(new ProblemDetails
+                {
+                    Title = "The document file was not found for the given id."
+                });
             }
+            // TODO: Decide to handle the exceptions in the middleware or locally.
+            // TODO: Maybe include the file extension.
+            // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
+            return File(result, "application/octet-stream");
         }
 
 
 
         [HttpPost]
         [Route("UploadDocument")]
-        public async Task<IActionResult> UploadDocument([FromForm] IFormFile document, [FromForm] UploadDocumentInputDTO uploadDocumentInputDTO)
+        public async Task<IActionResult> UploadDocument([FromForm] IFormFile document, [FromForm] UploadDocumentDTO uploadDocumentDTO)
         {
             // Use this to deserialize a JSON in case we get problems with recieving an UploadDocumentInputDTO FromForm
             //var uploadDocumentInputDTO = JsonConvert.DeserializeObject<UploadDocumentInputDTO>(dto);
 
-            if (document == null)
-            {
-                _logger.LogError("[DocumentController] The uploaded document is null");
-                return BadRequest("The uploaded document is null");
-            }
-
-            // Set a max size for uploaded documents. The max size is currently the same as the max size for a MS word document
-            if (document.Length > 536870912)
-            {
-                _logger.LogError("[DocumentController] The uploaded document is too large");
-                return BadRequest("The uploaded document is too large");
-            }
-
-            // Check that documentEdges contain the necessary keys
-            if (uploadDocumentInputDTO.DocumentEdges != null)
-            {
-                var wrongDocumentEdgesKey = BadRequest("Invalid relationship information.");
-                foreach (var edge in uploadDocumentInputDTO.DocumentEdges)
-                {
-                    if (!edge.ContainsKey("fromVertexLabel"))
-                    {
-                        _logger.LogError("[DocumentController] No fromVertexLabel was provided for an edge in UploadDocument");
-                        return wrongDocumentEdgesKey;
-                    }
-                    if (!edge.ContainsKey("fromVertexId"))
-                    {
-                        _logger.LogError("[DocumentController] No fromVertexId was provided for an edge in UploadDocument");
-                        return wrongDocumentEdgesKey;
-                    }
-                }
-            }
+            DocumentValidation.ValidateTitle(uploadDocumentDTO.Title);
+            DocumentValidation.ValidateDocumentFile(document);
+            // Validate the ParentEdges
+            MetadataEntityValidation.ValidateVertexEdges(uploadDocumentDTO.ParentEdges, ["fromVertexLabel", "fromVertexId"]);
+            // Validate the TagEdges
+            MetadataEntityValidation.ValidateVertexEdges(uploadDocumentDTO.TagEdges, ["toVertexLabel", "toVertexId"]);
 
             // TODO: Maybe check the uploaded file for embedded scripts?
             string text;
@@ -172,16 +187,19 @@ namespace SemanticSearch.Server.Controllers
             //Generate the document id
             string uuid = Guid.NewGuid().ToString();
 
-            uploadDocumentInputDTO.DocumentProperties["isTextDocument"] = isTextDocument;
-            uploadDocumentInputDTO.DocumentProperties["id"] = uuid;
+            // Initialize the dictionary that will store document properties.
+            Dictionary<string, object?> documentProperties = [];
+
+            documentProperties["isTextDocument"] = isTextDocument;
+            documentProperties["id"] = uuid;
+            documentProperties["title"] = uploadDocumentDTO.Title;
             // Add properties for version control
-            // TODO: Consider implementing a stack containin the document ID's for easier deletion
-            uploadDocumentInputDTO.DocumentProperties["versionId"] = 1; // An int that will increment by one for each update
-            uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = uuid; // The Id of the newest version
-            uploadDocumentInputDTO.DocumentProperties["previousVersionId"] = "";
-            uploadDocumentInputDTO.DocumentProperties["nextVersionId"] = "";
-            uploadDocumentInputDTO.DocumentProperties["isDepreciated"] = false;
-            uploadDocumentInputDTO.DocumentProperties["depreciationDate"] = null;
+            documentProperties["versionId"] = 1; // An int that will increment by one for each update
+            //uploadDocumentInputDTO.DocumentProperties["activeVersionId"] = uuid; // The Id of the newest version Possibly redundant. Use isDepreciated instead
+            documentProperties["previousVersionId"] = "";
+            documentProperties["nextVersionId"] = "";
+            documentProperties["isDepreciated"] = false;
+            documentProperties["depreciationDate"] = null;
 
             //Upload the document to the Azure Blob Storage.
             try
@@ -214,27 +232,14 @@ namespace SemanticSearch.Server.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
             }
 
-
             //Filter the extracted text
             string filteredText = _documentService.FilterStopWords(text);
-
-            // Check for the required title property
-            if (!uploadDocumentInputDTO.DocumentProperties.TryGetValue("title", out object? title)) // Use TryGetValue to avoid looking up the key twice
-            {
-                _logger.LogError("[DocumentController] No title was provided for the document in UploadDocument");
-                return BadRequest("No title was provided for the document");
-            }
-            if (title == null || title is not string)
-            {
-                _logger.LogError("[DocumentController] The title value is null or invalid in UploadDocument");
-                return BadRequest("The title value is invalid");
-            }
 
             // Upload the text and title to Elasticsearch
             SearchTable searchTable = new()
             {
                 Id = uuid,
-                Title = (string)title,
+                Title = uploadDocumentDTO.Title,
                 Text = filteredText
             };
             try
@@ -265,7 +270,7 @@ namespace SemanticSearch.Server.Controllers
             // Create a node in the graph database
             try
             {
-                await _metadataRepository.CreateVertex("document", uploadDocumentInputDTO.DocumentProperties);
+                await _metadataRepository.CreateVertex("document", documentProperties);
             }
             catch (KeyNotFoundException)
             {
@@ -292,13 +297,13 @@ namespace SemanticSearch.Server.Controllers
                 _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error occured when trying to create a vertex in the Gremlin database");
                 return BadRequest("Unexpected error occurred when trying to upload the document.");
             }
-            // Check whether any edges need to be created
-            if (uploadDocumentInputDTO.DocumentEdges != null && uploadDocumentInputDTO.DocumentEdges.Count != 0)
+            // Check whether any parent edges need to be created
+            if (uploadDocumentDTO.ParentEdges != null && uploadDocumentDTO.ParentEdges.Count != 0)
             {
                 // Create the corresponding edges in the graph database
                 try
                 {
-                    foreach (var edge in uploadDocumentInputDTO.DocumentEdges)
+                    foreach (var edge in uploadDocumentDTO.ParentEdges)
                     {
                         // The keys of documentEdges have been checked previously in the method.
                         await _metadataRepository.CreateEdge(edge["fromVertexLabel"], edge["fromVertexId"],
@@ -326,12 +331,59 @@ namespace SemanticSearch.Server.Controllers
                     return BadRequest("Unexpected error ocurred when trying to upload the document.");
                 }
             }
-            return Ok("Success!");
+            // Check whether any tag edges need to be created
+            if (uploadDocumentDTO.TagEdges != null && uploadDocumentDTO.TagEdges.Count != 0)
+            {
+                // Create the corresponding edges in the graph database
+                try
+                {
+                    foreach (var edge in uploadDocumentDTO.TagEdges)
+                    {
+                        // The keys of documentEdges have been checked previously in the method.
+                        await _metadataRepository.CreateEdge("document", uuid, edge["toVertexLabel"], edge["toVertexId"]);
+                    }
+                }
+                catch (GremlinQueryExecutionException)
+                {
+                    _logger.LogError("[DocumentController] GremlinQueryExecutionException in UploadDocument: The Gremlin query to create an edge failed");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
+                }
+                catch (ResponseException)
+                {
+                    _logger.LogError("[DocumentController] ResponseException in UploadDocument: Got an error response from the Gremlin server when trying to create an edge");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
+                }
+                catch (InvalidOperationException)
+                {
+                    _logger.LogError("[DocumentController] InvalidOperationException in UploadDocument: The query response from the Gremlin server was null when trying to create an edge");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
+                }
+                catch (Exception)
+                {
+                    _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error occured when trying to create an edge in the Gremlin database");
+                    return BadRequest("Unexpected error ocurred when trying to upload the document.");
+                }
+            }
+            return Ok(uuid);
         }
 
         [HttpPatch]
-        [Route("UpdateDocument")]
-        public async Task<IActionResult> UpdateDocument(string id)
+        [Route("UpdateDocumentFile")]
+        public async Task<IActionResult> UpdateDocumentFile(string id, [FromForm] IFormFile document)
+        {
+            throw new NotImplementedException();
+        }
+
+        [HttpPatch]
+        [Route("UpdateDocumentProperty")]
+        public async Task<IActionResult> UpdateDocumentProperty(string id, string propertyName, string newValue)
+        {
+            throw new NotImplementedException();
+        }
+
+        [HttpPatch]
+        [Route("DeleteDocumentProperty")]
+        public async Task<IActionResult> DeleteDocumentProperty(string id, string propertyName, string newValue)
         {
             throw new NotImplementedException();
         }
@@ -340,29 +392,7 @@ namespace SemanticSearch.Server.Controllers
         [Route("DeleteDocument")]
         public async Task<IActionResult> DeleteDocument(string id)
         {
-            // TODO: Add code for deleting the corresponding pdf and searchtable.
-            try
-            {
-                if (string.IsNullOrEmpty(id))
-                {
-                    return BadRequest("Invalid id");
-                }
-                var result = await _azureStorageService.DeleteBlob(id);
-                if (result)
-                {
-                    return Ok(result);
-                }
-                else
-                {
-                    return BadRequest("Image deletion failed");
-                }
-
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[ImageController] Image deletion failed for the id: {id}. Error message: {Message}", id, e.Message);
-                return BadRequest("Image deletion failed");
-            }
+            throw new NotImplementedException();
         }
 
         [HttpGet]

@@ -8,6 +8,6 @@ namespace SemanticSearch.Server.DAL
         Task<ISearchResponse<SearchTable>?> Search(string searchString, List<string> idList, int? pageNumber, int? pageSize);
         Task AddSearchTable(SearchTable searchTable);
         Task<DeleteResponse> DeleteSearchTable(string id);
-        Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, SearchTable updatedSearchTable);
+        Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, string propertyName, object newValue);
     }
 }

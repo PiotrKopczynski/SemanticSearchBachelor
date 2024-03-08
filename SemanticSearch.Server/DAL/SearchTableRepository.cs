@@ -132,13 +132,16 @@ namespace SemanticSearch.Server.DAL
             }
         }
 
-        public async Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, SearchTable updatedSearchTable)
+        public async Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, string propertyName, object newValue)
         {
             try
             {
                 var result = await _elasticClient.UpdateAsync<SearchTable>(id, u => u
                 .Index(_indexName)
-                .Doc(updatedSearchTable));
+                .Script(s => s
+                .Source($"ctx._source.{propertyName} = params.value")
+                .Params(p => p
+                    .Add("value", newValue))));
                 if (!result.IsValid)
                 {
                     _logger.LogError("[SearchTableRepository] Elasticsearch failed to update the document with id: {id}. Error message: {ServerError}", id, result.ServerError);

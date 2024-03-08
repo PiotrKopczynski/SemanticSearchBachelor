@@ -5,6 +5,11 @@ namespace SemanticSearch.Server.Validation
 {
     public static class MetadataEntityValidation
     {
+        /// <summary>
+        /// Function for validating entity properties. The requirement for entity properties is that in contains
+        /// a valid id.
+        /// </summary>
+        /// <exception cref="ValidationException"></exception>
         public static void ValidateEntityProperties(Dictionary<string, object?> entityProperties)
         {
             if (!entityProperties.TryGetValue("id", out object? id)) // Use TryGetValue to avoid looking up the key twice
@@ -28,6 +33,10 @@ namespace SemanticSearch.Server.Validation
             }
         }
 
+        /// <summary>
+        /// Function for validating an entity label.
+        /// </summary>
+        /// <exception cref="ValidationException"></exception>
         public static void ValidateEntityLabel(string? entityLabel)
         {
             if (string.IsNullOrEmpty(entityLabel))
@@ -36,18 +45,21 @@ namespace SemanticSearch.Server.Validation
             }
         }
 
-        public static void ValidateEntityEdges(List<Dictionary<string, string>>? entityEdges)
+        /// <summary>
+        /// Function for validating vertex edge information.
+        /// </summary>
+        /// <exception cref="ValidationException"></exception>
+        public static void ValidateVertexEdges(List<Dictionary<string, string>>? edges, string[] keys)
         {
-            if (entityEdges != null)
+            if (edges != null)
             {
-                string[] keys = ["fromVertexLabel", "fromVertexId", "toVertexLabel", "toVertexId"];
-                foreach (var edge in entityEdges)
+                foreach (var edge in edges)
                 {
                     foreach (var key in keys)
                     {
                         if (!edge.ContainsKey(key))
                         {
-                            throw new ValidationException("Invalid relationship information");
+                            throw new ValidationException($"Invalid relationship information! The {key} is missing.");
                         }
                     }
                 }
