@@ -4,11 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.CustomExceptions;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.DTO;
-using System;
-using System.ComponentModel.DataAnnotations;
-using System.Reflection.Emit;
-using System.Text.Json;
-
+using SemanticSearch.Server.Validation;
 namespace SemanticSearch.Server.Controllers
 {
     [Route("api/[controller]")]
@@ -31,7 +27,7 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString)
         {
             // Check that the provided label is valid
-            ValidateEntityLabel(label);
+            MetadataEntityValidation.ValidateEntityLabel(label);
 
             var result = await _metadataRepository.SearchEntitiesById(label, searchString);
 
@@ -58,13 +54,13 @@ namespace SemanticSearch.Server.Controllers
             // deleting the vertex automatically deletes any related edges.
 
             // Check that the provided label is valid
-            ValidateEntityLabel(metadataEntityDTO.EntityLabel);
+            MetadataEntityValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel);
             // Check that EntityEdges contain the necessary keys
-            ValidateEntityEdges(metadataEntityDTO.EntityEdges);
+            MetadataEntityValidation.ValidateEntityEdges(metadataEntityDTO.EntityEdges);
 
             // Check for the required id property.
             // Note: The id corresponds to the name of an entity that is not a document.
-            ValidateEntityProperties(metadataEntityDTO.EntityProperties);
+            MetadataEntityValidation.ValidateEntityProperties(metadataEntityDTO.EntityProperties);
 
             string resultMessage = "Success!";
 
@@ -84,62 +80,13 @@ namespace SemanticSearch.Server.Controllers
                     catch (Exception)
                     {
                         // TODO: Delete the created vertex.
-                        resultMessage = "Failed to create the document";
+                        resultMessage = "Failed to create the entity";
                         throw;
                     }
                 }
             }
 
             return Ok(resultMessage);
-        }
-
-        private static void ValidateEntityProperties(Dictionary<string, object?> entityProperties)
-        {
-            if (!entityProperties.TryGetValue("id", out object? id)) // Use TryGetValue to avoid looking up the key twice
-            {
-                throw new ValidationException("No name was provided for the entity");
-            }
-            if (id == null)
-            {
-                throw new ValidationException("The name value is null");
-            }
-            if (id is JsonElement jsonElement)
-            {
-                if (jsonElement.ValueKind != JsonValueKind.String)
-                {
-                    throw new ValidationException("The name value is not a string");
-                }
-            }
-            else if (id is not string)
-            {
-                throw new ValidationException("The name value is not a string");
-            }
-        }
-
-        private static void ValidateEntityLabel(string? entityLabel)
-        {
-            if (string.IsNullOrEmpty(entityLabel))
-            {
-                throw new ValidationException("The entity label is invalid");
-            }
-        }
-
-        private static void ValidateEntityEdges(List<Dictionary<string, string>>? entityEdges)
-        {
-            if (entityEdges != null)
-            {
-                string[] keys = ["fromVertexLabel", "fromVertexId", "toVertexLabel", "toVertexId"];
-                foreach (var edge in entityEdges)
-                {
-                    foreach (var key in keys)
-                    {
-                        if (!edge.ContainsKey(key))
-                        {
-                            throw new ValidationException("Invalid relationship information");
-                        }
-                    }
-                }
-            }
         }
     }
 
