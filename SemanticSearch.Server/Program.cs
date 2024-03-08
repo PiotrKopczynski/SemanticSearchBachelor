@@ -1,4 +1,5 @@
 using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.ExceptionHandlers;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
@@ -18,6 +19,9 @@ builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// Add service for representing failed requests
+builder.Services.AddProblemDetails();
 
 // Add repositories
 builder.Services.AddScoped<ISearchTableRepository, SearchTableRepository>();
@@ -54,6 +58,8 @@ var loggerFactory = LoggerFactory.Create(builder =>
 await builder.Services.AddElasticSearch(builder.Configuration, loggerFactory.CreateLogger("Elasticsearch"));
 
 var app = builder.Build();
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseDefaultFiles();
 app.UseStaticFiles();

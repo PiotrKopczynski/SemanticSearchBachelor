@@ -36,7 +36,7 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest(); // Return BadRequest without message
             }
             // Temporary variables to avoid errors.
-            List<string> idList = new List<string>();
+            List<string> idList = [];
             int pageNumber = 1;
             int pageSize = 10;
             // Perform the search
