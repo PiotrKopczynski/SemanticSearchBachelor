@@ -29,7 +29,7 @@ namespace SemanticSearch.Server.Controllers
             // Check that the provided label is valid
             MetadataEntityValidation.ValidateEntityLabel(label);
 
-            var result = await _metadataRepository.SearchEntitiesById(label, searchString);
+            var result = await _metadataRepository.SearchEntityLabels(label, searchString);
 
             return Ok(result);
         }

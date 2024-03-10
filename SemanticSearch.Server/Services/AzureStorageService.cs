@@ -8,7 +8,7 @@ namespace SemanticSearch.Server.Services
     /// <summary>
     /// Service used for communicating with the Azure Blob Storage.
     /// This service implements CRUD operations for blobs.
-    /// Method documentation is found in the Interface.
+    /// Method documentation is found in the interface.
     /// </summary>
     public class AzureStorageService : IAzureStorageService
     {

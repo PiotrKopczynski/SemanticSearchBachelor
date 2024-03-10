@@ -14,6 +14,7 @@ using Azure;
 using Elasticsearch.Net;
 using SemanticSearch.Server.Validation;
 using System.ComponentModel.DataAnnotations;
+using System.Reflection;
 
 
 
@@ -47,7 +48,7 @@ namespace SemanticSearch.Server.Controllers
         /// Endpoint for getting document metadata.
         /// </summary>
         /// <returns>
-        /// Returns the graph properties of a document and labels and id's of all vertexes that are connected by an edge
+        /// Returns the graph properties of a document, and labels together with id's of all vertexes that are connected by an edge
         /// to the document. For returned format examples see GetEntityProperties and GetAdjacentVertexLabelAndId documentation.
         /// </returns>
         /// <exception cref="ValidationException"></exception>
@@ -66,7 +67,7 @@ namespace SemanticSearch.Server.Controllers
             {
                 return NotFound(new ProblemDetails
                 {
-                    Title = "The document was not found for the given id."
+                    Title = "The document metadata for the given id was not found."
                 });
             }
             var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
@@ -99,7 +100,7 @@ namespace SemanticSearch.Server.Controllers
             {
                 return NotFound(new ProblemDetails
                 {
-                    Title = "The document file was not found for the given id."
+                    Title = "The document file for the given id was not found."
                 });
             }
             // TODO: Decide to handle the exceptions in the middleware or locally.
@@ -122,7 +123,7 @@ namespace SemanticSearch.Server.Controllers
             // Validate the ParentEdges
             MetadataEntityValidation.ValidateVertexEdges(uploadDocumentDTO.ParentEdges, ["fromVertexLabel", "fromVertexId"]);
             // Validate the TagEdges
-            MetadataEntityValidation.ValidateVertexEdges(uploadDocumentDTO.TagEdges, ["toVertexLabel", "toVertexId"]);
+            MetadataEntityValidation.ValidateVertexEdges(uploadDocumentDTO.ChildEdges, ["toVertexLabel", "toVertexId"]);
 
             // TODO: Maybe check the uploaded file for embedded scripts?
             string text;
@@ -189,7 +190,6 @@ namespace SemanticSearch.Server.Controllers
 
             // Initialize the dictionary that will store document properties.
             Dictionary<string, object?> documentProperties = [];
-
             documentProperties["isTextDocument"] = isTextDocument;
             documentProperties["id"] = uuid;
             documentProperties["title"] = uploadDocumentDTO.Title;
@@ -200,6 +200,19 @@ namespace SemanticSearch.Server.Controllers
             documentProperties["nextVersionId"] = "";
             documentProperties["isDepreciated"] = false;
             documentProperties["depreciationDate"] = null;
+            /*
+            // Set the id, title and version control properties.
+            Models.DocumentProperties documentProperties = new()
+            {
+                IsTextDocument = isTextDocument,
+                Uuid = uuid,
+                Title = uploadDocumentDTO.Title,
+                VersionId = 1,
+                PreviousVersionId = null,
+                NextVersionId = null,
+                IsDepreciated = false,
+                DepreciationDate = null
+            };*/
 
             //Upload the document to the Azure Blob Storage.
             try
@@ -298,7 +311,7 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Unexpected error occurred when trying to upload the document.");
             }
             // Check whether any parent edges need to be created
-            if (uploadDocumentDTO.ParentEdges != null && uploadDocumentDTO.ParentEdges.Count != 0)
+            if (uploadDocumentDTO.ParentEdges?.Count > 0)
             {
                 // Create the corresponding edges in the graph database
                 try
@@ -332,12 +345,12 @@ namespace SemanticSearch.Server.Controllers
                 }
             }
             // Check whether any tag edges need to be created
-            if (uploadDocumentDTO.TagEdges != null && uploadDocumentDTO.TagEdges.Count != 0)
+            if (uploadDocumentDTO.ChildEdges?.Count > 0)
             {
                 // Create the corresponding edges in the graph database
                 try
                 {
-                    foreach (var edge in uploadDocumentDTO.TagEdges)
+                    foreach (var edge in uploadDocumentDTO.ChildEdges)
                     {
                         // The keys of documentEdges have been checked previously in the method.
                         await _metadataRepository.CreateEdge("document", uuid, edge["toVertexLabel"], edge["toVertexId"]);
@@ -404,7 +417,7 @@ namespace SemanticSearch.Server.Controllers
 
         [HttpPost]
         [Route("TestVertexCreation")]
-        public async Task<IActionResult> TestVertexCreation(string label, [FromBody] Dictionary<string, object> properties)
+        public async Task<IActionResult> TestVertexCreation(string label, [FromBody] Dictionary<string, object?> properties)
         {
             // Endpoint for testing the creation of a vertex
             try

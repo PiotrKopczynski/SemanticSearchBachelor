@@ -1,10 +1,13 @@
 ﻿
 using Gremlin.Net.Driver;
 using Gremlin.Net.Driver.Exceptions;
+using iText.Kernel.Pdf;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using SemanticSearch.Server.CustomExceptions;
+using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
+using System.Reflection;
 using System.Reflection.Emit;
 
 namespace SemanticSearch.Server.DAL
@@ -25,17 +28,23 @@ namespace SemanticSearch.Server.DAL
             // Function: Create a vertex in the graph database. Inserting a vertex with an id that
             // already exists, will not yield an error. An overwrite of the existing vertex will happen instead.
         {
-            // Check that properties contain the id
-            if (!properties.ContainsKey("id"))
-            {
-                throw new KeyNotFoundException("[MetadataRepository] The properties given as input in the CreateVertex method do not contain the id property.");
-            }
             var query = $"g.addV('{label}')";
+            // Add each property to the query string
+            /*foreach (PropertyInfo propertyInfo in documentProperties.GetType().GetProperties())
+            {
+                string propertyName = propertyInfo.Name;
+                propertyName = Char.ToLowerInvariant(propertyName[0]) + propertyName[1..];
+                object? propertyValue = propertyInfo.GetValue(documentProperties, null);
+
+                query += $".property('{propertyName}','{propertyValue}')";
+            }*/
+
             // Add each property to the query string
             foreach (var property in properties)
             {
                 query += $".property('{property.Key}','{property.Value}')";
             }
+
 
             // Add the current date as the partition key
             DateTime currentDateTime = DateTime.UtcNow;
@@ -50,12 +59,6 @@ namespace SemanticSearch.Server.DAL
             catch (InvalidOperationException e)
             {
                 _logger.LogError("[MetadataRepository] The query result is unexpectedly null for the provided dictionary of properties: {properties} to CreateVertex." +
-                    " Error message: {Message}", properties, e.Message);
-                throw;
-            }
-            catch (KeyNotFoundException e)
-            {
-                _logger.LogError("[MetadataRepository] The provided dictionary of properties: {properties} to CreateVertex is missing the id property." +
                     " Error message: {Message}", properties, e.Message);
                 throw;
             }
@@ -250,7 +253,7 @@ namespace SemanticSearch.Server.DAL
             }
         }
 
-        public async Task<ResultSet<dynamic>?> SearchEntitiesById(string label, string? searchString)
+        public async Task<ResultSet<dynamic>?> SearchEntityLabels(string label, string? searchString)
         {
             // The following search is case-sensitive
             var query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";

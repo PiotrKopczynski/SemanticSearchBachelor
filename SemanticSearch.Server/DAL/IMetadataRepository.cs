@@ -8,12 +8,12 @@ namespace SemanticSearch.Server.DAL
         /// Function for creating a vertex and the corresponding edges. This method assumes that the input has been validated.
         /// </summary>
         /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="KeyNotFoundException"></exception>
         /// <exception cref="ResponseException"></exception>
         /// <exception cref="GremlinQueryExecutionException"></exception>
         Task CreateVertex(string label, Dictionary<string, object?> properties);
         /// <summary>
-        /// Function deleting a vertex. This method assumes that the input has been validated.
+        /// Function for deleting a vertex. This methods adds a creationDate attribute to the vertex, and
+        /// assumes that the input has been validated.
         /// </summary>
         /// <exception cref="InvalidOperationException"></exception>
         /// <exception cref="ResponseException"></exception>
@@ -73,7 +73,7 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="GremlinQueryExecutionException"></exception>
         Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId);
         /// <summary>
-        /// Function for getting the the id of each existing vertex for the given label.
+        /// Function for getting the id of each existing vertex for the given label.
         /// This method assumes that the input has been validated.
         /// </summary>
         /// <returns>
@@ -82,7 +82,7 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="InvalidOperationException"></exception>
         /// <exception cref="ResponseException"></exception>
         /// <exception cref="GremlinQueryExecutionException"></exception>  
-        Task<ResultSet<dynamic>?> SearchEntitiesById(string label, string? searchString);
+        Task<ResultSet<dynamic>?> SearchEntityLabels(string label, string? searchString);
         /// <summary>
         /// Function for getting all unique labels in the graph that contain the searchString.
         /// This method assumes that the input has been validated.

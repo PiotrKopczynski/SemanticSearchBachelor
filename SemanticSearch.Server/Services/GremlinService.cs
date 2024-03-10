@@ -12,7 +12,7 @@ namespace SemanticSearch.Server.Services
 
         /// <summary>
         /// Service used for communicating with the Azure Cosmos Gremlin database.
-        /// Method documentation is found in the Interface.
+        /// Method documentation is found in the interface.
         /// </summary>
         public GremlinService(IConfiguration configuration,
             ILogger<GremlinService> logger)
