@@ -74,7 +74,7 @@ namespace SemanticSearch.Server.Controllers
         // This endpoint is only used for testing of the stop word filtering methods.
         public IActionResult TestEntitySearch(string label,string? searchString)
         {
-            var result = _metadataRepository.SearchEntitiesById(label, searchString);
+            var result = _metadataRepository.SearchEntityLabels(label, searchString);
             if (result == null)
             {
                 return BadRequest("Epic fail.");

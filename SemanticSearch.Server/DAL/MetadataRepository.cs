@@ -1,10 +1,13 @@
 ﻿
 using Gremlin.Net.Driver;
 using Gremlin.Net.Driver.Exceptions;
+using iText.Kernel.Pdf;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using SemanticSearch.Server.CustomExceptions;
+using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
+using System.Reflection;
 using System.Reflection.Emit;
 
 namespace SemanticSearch.Server.DAL
@@ -25,17 +28,23 @@ namespace SemanticSearch.Server.DAL
             // Function: Create a vertex in the graph database. Inserting a vertex with an id that
             // already exists, will not yield an error. An overwrite of the existing vertex will happen instead.
         {
-            // Check that properties contain the id
-            if (!properties.ContainsKey("id"))
-            {
-                throw new KeyNotFoundException("[MetadataRepository] The properties given as input in the CreateVertex method do not contain the id property.");
-            }
             var query = $"g.addV('{label}')";
+            // Add each property to the query string
+            /*foreach (PropertyInfo propertyInfo in documentProperties.GetType().GetProperties())
+            {
+                string propertyName = propertyInfo.Name;
+                propertyName = Char.ToLowerInvariant(propertyName[0]) + propertyName[1..];
+                object? propertyValue = propertyInfo.GetValue(documentProperties, null);
+
+                query += $".property('{propertyName}','{propertyValue}')";
+            }*/
+
             // Add each property to the query string
             foreach (var property in properties)
             {
                 query += $".property('{property.Key}','{property.Value}')";
             }
+
 
             // Add the current date as the partition key
             DateTime currentDateTime = DateTime.UtcNow;
@@ -45,27 +54,11 @@ namespace SemanticSearch.Server.DAL
 
             try
             {
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ?? 
-                    throw new InvalidOperationException("The gremlin query result is unexpectedly null");
-                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
-                {
-                    // Check the status code for errors
-                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
-                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
-                    {
-                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
-                    }
-                }
+                await _gremlinService.ExecuteGremlinQueryAsync(query);
             }
             catch (InvalidOperationException e)
             {
                 _logger.LogError("[MetadataRepository] The query result is unexpectedly null for the provided dictionary of properties: {properties} to CreateVertex." +
-                    " Error message: {Message}", properties, e.Message);
-                throw;
-            }
-            catch (KeyNotFoundException e)
-            {
-                _logger.LogError("[MetadataRepository] The provided dictionary of properties: {properties} to CreateVertex is missing the id property." +
                     " Error message: {Message}", properties, e.Message);
                 throw;
             }
@@ -86,28 +79,106 @@ namespace SemanticSearch.Server.DAL
                 _logger.LogError("[MetadataRepository] CreateVertex method ran into an unknown exception for label: {label}, properties {properties}. " +
                     "Error message {Message}", label, properties,e.Message);
                 throw;
-            }
-           
+            }   
         }
 
-        public async Task<bool> VertexExistsByIdAndLabel(object id, string label)
+        public async Task DeleteVertex(string id, string label)
+        {
+            var query = $"g.V().hasLabel('{label}').has('id', '{id}').drop()";
+            try
+            {
+                await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in DeleteVertex for id: {id}, label: {label}." +
+                    " Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (ResponseException e)
+            {
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method returned an exception inside of DeleteVertex when trying to insert " +
+                    "a vertex with the id {id}, label: {label}. Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (GremlinQueryExecutionException e)
+            {
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of DeleteVertex for id: {id}, label: {label}" +
+                    " returned a result containing an error: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[MetadataRepository] DeleteVertex method ran into an unknown exception for label: {label}, id {id}. " +
+                    "Error message {Message}", id, label, e.Message);
+                throw;
+            }
+        }
+ 
+        public async Task<ResultSet<dynamic>?> GetEntityProperties(string id, string label)
+        {
+            var query = $"g.V().hasLabel('{label}').has('id', '{id}').valueMap(true)";
+            try
+            {
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling
+                throw;
+            }
+        }
+
+        public async Task<ResultSet<dynamic>?> GetAdjacentVertexLabelAndId(string id, string label)
+        {
+            var query = $"g.V().hasLabel('{label}').has('id', '{id}').bothE().otherV().project('label', 'id').by(id()).by(label())";
+            try
+            {
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling
+                throw;
+            }
+        }
+
+        public async Task AddVertexProperty(string id, string label, string propertyName, string propertyValue)
+        {
+            var query = $"g.V().hasLabel('{label}').has('id', '{id}').properties('{propertyName}', '{propertyValue}')";
+            try
+            {
+                await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling
+                throw;
+            }
+        }
+
+        public async Task DeleteVertexProperty(string id, string label, string propertyName)
+        {
+            var query = $"g.V().hasLabel('{label}').has('id', '{id}').properties('{propertyName}').drop()";
+            try
+            {
+                await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling
+                throw;
+            }
+        }
+      
+        public async Task<bool> VertexExistsByIdAndLabel(string id, string label)
             // Function checks whether the vertex with the given label and id exists. 
             // The function includes label for better query performance.
         {
             try
             {
                 var query = $"g.V('{label}').has('id', '{id}')";
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ?? 
-                    throw new InvalidOperationException("The query result is unexpectedly null");
-                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
-                {
-                    // Check the status code for errors
-                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
-                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
-                    {
-                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
-                    }
-                }
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
                 return (result == null || result.FirstOrDefault() == null) ? false : true;
             }
             catch (InvalidOperationException e)
@@ -130,7 +201,7 @@ namespace SemanticSearch.Server.DAL
             }
             catch (Exception e)
             {
-                _logger.LogError("[MetadataRepository] VertexExistsByIdAndLabel method ran into an unknown exception for label: {label}, id {id}. " +
+                _logger.LogError("[MetadataRepository] VertexExistsByIdAndLabel method ran into an unknown exception for id: {id}, label {label}. " +
                     "Error message {Message}", id, label,  e.Message);
                 throw;
             }
@@ -150,17 +221,7 @@ namespace SemanticSearch.Server.DAL
             
             try
             {
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ??
-                    throw new InvalidOperationException("The query result is unexpectedly null");
-                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
-                {
-                    // Check the status code for errors
-                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
-                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
-                    {
-                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
-                    }
-                }
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
             }
             catch (InvalidOperationException e)
             {
@@ -192,24 +253,13 @@ namespace SemanticSearch.Server.DAL
             }
         }
 
-        public async Task<ResultSet<dynamic>?> SearchEntitiesById(string label, string? searchString)
+        public async Task<ResultSet<dynamic>?> SearchEntityLabels(string label, string? searchString)
         {
             // The following search is case-sensitive
             var query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";
             try
             {
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ??
-                    throw new InvalidOperationException("The query result is unexpectedly null");
-                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
-                {
-                    // Check the status code for errors
-                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
-                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
-                    {
-                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
-                    }
-                }
-                return result;
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
             }
             catch (InvalidOperationException e)
             {
@@ -244,18 +294,7 @@ namespace SemanticSearch.Server.DAL
             var query = $"g.V().hasLabel(containing('{searchString}')).label().dedup()";
             try
             {
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query) ??
-                    throw new InvalidOperationException("The query result is unexpectedly null");
-                if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
-                {
-                    // Check the status code for errors
-                    var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
-                    if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
-                    {
-                        throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
-                    }
-                }
-                return result;
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
             }
             catch (InvalidOperationException e)
             {

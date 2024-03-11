@@ -1,6 +1,7 @@
 ﻿using Gremlin.Net.Driver;
 using Gremlin.Net.Structure;
 using Gremlin.Net.Structure.IO.GraphSON;
+using SemanticSearch.Server.CustomExceptions;
 
 namespace SemanticSearch.Server.Services
 {
@@ -9,6 +10,10 @@ namespace SemanticSearch.Server.Services
         private readonly GremlinClient _gremlinClient;
         private readonly ILogger<GremlinService> _logger;
 
+        /// <summary>
+        /// Service used for communicating with the Azure Cosmos Gremlin database.
+        /// Method documentation is found in the interface.
+        /// </summary>
         public GremlinService(IConfiguration configuration,
             ILogger<GremlinService> logger)
         {
@@ -55,7 +60,18 @@ namespace SemanticSearch.Server.Services
         public async Task<ResultSet<dynamic>?>ExecuteGremlinQueryAsync(string query)
         {
             // The Submit Async method will throw a ResponseException if there is an error
-            return await _gremlinClient.SubmitAsync<dynamic>(query);
+            var result = await _gremlinClient.SubmitAsync<dynamic>(query) ??
+                    throw new InvalidOperationException("The gremlin query result is unexpectedly null");
+            if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
+            {
+                // Check the status code for errors
+                var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
+                if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
+                {
+                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
+                }
+            }
+            return result;
         }
     }
 }

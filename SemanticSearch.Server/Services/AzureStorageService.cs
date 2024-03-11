@@ -5,6 +5,11 @@ using Azure.Storage.Blobs.Models;
 
 namespace SemanticSearch.Server.Services
 {
+    /// <summary>
+    /// Service used for communicating with the Azure Blob Storage.
+    /// This service implements CRUD operations for blobs.
+    /// Method documentation is found in the interface.
+    /// </summary>
     public class AzureStorageService : IAzureStorageService
     {
         private readonly ILogger<ImageAnalysisService> _logger;
@@ -108,7 +113,7 @@ namespace SemanticSearch.Server.Services
             }
            
         }*/
-
+       
         public async Task UploadBlob(string blobId, IFormFile document)
         { // The method will check if the blob exists, if it does, it will be replaced. If not, the method
           // will create a temporary space until its uploaded.
@@ -124,7 +129,7 @@ namespace SemanticSearch.Server.Services
                     await document.CopyToAsync(stream);
                     // Resetting the memory stream position to the beginning to ensure that the entire content of the stream is sent to the storage.
                     stream.Position = 0;
-                    await blobClient.UploadAsync(stream, overwrite: true);
+                    await blobClient.UploadAsync(stream, overwrite: true); // Set overwrite to true for idempotency
                 }
             }
             catch (RequestFailedException e)
