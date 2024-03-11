@@ -10,15 +10,30 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="InvalidOperationException"></exception>
         /// <exception cref="ResponseException"></exception>
         /// <exception cref="GremlinQueryExecutionException"></exception>
-        Task CreateVertex(string label, Dictionary<string, object?> properties);
+        Task CreateVertex(string label, object properties);
         /// <summary>
-        /// Function for deleting a vertex. This methods adds a creationDate attribute to the vertex, and
-        /// assumes that the input has been validated.
+        /// Function for creating an edge between two vertices that are identified by their ids and labels.
+        /// This method assumes that the input has been validated.
+        /// </summary>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
+        Task CreateEdge(string vertexLabel1, string vertexId1, string vertexLabel2, string vertexId2);
+        /// <summary>
+        /// Function for deleting a vertex.
         /// </summary>
         /// <exception cref="InvalidOperationException"></exception>
         /// <exception cref="ResponseException"></exception>
         /// <exception cref="GremlinQueryExecutionException"></exception>
         Task DeleteVertex(string id, string label);
+        /// <summary>
+        /// Function for deleting ALL edges between two vertices.
+        /// This method assumes that the input has been validated.
+        /// </summary>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
+        Task DeleteEdge(string vertexLabel1, string vertexId1, string vertexLabel2, string vertexId2);
         /// <summary>
         /// Function for getting all properties of a single vertex. This method assumes that the input has been validated.
         /// </summary>
@@ -43,20 +58,6 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="GremlinQueryExecutionException"></exception>
         Task<ResultSet<dynamic>?> GetAdjacentVertexLabelAndId(string id, string label);
         /// <summary>
-        /// Function for adding a property to a vertex. This method assumes that the input has been validated.
-        /// </summary>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
-        Task AddVertexProperty(string id, string label, string propertyName, string propertyValue);
-        /// <summary>
-        /// Function for deleting a property from a vertex. This method assumes that the input has been validated.
-        /// </summary>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
-        Task DeleteVertexProperty(string id, string label, string propertyName);
-        /// <summary>
         /// Function for checking that the vertex with the given id and label exists.
         /// This method assumes that the input has been validated.
         /// </summary>
@@ -64,14 +65,6 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="ResponseException"></exception>
         /// <exception cref="GremlinQueryExecutionException"></exception>
         Task<bool> VertexExistsByIdAndLabel(string id, string label);
-        /// <summary>
-        /// Function for creating an edge between two vertices that are identified by their ids and labels.
-        /// This method assumes that the input has been validated.
-        /// </summary>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
-        Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId);
         /// <summary>
         /// Function for getting the id of each existing vertex for the given label.
         /// This method assumes that the input has been validated.

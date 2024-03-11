@@ -1,10 +1,9 @@
-﻿using Gremlin.Net.Driver.Exceptions;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using SemanticSearch.Server.CustomExceptions;
+﻿using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.DTO;
+using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Validation;
+using Polly;
 namespace SemanticSearch.Server.Controllers
 {
     [Route("api/[controller]")]
@@ -27,7 +26,7 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString)
         {
             // Check that the provided label is valid
-            MetadataEntityValidation.ValidateEntityLabel(label);
+            UserInputValidation.ValidateEntityLabel(label);
 
             var result = await _metadataRepository.SearchEntityLabels(label, searchString);
 
@@ -54,39 +53,71 @@ namespace SemanticSearch.Server.Controllers
             // deleting the vertex automatically deletes any related edges.
 
             // Check that the provided label is valid
-            MetadataEntityValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel);
-            // Check that EntityEdges contain the necessary keys
-            MetadataEntityValidation.ValidateVertexEdges(metadataEntityDTO.EntityEdges, ["fromVertexLabel", "fromVertexId", "toVertexLabel", "toVertexId"]);
+            UserInputValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel);
+            // Validate the ParentEdges
+            UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ParentEdges);
+            // Validate the ChildEdges
+            UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ChildEdges);
+            // Validate that the id is valid
+            UserInputValidation.ValidateId(metadataEntityDTO.EntityId);
 
-            // Check for the required id property.
-            // Note: The id corresponds to the name of an entity that is not a document.
-            MetadataEntityValidation.ValidateEntityProperties(metadataEntityDTO.EntityProperties);
-
-            string resultMessage = "Success!";
-
-            await _metadataRepository.CreateVertex(metadataEntityDTO.EntityLabel, metadataEntityDTO.EntityProperties);
-
-            // Check whether any edges need to be created
-            if (metadataEntityDTO.EntityEdges != null && metadataEntityDTO.EntityEdges.Count != 0)
+            EntityProperties entityProperties = new()
             {
-                // Create the corresponding edges in the graph database
-                foreach (var edge in metadataEntityDTO.EntityEdges)
+                Id = metadataEntityDTO.EntityId,
+                CreationDate = DateTime.UtcNow.ToString("MM-dd")
+            };
+
+            try
+            {
+                await _metadataRepository.CreateVertex(metadataEntityDTO.EntityLabel, entityProperties);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling.
+                return BadRequest("Entity creation failed");
+            }
+
+            try
+            {
+                // Check whether any parent edges need to be created
+                if (metadataEntityDTO.ParentEdges?.Count > 0)
                 {
-                    try
+                    foreach (var edge in metadataEntityDTO.ParentEdges)
                     {
-                        await _metadataRepository.CreateEdge(edge["fromVertexLabel"], edge["fromVertexId"],
-                        edge["toVertexLabel"], edge["toVertexId"]);
+                        // The keys of documentEdges have been checked previously in the method.
+                        await _metadataRepository.CreateEdge(edge.ParentLabel, edge.ParentId,
+                            metadataEntityDTO.EntityLabel, metadataEntityDTO.EntityId);
                     }
-                    catch (Exception)
+                }
+                // Check whether any child edges need to be created
+                if (metadataEntityDTO.ChildEdges?.Count > 0)
+                {
+                    foreach (var edge in metadataEntityDTO.ChildEdges)
                     {
-                        // TODO: Delete the created vertex.
-                        resultMessage = "Failed to create the entity";
-                        throw;
+                        // The keys of documentEdges have been checked previously in the method.
+                        await _metadataRepository.CreateEdge(metadataEntityDTO.EntityLabel, 
+                            metadataEntityDTO.EntityId, edge.ChildLabel, edge.ChildId);
                     }
                 }
             }
+            catch (Exception)
+            {
+                // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of
+                // the retry attempt number in seconds.
+                var retryPolicy = Policy
+                    .Handle<Exception>()
+                    .WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
+                // If the action below throws an exception, the policy will catch it and retry the action.
+                // If the action still fails after all the retries, the policy will rethrow the exception.
+                await retryPolicy.ExecuteAsync(async () =>
+                {
+                    // TODO: Maybe log a warning here.
+                    await _metadataRepository.DeleteVertex(metadataEntityDTO.EntityId, metadataEntityDTO.EntityLabel);
+                });
+                return BadRequest("Entity creation failed");
+            }
 
-            return Ok(resultMessage);
+            return Ok(metadataEntityDTO.EntityId);
         }
     }
 
