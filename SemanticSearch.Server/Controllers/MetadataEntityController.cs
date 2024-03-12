@@ -20,19 +20,39 @@ namespace SemanticSearch.Server.Controllers
             _logger = logger;
         }
 
+        /// <summary>
+        /// Endpoint for searching through entities for a given labels.
+        /// </summary>
+        /// <returns>
+        /// An array containing the entity id's. Example: 
+        /// searchString = "" -> ["Kristiansand","Oslo"]
+        /// </returns>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
         [HttpGet]
         [Route("SearchMetadataEntitiesById")]
         // Returns an array of strings
         public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString)
         {
             // Check that the provided label is valid
-            UserInputValidation.ValidateEntityLabel(label);
+            UserInputValidation.ValidateEntityLabel(label); // label == document is invalid
 
             var result = await _metadataRepository.SearchEntityLabels(label, searchString);
 
             return Ok(result);
         }
 
+        /// <summary>
+        /// Endpoint for searching unique entity labels in the graph database.
+        /// </summary>
+        /// <returns>
+        /// An array containing the resulting unique entity labels. Example: 
+        /// searchString = "" -> ["business","location","document","project","documentTag"]
+        /// </returns>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
         [HttpGet]
         [Route("GetAllEntityLabels")] //Entity labels are for example document, business, location, etc.
         public async Task<IActionResult> SearchEntityLabels(string? searchString)
@@ -45,6 +65,36 @@ namespace SemanticSearch.Server.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Endpoint for creating an entity in the graph database.
+        /// The method takes in: 
+        /// {"entityLabel": "string",
+        /// "entityId": "string",
+        /// "parentEdges": [{"parentLabel": "string","parentId": "string"}],
+        /// "childEdges": [{"childLabel": "string","childId": "string"}]}
+        /// Example 1: Create a documentTag without relations
+        /// {"entityLabel": "documentTag",
+        /// "entityId": "Ansattkontrakt",
+        /// "parentEdges": null,
+        /// "childEdges": null}
+        /// Example 2: Create a documentTag related to a document:
+        /// {"entityLabel": "documentTag",
+        /// "entityId": "Ansattkontrakt",
+        /// "parentEdges": [{"parentLabel": "document","parentId": "documentId"}],
+        /// "childEdges": null}
+        /// Example 3: Create a location related to a business, document and locationTag
+        /// {"entityLabel": "location",
+        /// "entityId": "Oslo",
+        /// "parentEdges": [{"parentLabel": "business","parentId": "Evidi"}],
+        /// "childEdges": [{"childLabel": "document","childId": "documentId"}, {"childLabel": "locationTag","childId": "Hovedkontor"}]}
+        /// </summary>
+        /// <returns>
+        /// The id of the created entity.
+        /// </returns>
+        /// <exception cref="ValidationException"></exception>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
         [HttpPost]
         [Route("CreateMetadataEntity")] //Entity labels are for example document, business, location, etc.
         public async Task<IActionResult> CreateMetadataEntity([FromBody] MetadataEntityDTO metadataEntityDTO)

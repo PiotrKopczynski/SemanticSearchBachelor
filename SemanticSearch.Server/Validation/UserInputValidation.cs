@@ -62,6 +62,9 @@ namespace SemanticSearch.Server.Validation
             {
                 throw new ValidationException("The entity label is null or empty");
             }
+            else if (entityLabel == "document") {
+                throw new ValidationException("The entity label can not be document!");
+            }
         }
 
         /// <summary>
