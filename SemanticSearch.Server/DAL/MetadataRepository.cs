@@ -1,14 +1,8 @@
 ﻿
 using Gremlin.Net.Driver;
 using Gremlin.Net.Driver.Exceptions;
-using iText.Kernel.Pdf;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using SemanticSearch.Server.CustomExceptions;
-using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
-using System.Reflection;
-using System.Reflection.Emit;
 
 namespace SemanticSearch.Server.DAL
 {
@@ -24,34 +18,29 @@ namespace SemanticSearch.Server.DAL
             _logger = logger;
         }
 
-        public async Task CreateVertex(string label, Dictionary<string, object?> properties)
-            // Function: Create a vertex in the graph database. Inserting a vertex with an id that
-            // already exists, will not yield an error. An overwrite of the existing vertex will happen instead.
+        public async Task CreateVertex(string label, object properties)
+            //TODO: Maybe make the method return an error if the vertex exists.
         {
-            var query = $"g.addV('{label}')";
+            label = label.ToLower(); // Make sure the label name is in lower case
+
+            string query = $"g.addV('{label}')";
+
             // Add each property to the query string
-            /*foreach (PropertyInfo propertyInfo in documentProperties.GetType().GetProperties())
+            foreach (var property in properties.GetType().GetProperties())
             {
-                string propertyName = propertyInfo.Name;
+                string propertyName = property.Name;
                 propertyName = Char.ToLowerInvariant(propertyName[0]) + propertyName[1..];
-                object? propertyValue = propertyInfo.GetValue(documentProperties, null);
+                object? propertyValue = property.GetValue(properties);
+                // Choose how to insert the value based on datatype
+                var propertyValueString = propertyValue switch
+                {
+                    null => "''",
+                    string => $"'{propertyValue}'",
+                    _ => propertyValue.ToString() // For bool and int types
+                };
 
-                query += $".property('{propertyName}','{propertyValue}')";
-            }*/
-
-            // Add each property to the query string
-            foreach (var property in properties)
-            {
-                query += $".property('{property.Key}','{property.Value}')";
+                query += $".property('{propertyName}',{propertyValueString})";
             }
-
-
-            // Add the current date as the partition key
-            DateTime currentDateTime = DateTime.UtcNow;
-            string creationDate = currentDateTime.ToString("yyyy-MM-dd HH:00");
-
-            query += $".property('creationDate','{creationDate}')";
-
             try
             {
                 await _gremlinService.ExecuteGremlinQueryAsync(query);
@@ -82,143 +71,15 @@ namespace SemanticSearch.Server.DAL
             }   
         }
 
-        public async Task DeleteVertex(string id, string label)
-        {
-            var query = $"g.V().hasLabel('{label}').has('id', '{id}').drop()";
-            try
-            {
-                await _gremlinService.ExecuteGremlinQueryAsync(query);
-            }
-            catch (InvalidOperationException e)
-            {
-                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in DeleteVertex for id: {id}, label: {label}." +
-                    " Error message: {Message}", id, label, e.Message);
-                throw;
-            }
-            catch (ResponseException e)
-            {
-                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method returned an exception inside of DeleteVertex when trying to insert " +
-                    "a vertex with the id {id}, label: {label}. Error message: {Message}", id, label, e.Message);
-                throw;
-            }
-            catch (GremlinQueryExecutionException e)
-            {
-                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of DeleteVertex for id: {id}, label: {label}" +
-                    " returned a result containing an error: {Message}", id, label, e.Message);
-                throw;
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[MetadataRepository] DeleteVertex method ran into an unknown exception for label: {label}, id {id}. " +
-                    "Error message {Message}", id, label, e.Message);
-                throw;
-            }
-        }
- 
-        public async Task<ResultSet<dynamic>?> GetEntityProperties(string id, string label)
-        {
-            var query = $"g.V().hasLabel('{label}').has('id', '{id}').valueMap(true)";
-            try
-            {
-                return await _gremlinService.ExecuteGremlinQueryAsync(query);
-            }
-            catch (Exception)
-            {
-                // TODO: Decide error handling
-                throw;
-            }
-        }
-
-        public async Task<ResultSet<dynamic>?> GetAdjacentVertexLabelAndId(string id, string label)
-        {
-            var query = $"g.V().hasLabel('{label}').has('id', '{id}').bothE().otherV().project('label', 'id').by(id()).by(label())";
-            try
-            {
-                return await _gremlinService.ExecuteGremlinQueryAsync(query);
-            }
-            catch (Exception)
-            {
-                // TODO: Decide error handling
-                throw;
-            }
-        }
-
-        public async Task AddVertexProperty(string id, string label, string propertyName, string propertyValue)
-        {
-            var query = $"g.V().hasLabel('{label}').has('id', '{id}').properties('{propertyName}', '{propertyValue}')";
-            try
-            {
-                await _gremlinService.ExecuteGremlinQueryAsync(query);
-            }
-            catch (Exception)
-            {
-                // TODO: Decide error handling
-                throw;
-            }
-        }
-
-        public async Task DeleteVertexProperty(string id, string label, string propertyName)
-        {
-            var query = $"g.V().hasLabel('{label}').has('id', '{id}').properties('{propertyName}').drop()";
-            try
-            {
-                await _gremlinService.ExecuteGremlinQueryAsync(query);
-            }
-            catch (Exception)
-            {
-                // TODO: Decide error handling
-                throw;
-            }
-        }
-      
-        public async Task<bool> VertexExistsByIdAndLabel(string id, string label)
-            // Function checks whether the vertex with the given label and id exists. 
-            // The function includes label for better query performance.
-        {
-            try
-            {
-                var query = $"g.V('{label}').has('id', '{id}')";
-                var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
-                return (result == null || result.FirstOrDefault() == null) ? false : true;
-            }
-            catch (InvalidOperationException e)
-            {
-                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in VertexExistsByIdAndLabel for id: {id}, label: {label}." +
-                    " Error message: {Message}", id, label, e.Message);
-                throw;
-            }
-            catch (ResponseException e)
-            {
-                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method returned an exception inside of VertexExistsByIdAndLabel when trying to insert " +
-                    "a vertex with the id {id}, label: {label}. Error message: {Message}", id, label, e.Message);
-                throw;
-            }
-            catch (GremlinQueryExecutionException e)
-            {
-                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of VertexExistsByIdAndLabel for id: {id}, label: {label}" +
-                    " returned a result containing an error: {Message}", id, label, e.Message);
-                throw;
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[MetadataRepository] VertexExistsByIdAndLabel method ran into an unknown exception for id: {id}, label {label}. " +
-                    "Error message {Message}", id, label,  e.Message);
-                throw;
-            }
-        }
-
         public async Task CreateEdge(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
-        // Function: Creates an edge between the given vertices. The edge label is set automatically based on the label of the destination vertex.
-        // In this method, the vertex label is included for more efficient lookup. If the query did not execute but the database
-        // did not return an error, the returned result set will be empty.
         {
             // Create the edgeLabel based on the label of the source vertex. Possibly change this in the future so the edge can have a custom name.
             string edgeLabel = string.Concat("has", toVertexLabel.First().ToString().ToUpper(), toVertexLabel.AsSpan(1));
-            
-            var query = $"g.V().hasLabel('{fromVertexLabel}').has('id','{fromVertexId}').as('source')" +
+
+            string query = $"g.V().hasLabel('{fromVertexLabel}').has('id','{fromVertexId}').as('source')" +
                 $".V().hasLabel('{toVertexLabel}').has('id', '{toVertexId}').as('target')" +
                 $".select('source').addE('{edgeLabel}').to(select('target'))";
-            
+
             try
             {
                 var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
@@ -253,10 +114,119 @@ namespace SemanticSearch.Server.DAL
             }
         }
 
-        public async Task<ResultSet<dynamic>?> SearchEntityLabels(string label, string? searchString)
+        public async Task DeleteVertex(string id, string label)
+        {
+            string query = $"g.V().hasLabel('{label}').has('id', '{id}').drop()";
+            try
+            {
+                await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in DeleteVertex for id: {id}, label: {label}." +
+                    " Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (ResponseException e)
+            {
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method returned an exception inside of DeleteVertex when trying to insert " +
+                    "a vertex with the id {id}, label: {label}. Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (GremlinQueryExecutionException e)
+            {
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of DeleteVertex for id: {id}, label: {label}" +
+                    " returned a result containing an error: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[MetadataRepository] DeleteVertex method ran into an unknown exception for label: {label}, id {id}. " +
+                    "Error message {Message}", id, label, e.Message);
+                throw;
+            }
+        }
+
+        public async Task DeleteEdge(string vertexLabel1, string vertexId1, string vertexLabel2, string vertexId2)
+        {
+            string query = $"g.V().hasLabel('{vertexLabel1}').has('id', '{vertexId1}').bothE().where(otherV().hasLabel('{vertexLabel2}').has('id', '{vertexId2}')).drop()";
+            try
+            {
+                await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling  
+                throw;
+            }
+        }
+
+        public async Task<ResultSet<dynamic>?> GetEntityProperties(string id, string label)
+        {
+            var query = $"g.V().hasLabel('{label}').has('id', '{id}').valueMap(true)";
+            try
+            {
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling
+                throw;
+            }
+        }
+
+        public async Task<ResultSet<dynamic>?> GetAdjacentVertexLabelAndId(string id, string label)
+        {
+            string query = $"g.V().hasLabel('{label}').has('id', '{id}').bothE().otherV().project('label', 'id').by(id()).by(label())";
+            try
+            {
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
+            catch (Exception)
+            {
+                // TODO: Decide error handling
+                throw;
+            }
+        }
+      
+        public async Task<bool> VertexExistsByIdAndLabel(string id, string label)
+        {
+            try
+            {
+                string query = $"g.V('{label}').has('id', '{id}')";
+                var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
+                return (result == null || result.FirstOrDefault() == null) ? false : true;
+            }
+            catch (InvalidOperationException e)
+            {
+                _logger.LogError("[MetadataRepository] The query result is unexpectedly null in VertexExistsByIdAndLabel for id: {id}, label: {label}." +
+                    " Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (ResponseException e)
+            {
+                _logger.LogError("[MetadataRepository] The ExecuteGremlinQueryAsync method returned an exception inside of VertexExistsByIdAndLabel when trying to insert " +
+                    "a vertex with the id {id}, label: {label}. Error message: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (GremlinQueryExecutionException e)
+            {
+                _logger.LogError("[MetadataRepository] The execution of the ExecuteGremlinQueryAsync inside of VertexExistsByIdAndLabel for id: {id}, label: {label}" +
+                    " returned a result containing an error: {Message}", id, label, e.Message);
+                throw;
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("[MetadataRepository] VertexExistsByIdAndLabel method ran into an unknown exception for id: {id}, label {label}. " +
+                    "Error message {Message}", id, label,  e.Message);
+                throw;
+            }
+        }
+
+        public async Task<ResultSet<dynamic>?> SearchEntityIds(string label, string? searchString)
         {
             // The following search is case-sensitive
-            var query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";
+            string query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";
             try
             {
                 return await _gremlinService.ExecuteGremlinQueryAsync(query);
@@ -291,7 +261,7 @@ namespace SemanticSearch.Server.DAL
         public async Task<ResultSet<dynamic>?> SearchEntityLabels(string? searchString)
         {
             // The following search is case-sensitive
-            var query = $"g.V().hasLabel(containing('{searchString}')).label().dedup()";
+            string query = $"g.V().hasLabel(containing('{searchString}')).label().dedup()";
             try
             {
                 return await _gremlinService.ExecuteGremlinQueryAsync(query);
