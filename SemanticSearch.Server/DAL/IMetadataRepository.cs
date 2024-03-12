@@ -75,7 +75,7 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="InvalidOperationException"></exception>
         /// <exception cref="ResponseException"></exception>
         /// <exception cref="GremlinQueryExecutionException"></exception>  
-        Task<ResultSet<dynamic>?> SearchEntityLabels(string label, string? searchString);
+        Task<ResultSet<dynamic>?> SearchEntityIds(string label, string? searchString);
         /// <summary>
         /// Function for getting all unique labels in the graph that contain the searchString.
         /// This method assumes that the input has been validated.

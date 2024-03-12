@@ -21,7 +21,7 @@ namespace SemanticSearch.Server.Controllers
         }
 
         /// <summary>
-        /// Endpoint for searching through entities for a given labels.
+        /// Endpoint for searching through entities for a given label.
         /// </summary>
         /// <returns>
         /// An array containing the entity id's. Example: 
@@ -32,13 +32,18 @@ namespace SemanticSearch.Server.Controllers
         /// <exception cref="GremlinQueryExecutionException"></exception>
         [HttpGet]
         [Route("SearchMetadataEntitiesById")]
-        // Returns an array of strings
         public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString)
         {
             // Check that the provided label is valid
             UserInputValidation.ValidateEntityLabel(label); // label == document is invalid
 
-            var result = await _metadataRepository.SearchEntityLabels(label, searchString);
+            // Make the search case-insensitive
+            if (!string.IsNullOrEmpty(searchString)) 
+            {
+                searchString = searchString.ToLowerInvariant();
+            }
+
+            var result = await _metadataRepository.SearchEntityIds(label, searchString);
 
             return Ok(result);
         }
@@ -59,6 +64,12 @@ namespace SemanticSearch.Server.Controllers
         {
             // TODO: This method unfortunately involves scanning all nodes in the database, future approach
             // would be to keep track of the existing labels in a separate storage.
+
+            // Make the search case-insensitive
+            if (!string.IsNullOrEmpty(searchString))
+            {
+                searchString = searchString.ToLowerInvariant();
+            }
 
             var result = await _metadataRepository.SearchEntityLabels(searchString);
 
@@ -113,7 +124,7 @@ namespace SemanticSearch.Server.Controllers
 
             EntityProperties entityProperties = new()
             {
-                Id = metadataEntityDTO.EntityId,
+                Id = metadataEntityDTO.EntityId.ToLowerInvariant(),
                 CreationDate = DateTime.UtcNow.ToString("MM-dd")
             };
 

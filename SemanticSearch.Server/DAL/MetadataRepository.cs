@@ -1,14 +1,8 @@
 ﻿
 using Gremlin.Net.Driver;
 using Gremlin.Net.Driver.Exceptions;
-using iText.Kernel.Pdf;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using SemanticSearch.Server.CustomExceptions;
-using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
-using System.Reflection;
-using System.Reflection.Emit;
 
 namespace SemanticSearch.Server.DAL
 {
@@ -25,11 +19,12 @@ namespace SemanticSearch.Server.DAL
         }
 
         public async Task CreateVertex(string label, object properties)
-            // Function: Create a vertex in the graph database. Inserting a vertex with an id that
-            // already exists, will not yield an error. An overwrite of the existing vertex will happen instead.
             //TODO: Maybe make the method return an error if the vertex exists.
         {
+            label = label.ToLower(); // Make sure the label name is in lower case
+
             string query = $"g.addV('{label}')";
+
             // Add each property to the query string
             foreach (var property in properties.GetType().GetProperties())
             {
@@ -228,7 +223,7 @@ namespace SemanticSearch.Server.DAL
             }
         }
 
-        public async Task<ResultSet<dynamic>?> SearchEntityLabels(string label, string? searchString)
+        public async Task<ResultSet<dynamic>?> SearchEntityIds(string label, string? searchString)
         {
             // The following search is case-sensitive
             string query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";
