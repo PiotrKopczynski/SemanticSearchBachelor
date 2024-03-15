@@ -35,8 +35,7 @@ namespace SemanticSearch.Server.DAL
                 var propertyValueString = propertyValue switch
                 {
                     null => "''",
-                    string => $"'{propertyValue}'",
-                    _ => propertyValue.ToString() // For bool and int types
+                    _ => $"'{propertyValue}'"
                 };
 
                 query += $".property('{propertyName}',{propertyValueString})";

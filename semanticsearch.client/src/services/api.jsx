@@ -19,26 +19,24 @@ const handleError = (error) => {
 // Document Endpoints
 export const getDocument = async (id) => {
     try {
-        const response = await axiosInstance.get(`/api/Document/GetDocument?id=${id}`);
+        const response = await axiosInstance.get(`/api/Document/GetDocumentMetadata?id=${id}`);
         return response.data;
     } catch (error) {
         handleError(error);
     }
 };
 
-export const UploadDocument = async (documentFile, uploadDocumentInputDTO) => {
+export const uploadDocument = async (documentFile, title) => {
     try {
         const formData = new FormData();
         formData.append('document', documentFile);
+        formData.append('uploadDocumentDTO.title', title);
 
-        formData.append('uploadDocumentInputDTO', uploadDocumentInputDTO);
-
-        const response = await axiosInstance.post('/api/Document/UploadDocument', formData);
-
-        // Check if response is false
-        if (response.data === false) {
-            throw new Error('Failed to add document: Response is false');
-        }
+        const response = await axiosInstance.post('/api/Document/UploadDocument', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
+        });
 
         return response.data;
     } catch (error) {
@@ -161,6 +159,37 @@ export const validateDocumentProperty = (property) => {
             resolve(isValid);
         }, 300);
     });
+};
+
+export const getTags = async (label) => {
+    try {
+        const response = await axiosInstance.get(`/api/Metadataentity/SearchMetadataEntitiesById?label=${label}`);
+        return response.data;
+    } catch (error) {
+        handleError(error);
+    }
+};
+
+
+
+export const getLabels = async (label = '') => {
+
+    try {
+        const response = await axiosInstance.get(`/api/MetadataEntity/GetAllEntityLabels`, label);
+        return response.data;
+    } catch (error) {
+        handleError(error);
+    }
+
+}
+
+export const createMetadataEntity = async (metadata) => {
+    try {
+        const response = await axiosInstance.post('/api/MetadataEntity/CreateMetadataEntity', metadata);
+        return response.data;
+    } catch (error) {
+        handleError(error);
+    }
 };
 
 // Simulate creating a new document property

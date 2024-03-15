@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Select from 'react-select';
-import { getDocumentProperties, searchDocumentProperties, validateDocumentProperty, createDocumentProperty } from '../../services/api';
+import { getDocumentProperties, validateDocumentProperty, createDocumentProperty, getLabels } from '../../services/api';
 
 const DocumentPropertyDropdown = () => {
     const [documentProperties, setDocumentProperties] = useState([]);
@@ -23,7 +23,7 @@ const DocumentPropertyDropdown = () => {
     const handleSearch = async (query) => {
         setSearchQuery(query);
         try {
-            const properties = await searchDocumentProperties(query);
+            const properties = await getLabels(query);
             setDocumentProperties(properties);
         } catch (error) {
             console.error('Error searching document properties:', error);

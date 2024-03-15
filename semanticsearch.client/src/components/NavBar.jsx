@@ -15,7 +15,7 @@ const NavBar = () => {
                     <Link to="/Details">Details</Link>
                 </li>
                 <li>
-                    <Link to="/Secret">Secret Page :O</Link>
+                    <Link to="/Tags">Tags</Link>
                 </li>
             </ul>
         </nav>
