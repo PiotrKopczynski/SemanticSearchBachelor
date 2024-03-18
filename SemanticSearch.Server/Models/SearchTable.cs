@@ -1,5 +1,8 @@
 ﻿namespace SemanticSearch.Server.Models
 {
+    /// <summary>
+    /// A class contianing the information to be stored in the Elasticsearch index.
+    /// </summary>
     public class SearchTable
     {
         public string Id { get; set; } = string.Empty;

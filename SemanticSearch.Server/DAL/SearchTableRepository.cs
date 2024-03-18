@@ -19,20 +19,21 @@ namespace SemanticSearch.Server.DAL
             _logger = logger;
             _indexName = configuration["ELKConfiguration:searchTableIndex"] ?? throw new InvalidOperationException("ELKConfiguration:searchTableIndex is missing from the configuration."); ;        
         }
+
         public async Task<ISearchResponse<SearchTable>?> Search(string searchString, List<string> idList, int? pageNumber, int? pageSize)
         {
             // A number describing which page of results to display
             pageNumber ??= 1;
             // The amout of results to return each page
             pageSize ??= 10;
-            try
-            {
-                return await _elasticClient.SearchAsync<SearchTable>(s => s
+            return await _elasticClient.SearchAsync<SearchTable>(s => s
                     .Index(_indexName)
+                    // Only include the 'title' and 'id' fields in the response
+                    .Source(src => src.Includes(i => i.Fields(f => f.Title, f => f.Id)))
                     .Query(q => q
                         .Bool(b => b
                             //First apply a filter based on a list of Id's only if the list is not null and not empty
-                            .Filter(f => idList != null && idList.Any() ? f.Ids(i => i.Values(idList)) : null)
+                            .Filter(f => idList != null && idList.Count != 0 ? f.Ids(i => i.Values(idList)) : null)
                             .Must(m => m
                                 .QueryString(qs => qs
                                     .Fields(f => f
@@ -50,121 +51,30 @@ namespace SemanticSearch.Server.DAL
                     .From((pageNumber - 1) * pageSize)
                     // Limit the number of returned results.
                     .Size(pageSize));
-            }
-            catch (ElasticsearchClientException e)
-            {
-                _logger.LogError("[SearchTableRepository] Elasticsearch client error in Search for the searchString: {searchString}. Error message: {Message}", searchString, e.Message);
-                throw;
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[DocumentRepository] Search() failed when SearchAsync() was called. Error message:{Message}", e.Message);
-                return null;
-            }
         }
 
-        public async Task AddSearchTable(SearchTable searchTable)
+        public async Task<IndexResponse> AddSearchTable(SearchTable searchTable)
         {
-            try
-            {
-                var result =  await _elasticClient.IndexAsync(searchTable, i => i
+            return await _elasticClient.IndexAsync(searchTable, i => i
                 .Index(_indexName)
                 // Use OpType.Index to overwrite if a document with that Id already exists. Use OpType.create to give an error when trying to index a document with an existing Id.
-                .OpType(OpType.Index));
-
-                if (!result.IsValid)
-                {
-                    _logger.LogError("[SearchTableRepository] Elasticsearch failed to add the document with the title: {title}. Error message: {ServerError}", searchTable.Title, result.ServerError);
-                    throw new InvalidOperationException($"Elasticsearch failed to create a document: {result.ServerError}");
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                // The exception has already been logged.
-                throw;
-            }
-            catch (ElasticsearchClientException e)
-            {
-                _logger.LogError("[SearchTableRepository] Elasticsearch client error in AddSearchTable for the searchTable with the title: {title}. Error message: {Message}", searchTable.Title, e.Message);
-                throw;
-            }
-            catch (ArgumentException e)
-            {
-                _logger.LogError("[SearchTableRepository] Invalid searchTable (with the title:{title}) provided to AddSearchTable. Error message: {Message}", searchTable.Title, e.Message);
-                throw;
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[ElasticsearchService] AddSearchTable failed with an unexpected exception for the searchTable with the title: {title}. Error message:{Message}", searchTable.Title, e.Message);
-                throw;
-            }            
+                .OpType(OpType.Index));   
         }
 
         public async Task<DeleteResponse> DeleteSearchTable(string id)
         {
-            try
-            {
-                // In the future can change from the strongly-typed function if we want to store different objects in Elasticsearch.
-                var result = await _elasticClient.DeleteAsync<SearchTable>(id);
-                if (!result.IsValid)
-                {
-                    _logger.LogError("[SearchTableRepository] Elasticsearch failed to delete the document with id: {id}. Error message: {ServerError}", id, result.ServerError);
-                    throw new InvalidOperationException($"Elasticsearch failed to delete a document: {result.ServerError}");
-                }
-
-                return result;
-            }
-            catch (InvalidOperationException)
-            {
-                // The exception has already been logged.
-                throw;
-            }
-            catch (ElasticsearchClientException e)
-            {
-                _logger.LogError("[SearchTableRepository] Elasticsearch client error in DeleteSearchTable when trying" +
-                    " to delete a document with the id: {id}. Error message: {Message}", id, e.Message);
-                throw;
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[ElasticsearchService] DeleteSearchTable failed with an unexpected exception for the id: {id}. Error message:{Message}", id, e.Message);
-                throw;
-            }
+            // In the future can change from the strongly-typed function if we want to store different objects in Elasticsearch.
+            return await _elasticClient.DeleteAsync<SearchTable>(id);
         }
 
         public async Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, string propertyName, object newValue)
         {
-            try
-            {
-                var result = await _elasticClient.UpdateAsync<SearchTable>(id, u => u
+            return await _elasticClient.UpdateAsync<SearchTable>(id, u => u
                 .Index(_indexName)
                 .Script(s => s
                 .Source($"ctx._source.{propertyName} = params.value")
                 .Params(p => p
                     .Add("value", newValue))));
-                if (!result.IsValid)
-                {
-                    _logger.LogError("[SearchTableRepository] Elasticsearch failed to update the document with id: {id}. Error message: {ServerError}", id, result.ServerError);
-                    throw new InvalidOperationException($"Elasticsearch failed to update a document: {result.ServerError}");
-                }
-                return result;
-            }
-            catch (InvalidOperationException)
-            {
-                // The exception has already been logged.
-                throw;
-            }
-            catch (ElasticsearchClientException e)
-            {
-                _logger.LogError("[SearchTableRepository] Elasticsearch client error in UpdateSearchTable when trying" +
-                    " to update a document with the id: {id}. Error message: {Message}", id, e.Message);
-                throw;
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[ElasticsearchService] UpdateSearchTable failed with an unexpected exception for the id: {id}. Error message:{Message}", id, e.Message);
-                throw;
-            }    
         }
     }
 }

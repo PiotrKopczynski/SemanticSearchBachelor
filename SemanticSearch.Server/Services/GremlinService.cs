@@ -18,20 +18,16 @@ namespace SemanticSearch.Server.Services
             ILogger<GremlinService> logger)
         {
             _logger = logger;
-            string? hostName = configuration["GremlinConfiguration:HostName"];
+            string? hostName = configuration["GremlinConfiguration:HostName"] ??
+                throw new ApplicationConfigurationException("GremlinConfiguration:HostName was null when retrieved from the configuration.");
             int port = 443;
-            string? key = configuration["GremlinConfiguration:GremlinKey"];
-            string? databaseName = configuration["GremlinConfiguration:DatabaseName"];
-            string? graphName = configuration["GremlinConfiguration:GraphName"];
+            string? key = configuration["GremlinConfiguration:GremlinKey"] ??
+                throw new ApplicationConfigurationException("GremlinConfiguration:GremlinKey was null when retrieved from the configuration.");
+            string? databaseName = configuration["GremlinConfiguration:DatabaseName"] ??
+                throw new ApplicationConfigurationException("GremlinConfiguration:DatabaseName was null when retrieved from the configuration.");
+            string? graphName = configuration["GremlinConfiguration:GraphName"] ?? 
+                throw new ApplicationConfigurationException("GremlinConfiguration:GraphName was null when retrieved from the configuration.");
             
-            if (string.IsNullOrEmpty(hostName) || 
-                string.IsNullOrEmpty(databaseName) || 
-                string.IsNullOrEmpty(graphName) || 
-                string.IsNullOrEmpty(key))
-            {
-                _logger.LogError("[GremlinService] Gremlin configuration parameters are missing or invalid.");
-                throw new ArgumentException("[GremlinService] Gremlin configuration parameters are missing or invalid.");
-            }
             try
             {
                 var gremlinServer = new GremlinServer(hostName, port, enableSsl: true, 
@@ -40,20 +36,9 @@ namespace SemanticSearch.Server.Services
                 _gremlinClient = new GremlinClient(gremlinServer,
                 messageSerializer: new GraphSON2MessageSerializer());
             }
-            catch (ArgumentNullException e)
-            {
-                _logger.LogError("[GremlinService] Failed to create a gremlinClient: {ErrorMessage}", e.Message);
-                throw;
-            }
-            catch (ArgumentException e)
-            {
-                _logger.LogError("[GremlinService] Invalid configuration: {ErrorMessage}", e.Message);
-                throw;
-            }
             catch (Exception e)
             {
-                _logger.LogError("[GremlinService] Failed to create a gremlinClient.");
-                throw new InvalidOperationException("Failed to create the Gremlin client.", e);
+                throw new GremlinServiceException("Failed to create the Gremlin client.", e);
             }
         }
 
@@ -61,14 +46,14 @@ namespace SemanticSearch.Server.Services
         {
             // The Submit Async method will throw a ResponseException if there is an error
             var result = await _gremlinClient.SubmitAsync<dynamic>(query) ??
-                    throw new InvalidOperationException("The gremlin query result is unexpectedly null");
+                    throw new GremlinQueryExecutionException($"The gremlin query result is unexpectedly null for the query:{query}");
             if (result.StatusAttributes.ContainsKey("x-ms-status-code"))
             {
                 // Check the status code for errors
                 var statusCodeString = result.StatusAttributes["x-ms-status-code"]?.ToString();
                 if (statusCodeString != null && int.TryParse(statusCodeString, out var statusCode) && statusCode >= 400)
                 {
-                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode}");
+                    throw new GremlinQueryExecutionException($"Gremlin query execution failed with status code: {statusCode} for the query:{query}");
                 }
             }
             return result;

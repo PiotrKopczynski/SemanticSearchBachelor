@@ -20,7 +20,7 @@ namespace SemanticSearch.Server.Services
         {
             _logger = logger;
             _imageAnalysisService = imageAnalysisService;
-            ReadStopWords("StopWordList-ENG-NO.txt");
+            ReadStopWords("StopWordList-ENG-NO.txt"); // TODO: Add error check in case there is a problem with the txt file
         }
 
         public async Task<(string, bool)> textFromDocument(IFormFile document)

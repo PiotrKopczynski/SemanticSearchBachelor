@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.DTO;
 using SemanticSearch.Server.Models;
 
 namespace SemanticSearch.Server.Controllers
@@ -46,6 +47,16 @@ namespace SemanticSearch.Server.Controllers
                 _logger.LogError("[SearchController] Documents not found while executing _documentRepository.Search()");
                 return NotFound("Document search returned empty or null.");
             }
+            if (!result.IsValid || result.ServerError != null)
+            {
+                // TODO: Change to server error.
+                return NotFound("Document search returned empty or null.");
+            }
+            if (result.TimedOut)
+            {
+                // TODO: Change to server error.
+                return NotFound("Request timed out.");
+            }
             else
             {
                 //var id = result.Hits.Select(h => h.Id).ToList(); // Id's of the documents for future use in the frontend
@@ -61,7 +72,14 @@ namespace SemanticSearch.Server.Controllers
         {
             if (ModelState.IsValid)
             {
-                await _searchTableRepository.AddSearchTable(searchTable);
+                var indexResponse = await _searchTableRepository.AddSearchTable(searchTable);
+                // Check that the response if valid
+                if (!indexResponse.IsValid || indexResponse.ServerError != null)
+                {
+                    _logger.LogError("[DocumentController] The returned value of the AddSearchTable method is not valid. The resulting elasticsearch server error: {ServerError}" +
+                        ", the provided SearchTable: {SearchTable}", indexResponse.ServerError, searchTable);
+                    return StatusCode(StatusCodes.Status500InternalServerError, "One of the services failed to process the request.");
+                }
                 return Ok("Success!");
             }
             _logger.LogWarning("[SearchController] SearchTable addition failed for the searchtable: {searchTable}", searchTable);

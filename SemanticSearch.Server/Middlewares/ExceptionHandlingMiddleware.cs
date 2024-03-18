@@ -17,11 +17,19 @@ namespace SemanticSearch.Server.ExceptionHandlers
             _logger = logger;
         }
 
+        /// <summary>
+        /// Method required by the middleware pattern.
+        /// </summary>
         public async Task InvokeAsync(HttpContext context)
         {
             try
             {
                 await _next(context);
+            }
+            catch (Exception e) when (e is ApplicationConfigurationException || e is AzureStorageServiceException
+                || e is ElasticSearchServiceException || e is GremlinServiceException)
+            {
+                throw; // Crash the application if these errors are encountered on startup.
             }
             catch (Exception e)
             {
@@ -29,31 +37,21 @@ namespace SemanticSearch.Server.ExceptionHandlers
             }
         }
 
+        /// <summary>
+        /// Function for handling different types of exceptions that were caught globally.
+        /// </summary>
         private async Task HandleExceptionAsync(HttpContext context, Exception exception)
         {
             _logger.LogError(
-            exception, "Exception caught in the GlobalExceptionHandlerMiddleware: {Message}", exception.Message);
-            ProblemDetails result;
+            exception, "The exception was caught in the GlobalExceptionHandlerMiddleware.");
+            LogInnerException(exception.InnerException);
+
             context.Response.ContentType = "application/json";
+
+            ProblemDetails result;
             switch (exception)
             {
-                case ValidationException:
-                    result = new ProblemDetails
-                    {
-                        Status = StatusCodes.Status400BadRequest,
-                        Type = exception.GetType().Name,
-                        Title = exception.Message, // We provide a fitting message in this exception
-                    };
-                    break;
-                case GremlinQueryExecutionException:
-                case ResponseException:
-                    result = new ProblemDetails
-                    {
-                        Status = StatusCodes.Status500InternalServerError,
-                        Type = exception.GetType().Name,
-                        Title = "The server failed to upload data to one of the services.",
-                    };
-                    break;
+                // Add more cases here in the future if needed.
                 default:
                     result = new ProblemDetails
                     {
@@ -65,6 +63,19 @@ namespace SemanticSearch.Server.ExceptionHandlers
             }
             context.Response.StatusCode = result.Status.Value;
             await context.Response.WriteAsJsonAsync(result);
+        }
+
+        /// <summary>
+        /// Recursive function for loggin all the inner exceptions of an exception.
+        /// </summary>
+        private void LogInnerException(Exception? exception)
+        {
+            if (exception == null)
+                return;
+
+            _logger.LogError(exception, "The inner exception was caught in the GlobalExceptionHandlerMiddleware.");
+
+            LogInnerException(exception.InnerException);
         }
     }
 }

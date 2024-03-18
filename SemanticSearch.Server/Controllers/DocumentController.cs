@@ -15,6 +15,13 @@ using Azure;
 using SemanticSearch.Server.Validation;
 using System.ComponentModel.DataAnnotations;
 using Polly;
+using System.Reflection;
+using Gremlin.Net.Driver;
+using System.Reflection.Emit;
+using System.Security.Authentication;
+using Aspose.Words.Themes;
+using Newtonsoft.Json;
+using Gremlin.Net.Structure;
 
 
 
@@ -46,7 +53,6 @@ namespace SemanticSearch.Server.Controllers
             _messageSession = messageSession;
         }
 
-
         /// <summary>
         /// Endpoint for getting document metadata.
         /// </summary>
@@ -54,33 +60,60 @@ namespace SemanticSearch.Server.Controllers
         /// Returns the graph properties of a document, and labels together with id's of all vertexes that are connected by an edge
         /// to the document. For returned format examples see GetEntityProperties and GetAdjacentVertexLabelAndId documentation.
         /// </returns>
-        /// <exception cref="ValidationException"></exception>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Retrieval succesful with the results in the body.
+        /// - 400: The provided <paramref name="id"/> is invalid.
+        /// - 404: The document metadata was not found for the given <paramref name="id"/>.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpGet]
         [Route("GetDocumentMetadata")]
 
         public async Task<IActionResult> GetDocumentMetadata(string id)
         {
-            UserInputValidation.ValidateId(id);
+            // Validate the input
+            var idValidationResult = UserInputValidation.ValidateId(id);
 
-            var documentProperties = await _metadataRepository.GetEntityProperties(id, "document");
-            if (documentProperties != null && documentProperties.Count == 0)
+            if (!idValidationResult.IsValid)
             {
-                return NotFound(new ProblemDetails
+                return BadRequest(idValidationResult.ErrorMessage);
+            }
+
+            string logMessage = "The DocumentController:GetDocumentMetadata input given was id: {id}.";
+
+            try
+            {
+                var documentProperties = await _metadataRepository.GetEntityProperties(id, "document");
+                if (documentProperties?.Count == 0)
                 {
-                    Title = "The document metadata for the given id was not found."
+                    return NotFound("The document metadata for the given id was not found.");
+                }
+                var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
+
+                return Ok(new
+                {
+                    DocumentProperties = documentProperties,
+                    DocumentRelations = documentRelations
                 });
             }
-            var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
-
-            // TODO: Decide to handle the exceptions in the middleware or locally.
-            return Ok(new
+            catch (AuthenticationException e)
             {
-                DocumentProperties = documentProperties,
-                DocumentRelations = documentRelations
-            });
+                _logger.LogError(e, logMessage, id);
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
+            }
+            catch (TimeoutException e)
+            {
+                _logger.LogError(e, logMessage, id);
+                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, logMessage, id);
+                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
+            }
         }
 
         /// <summary>
@@ -89,45 +122,100 @@ namespace SemanticSearch.Server.Controllers
         /// <returns>
         /// Returns the document file as a FileStreamResult.
         /// </returns>
-        /// <exception cref="ValidationException"></exception>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Retrieval succesful with the results in the body.
+        /// - 400: The provided <paramref name="id"/> is invalid.
+        /// - 404: The document file was not found for the given <paramref name="id"/>.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpGet]
         [Route("GetDocumentFile")]
         public async Task<IActionResult> GetDocumentFile(string id)
         {
-            UserInputValidation.ValidateId(id);
+            // Validate the input
+            var idValidationResult = UserInputValidation.ValidateId(id);
 
-            var result = await _azureStorageService.GetBlob(id);
-            if (result == null || result.Length == 0)
+            if (!idValidationResult.IsValid)
             {
-                return NotFound(new ProblemDetails
-                {
-                    Title = "The document file for the given id was not found."
-                });
+                return BadRequest(idValidationResult.ErrorMessage);
             }
-            // TODO: Decide to handle the exceptions in the middleware or locally.
-            // TODO: Maybe include the file extension.
-            // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
-            return File(result, "application/octet-stream");
+
+            string logMessage = "The DocumentController:GetDocumentFile input given was id: {id}.";
+
+            try
+            {
+                var result = await _azureStorageService.GetBlob(id);
+                if (result?.Length == 0)
+                {
+                    _logger.LogWarning("The result of GetBlob returned an empty blob for the blobID: {id}.", id);
+                    return NotFound("The document file for the given id was not found.");
+                }
+                // TODO: Maybe include the file extension.
+                // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
+                return File(result, "application/octet-stream");
+            }
+            catch (RequestFailedException e)
+            {
+                _logger.LogError(e, logMessage, id);
+                if (e.Status == 404)
+                {
+                    return NotFound("The document file for the given id was not found.");
+                }
+                return StatusCode(StatusCodes.Status500InternalServerError, "A service failes to process the request."); ;
+            }
+            catch (AuthenticationException e)
+            {
+                _logger.LogError(e, logMessage, id);
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
+            }
+            catch (TimeoutException e)
+            {
+                _logger.LogError(e, logMessage, id);
+                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, logMessage, id);
+                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
+            }
         }
 
 
-
+        /// <summary>
+        /// Endpoint for uploading a document.
+        /// To make the endpoint work using postman, change the uploadDocumentDTO input to a string called dto, and uncomment the second line of
+        /// the endpoint.
+        /// </summary>
+        /// <returns>
+        /// Returns the id of the created document.
+        /// </returns>
         [HttpPost]
         [Route("UploadDocument")]
         public async Task<IActionResult> UploadDocument([FromForm] IFormFile document, [FromForm] UploadDocumentDTO uploadDocumentDTO)
         {
             // Use this to deserialize a JSON in case we get problems with recieving an UploadDocumentInputDTO FromForm
-            //var uploadDocumentInputDTO = JsonConvert.DeserializeObject<UploadDocumentInputDTO>(dto);
+            //var uploadDocumentDTO = JsonConvert.DeserializeObject<UploadDocumentDTO>(dto);
 
-            UserInputValidation.ValidateDocumentTitle(uploadDocumentDTO.Title);
-            UserInputValidation.ValidateDocumentFile(document);
-            // Validate the ParentEdges
-            UserInputValidation.ValidateEdgeInformation(uploadDocumentDTO.ParentEdges);
-            // Validate the ChildEdges
-            UserInputValidation.ValidateEdgeInformation(uploadDocumentDTO.ChildEdges);
+            var validationResults = new[]
+            {
+                UserInputValidation.ValidateDocumentTitle(uploadDocumentDTO.Title),
+                UserInputValidation.ValidateDocumentFile(document),
+                // Validate the ParentEdges
+                UserInputValidation.ValidateEdgeList(uploadDocumentDTO.ParentEdges),
+                // Validate the ChildEdges
+                UserInputValidation.ValidateEdgeList(uploadDocumentDTO.ChildEdges)
+            };
+
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
 
             // TODO: Maybe check the uploaded file for embedded scripts?
             string text;
@@ -191,6 +279,8 @@ namespace SemanticSearch.Server.Controllers
 
             //Generate the document id
             string uuid = Guid.NewGuid().ToString();
+            // Generate the version id
+            string versionId = Guid.NewGuid().ToString();
 
             // Set the id, title and version control properties.
             Models.DocumentProperties documentProperties = new()
@@ -198,7 +288,8 @@ namespace SemanticSearch.Server.Controllers
                 Id = uuid,
                 IsTextDocument = isTextDocument,
                 Title = uploadDocumentDTO.Title,
-                VersionId = 1,
+                VersionId = versionId,
+                Version = 1,
                 PreviousVersionId = null,
                 NextVersionId = null,
                 IsDepreciated = false,
@@ -273,19 +364,8 @@ namespace SemanticSearch.Server.Controllers
             throw new NotImplementedException();
         }
 
-        [HttpPatch]
-        [Route("DeleteDocumentProperty")]
-        public async Task<IActionResult> DeleteDocumentProperty(string id, string propertyName, string newValue)
-        {
-            throw new NotImplementedException();
-        }
 
-        [HttpDelete]
-        [Route("DeleteDocument")]
-        public async Task<IActionResult> DeleteDocument(string id)
-        {
-            throw new NotImplementedException();
-        }
+        
 
         [HttpGet]
         [Route("GeneratePdf")]

@@ -4,6 +4,11 @@ using SemanticSearch.Server.DTO;
 using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Validation;
 using Polly;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Authentication;
+using System.Reflection.Emit;
+using Gremlin.Net.Driver.Exceptions;
+using iText.Kernel.Pdf;
 namespace SemanticSearch.Server.Controllers
 {
     [Route("api/[controller]")]
@@ -26,16 +31,27 @@ namespace SemanticSearch.Server.Controllers
         /// <returns>
         /// An array containing the entity id's. Example: 
         /// searchString = "" -> ["Kristiansand","Oslo"]
+        /// The array can be empty.
         /// </returns>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Search succesful with the results in the body.
+        /// - 400: The provided <paramref name="label"/> is invalid.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpGet]
         [Route("SearchMetadataEntitiesById")]
-        public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString)
+        public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString, string loggingMessage)
         {
-            // Check that the provided label is valid
-            UserInputValidation.ValidateEntityLabel(label); // label == document is invalid
+            // Validate the input
+            var labelValidationResult = UserInputValidation.ValidateEntityLabel(label); // label == document is invalid
+
+            if (!labelValidationResult.IsValid)
+            {
+                return BadRequest(labelValidationResult.ErrorMessage);
+            }
 
             // Make the search case-insensitive
             if (!string.IsNullOrEmpty(searchString)) 
@@ -43,9 +59,28 @@ namespace SemanticSearch.Server.Controllers
                 searchString = searchString.ToLowerInvariant();
             }
 
-            var result = await _metadataRepository.SearchEntityIds(label, searchString);
+            string logMessage = "The MetadataEntityController:SearchMetadataEntitiesById input given was label:{label}, searchString: {searchString}";
 
-            return Ok(result);
+            try
+            {
+                var result = await _metadataRepository.SearchEntityIds(label, searchString);
+                return Ok(result);
+            }
+            catch (AuthenticationException e)
+            {
+                _logger.LogError(e, logMessage, label, searchString);
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
+            }
+            catch (TimeoutException e)
+            {
+                _logger.LogError(e, logMessage, label, searchString);
+                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, logMessage, label, searchString);
+                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
+            }
         }
 
         /// <summary>
@@ -54,12 +89,17 @@ namespace SemanticSearch.Server.Controllers
         /// <returns>
         /// An array containing the resulting unique entity labels. Example: 
         /// searchString = "" -> ["business","location","document","project","documentTag"]
+        /// The array can be empty.
         /// </returns>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Search succesful with the results in the body.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpGet]
-        [Route("GetAllEntityLabels")] //Entity labels are for example document, business, location, etc.
+        [Route("SearchEntityLabels")] //Entity labels are for example document, business, location, etc.
         public async Task<IActionResult> SearchEntityLabels(string? searchString)
         {
             // TODO: This method unfortunately involves scanning all nodes in the database, future approach
@@ -71,9 +111,28 @@ namespace SemanticSearch.Server.Controllers
                 searchString = searchString.ToLowerInvariant();
             }
 
-            var result = await _metadataRepository.SearchEntityLabels(searchString);
+            string logMessage = "The MetadataEntityController:SearchEntityLabels input given was searchString: {searchString}";
 
-            return Ok(result);
+            try
+            {
+                var result = await _metadataRepository.SearchEntityLabels(searchString);
+                return Ok(result);
+            }
+            catch (AuthenticationException e)
+            {
+                _logger.LogError(e, logMessage, searchString);
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
+            }
+            catch (TimeoutException e)
+            {
+                _logger.LogError(e, logMessage,searchString);
+                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, logMessage, searchString);
+                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
+            }
         }
 
         /// <summary>
@@ -102,25 +161,38 @@ namespace SemanticSearch.Server.Controllers
         /// <returns>
         /// The id of the created entity.
         /// </returns>
-        /// <exception cref="ValidationException"></exception>
-        /// <exception cref="InvalidOperationException"></exception>
-        /// <exception cref="ResponseException"></exception>
-        /// <exception cref="GremlinQueryExecutionException"></exception>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Success.
+        /// - 400: The provided input is invalid.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpPost]
         [Route("CreateMetadataEntity")] //Entity labels are for example document, business, location, etc.
         public async Task<IActionResult> CreateMetadataEntity([FromBody] MetadataEntityDTO metadataEntityDTO)
         {
-            // TODO: implement rollback that will just be the deletion of the created vertex if the edge creation fails since
-            // deleting the vertex automatically deletes any related edges.
+            // Validate the input
+            var validationResults = new[]
+            {
+                // Check that the provided label is valid
+                UserInputValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel),
+                // Validate the ParentEdges
+                UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ParentEdges),
+                // Validate the ChildEdges
+                UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ChildEdges),
+                // Validate that the id is valid
+                UserInputValidation.ValidateId(metadataEntityDTO.EntityId)
+            };
 
-            // Check that the provided label is valid
-            UserInputValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel);
-            // Validate the ParentEdges
-            UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ParentEdges);
-            // Validate the ChildEdges
-            UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ChildEdges);
-            // Validate that the id is valid
-            UserInputValidation.ValidateId(metadataEntityDTO.EntityId);
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
 
             EntityProperties entityProperties = new()
             {
@@ -128,14 +200,28 @@ namespace SemanticSearch.Server.Controllers
                 CreationDate = DateTime.UtcNow.ToString("MM-dd")
             };
 
+            string? logMessage = "The MetadataEntityController:CreateMetadataEntity input given was metadataEntityDTO: {metadataEntityDTO}";
+            string? rollbackLogMessage = "The MetadataEntityController:CreateMetadataEntity rollback of vertex creation " +
+                "has failed for the input: EntityId: {EntityId}, EntityLabel: {EntityLabel}";
+
             try
             {
                 await _metadataRepository.CreateVertex(metadataEntityDTO.EntityLabel, entityProperties);
             }
-            catch (Exception)
+            catch (AuthenticationException e)
             {
-                // TODO: Decide error handling.
-                return BadRequest("Entity creation failed");
+                _logger.LogError(e, logMessage, metadataEntityDTO);
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
+            }
+            catch (TimeoutException e)
+            {
+                _logger.LogError(e, logMessage, metadataEntityDTO);
+                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, logMessage, metadataEntityDTO);
+                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
             }
 
             try
@@ -161,8 +247,10 @@ namespace SemanticSearch.Server.Controllers
                     }
                 }
             }
-            catch (Exception)
+            catch (Exception e)
             {
+                _logger.LogWarning(e, "There has been an error creating metadata-entity vertex edges for the input metadataEntityDTO: {metadataEntityDTO}" +
+                    ", There will be an attempt at deleting the created metadata-entity vertex.", metadataEntityDTO);
                 // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of
                 // the retry attempt number in seconds.
                 var retryPolicy = Policy
@@ -170,12 +258,33 @@ namespace SemanticSearch.Server.Controllers
                     .WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
                 // If the action below throws an exception, the policy will catch it and retry the action.
                 // If the action still fails after all the retries, the policy will rethrow the exception.
-                await retryPolicy.ExecuteAsync(async () =>
+                try
                 {
-                    // TODO: Maybe log a warning here.
-                    await _metadataRepository.DeleteVertex(metadataEntityDTO.EntityId, metadataEntityDTO.EntityLabel);
-                });
-                return BadRequest("Entity creation failed");
+                    await retryPolicy.ExecuteAsync(async () =>
+                    {
+                        _logger.LogWarning("Attempting to rollback the metadata-entity creation...");
+                        await _metadataRepository.DeleteVertex(metadataEntityDTO.EntityId, metadataEntityDTO.EntityLabel);
+                    });
+                }
+                catch (AuthenticationException rollbackException)
+                {
+                    // TODO: Escalate to manual deletion if an exception was thrown here
+                    _logger.LogError(rollbackException, rollbackLogMessage, metadataEntityDTO);
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
+                }
+                catch (TimeoutException rollbackException)
+                {
+                    // TODO: Escalate to manual deletion if an exception was thrown here
+                    _logger.LogError(rollbackException, rollbackLogMessage, metadataEntityDTO);
+                    return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
+                }
+                catch (Exception rollbackException)
+                {
+                    // TODO: Escalate to manual deletion if an exception was thrown here
+                    _logger.LogError(rollbackException, rollbackLogMessage, metadataEntityDTO);
+                    return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
+                }
+                return BadRequest("The entity could not be created.");
             }
 
             return Ok(metadataEntityDTO.EntityId);
