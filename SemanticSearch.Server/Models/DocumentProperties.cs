@@ -5,6 +5,7 @@ namespace SemanticSearch.Server.Models
     /// <summary>
     /// Class representing the stored metadata of a document in the graph database.
     /// </summary>
+    [Serializable]
     public class DocumentProperties : EntityProperties
     {
         public required bool IsTextDocument { get; set; }

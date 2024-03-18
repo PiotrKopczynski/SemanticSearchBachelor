@@ -1,3 +1,5 @@
+using NServiceBus.Extensions.Logging;
+using NServiceBus.Logging;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.ExceptionHandlers;
 using SemanticSearch.Server.Services;
@@ -53,6 +55,45 @@ var loggerFactory = LoggerFactory.Create(builder =>
 {
     builder.AddSerilog(logger);
 });
+
+var serviceBusConnectionString = builder.Configuration["AzureServiceBus:ConnectionString"];
+var tableStorageConnectionString = builder.Configuration["AzureTableStorage:ConnectionString"];
+
+if (!string.IsNullOrWhiteSpace(serviceBusConnectionString) && !string.IsNullOrWhiteSpace(tableStorageConnectionString))
+{
+    LogManager.UseFactory(new ExtensionsLoggerFactory(loggerFactory));
+    builder.Host.UseNServiceBus(context =>
+    {
+        var endpointConfiguration = new EndpointConfiguration("SemanticServer");
+
+        var transport = endpointConfiguration.UseTransport<AzureServiceBusTransport>();
+        transport.ConnectionString(serviceBusConnectionString);
+
+        var persistence = endpointConfiguration.UsePersistence<AzureTablePersistence>();
+        persistence.UseTableServiceClient(new Azure.Data.Tables.TableServiceClient(tableStorageConnectionString));
+        persistence.DefaultTable("SemanticServer");
+
+        var recoverability = endpointConfiguration.Recoverability().OnConsecutiveFailures(10, new RateLimitSettings(
+        timeToWaitBetweenThrottledAttempts: TimeSpan.FromSeconds(5),
+        onRateLimitStarted: ct => {
+            logger.Warning("Rate limiting for NServiceBus message retries started");
+            return Task.CompletedTask;
+            },
+        onRateLimitEnded: cts => {
+            logger.Information("Rate limiting for NServiceBus message retries stopped");
+            return Task.CompletedTask;
+            }));
+
+        return endpointConfiguration;
+    });
+}
+else
+{
+    logger.Error("Failed to get the connectionstring for Azure Table Storage or Azure Service Bus. " +
+        "Therefore, NServiceBus could not be configured");
+    throw new InvalidOperationException("Failed to get the connectionstring for Azure Table Storage or Azure Service Bus. " +
+        "Therefore, NServiceBus could not be configured");
+}
 
 // Add the Elasticsearch service
 await builder.Services.AddElasticSearch(builder.Configuration, loggerFactory.CreateLogger("Elasticsearch"));

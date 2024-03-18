@@ -7,4 +7,4 @@ steps:
   inputs:
     command: 'build'
     arguments: '--no-restore --configuration ${{ parameters.buildConfiguration }}'
-    projects: '**/*.csproj'
+    projects: '**/SemanticSearch.Tests.csproj'

@@ -67,19 +67,5 @@ namespace SemanticSearch.Server.Controllers
             _logger.LogWarning("[SearchController] SearchTable addition failed for the searchtable: {searchTable}", searchTable);
             return BadRequest("SearchTable creation failed");
         }
-
-
-        [HttpGet]
-        [Route("TestEntitySearch")]
-        // This endpoint is only used for testing of the stop word filtering methods.
-        public IActionResult TestEntitySearch(string label,string? searchString)
-        {
-            var result = _metadataRepository.SearchEntityLabels(label, searchString);
-            if (result == null)
-            {
-                return BadRequest("Epic fail.");
-            }
-            return Ok(result.Result);
-        }
     }
 }

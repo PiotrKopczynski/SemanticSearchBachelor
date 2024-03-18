@@ -2,6 +2,7 @@
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
+using SemanticSearch.Server.Messages;
 using iText.Kernel.Pdf;
 using SemanticSearch.Server.DTO;
 using Azure.Identity;
@@ -11,10 +12,9 @@ using System.ComponentModel;
 using Gremlin.Net.Driver.Exceptions;
 using SemanticSearch.Server.CustomExceptions;
 using Azure;
-using Elasticsearch.Net;
 using SemanticSearch.Server.Validation;
 using System.ComponentModel.DataAnnotations;
-using System.Reflection;
+using Polly;
 
 
 
@@ -22,25 +22,28 @@ namespace SemanticSearch.Server.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class DocumentController: ControllerBase
+    public class DocumentController : ControllerBase
     {
         private readonly ILogger<DocumentController> _logger;
         private readonly IAzureStorageService _azureStorageService;
         private readonly IMetadataRepository _metadataRepository;
         private readonly IDocumentService _documentService;
         private readonly ISearchTableRepository _searchTableRepository;
+        private readonly IMessageSession _messageSession;
 
         public DocumentController(ILogger<DocumentController> logger,
             IAzureStorageService azureStorageService,
             IMetadataRepository metadataRepository,
             IDocumentService documentService,
-            ISearchTableRepository searchTableRepository)
+            ISearchTableRepository searchTableRepository,
+            IMessageSession messageSession)
         {
             _logger = logger;
             _azureStorageService = azureStorageService;
             _metadataRepository = metadataRepository;
             _documentService = documentService;
             _searchTableRepository = searchTableRepository;
+            _messageSession = messageSession;
         }
 
 
@@ -58,7 +61,7 @@ namespace SemanticSearch.Server.Controllers
         [HttpGet]
         [Route("GetDocumentMetadata")]
 
-        public async Task<IActionResult>GetDocumentMetadata(string id)
+        public async Task<IActionResult> GetDocumentMetadata(string id)
         {
             UserInputValidation.ValidateId(id);
 
@@ -73,7 +76,8 @@ namespace SemanticSearch.Server.Controllers
             var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
 
             // TODO: Decide to handle the exceptions in the middleware or locally.
-            return Ok(new {
+            return Ok(new
+            {
                 DocumentProperties = documentProperties,
                 DocumentRelations = documentRelations
             });
@@ -204,10 +208,18 @@ namespace SemanticSearch.Server.Controllers
                 CreationTimestamp = DateTime.UtcNow.ToString("o")
             };
 
-            //Upload the document to the Azure Blob Storage.
+            //Filter the extracted text
+            string filteredText = _documentService.FilterStopWords(text);
+
+            // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of the retry attempt number in seconds.
+            var retryPolicy = Policy.Handle<Exception>().WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
+
             try
             {
-                await _azureStorageService.UploadBlob(uuid, document);
+                await retryPolicy.ExecuteAsync(async () =>
+                {
+                    await _azureStorageService.UploadBlob(uuid, document);
+                });
             }
             catch (RequestFailedException)
             {
@@ -235,115 +247,16 @@ namespace SemanticSearch.Server.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
             }
 
-            //Filter the extracted text
-            string filteredText = _documentService.FilterStopWords(text);
+            await _messageSession.SendLocal(new UploadDocument
+            {
+                DocumentId = uuid,
+                DocumentText = filteredText,
+                DocumentProperties = documentProperties,
+                ParentEdges = uploadDocumentDTO.ParentEdges,
+                ChildEdges = uploadDocumentDTO.ChildEdges
+            });
 
-            // Upload the text and title to Elasticsearch
-            SearchTable searchTable = new()
-            {
-                Id = uuid,
-                Title = uploadDocumentDTO.Title,
-                Text = filteredText
-            };
-            try
-            {
-                await _searchTableRepository.AddSearchTable(searchTable);
-            }
-            catch (InvalidOperationException)
-            {
-                _logger.LogError("[DocumentController] InvalidOperationException in UploadDocument: Elasticsearch failed to add the document.");
-                return StatusCode(StatusCodes.Status500InternalServerError, "One of the services failed to process the request.");
-            }
-            catch (ElasticsearchClientException)
-            {
-                _logger.LogError("[DocumentController] ElasticsearchClientException in UploadDocument: An Elasticsearch client error ocurred.");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "One of the data storage services is unavailable.");
-            }
-            catch (ArgumentException)
-            {
-                _logger.LogError("[DocumentController] ArgumentException in UploadDocument: Invalid SearchTable information or wrong application settings provided.");
-                return BadRequest("Invalid document information provided or wrong application settings.");
-            }
-            catch (Exception)
-            {
-                _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error ocurred when trying to upload the SearchTable to Elasticsearch");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
-            }
-
-            // Create a node in the graph database
-            try
-            {
-                await _metadataRepository.CreateVertex("document", documentProperties);
-            }
-            catch (KeyNotFoundException)
-            {
-                _logger.LogError("[DocumentController] KeyNotFoundException in UploadDocument: Failed to create a vertex because no ID was provdided as a property for the document");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to create a unique ID for the document");
-            }
-            catch (ResponseException)
-            {
-                _logger.LogError("[DocumentController] ResponseException in UploadDocument: Got an error response from the Gremlin server when trying to create a vertex");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
-            }
-            catch (GremlinQueryExecutionException)
-            {
-                _logger.LogError("[DocumentController] GremlinQueryExecutionException in UploadDocument: The Gremlin query to create a vertex failed");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
-            }
-            catch (InvalidOperationException)
-            {
-                _logger.LogError("[DocumentController] InvalidOperationException in UploadDocument: The query response from the Gremlin server was null when trying to create a vertex");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
-            }
-            catch (Exception)
-            {
-                _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error occured when trying to create a vertex in the Gremlin database");
-                return BadRequest("Unexpected error occurred when trying to upload the document.");
-            }
-            // Create the corresponding edges in the graph database
-            try
-            {
-                // Check whether any parent edges need to be created
-                if (uploadDocumentDTO.ParentEdges?.Count > 0)
-                {
-                    foreach (var edge in uploadDocumentDTO.ParentEdges)
-                    {
-                        // The keys of documentEdges have been checked previously in the method.
-                        await _metadataRepository.CreateEdge(edge.ParentLabel, edge.ParentId,
-                            "document", uuid);
-                    }
-                }
-                // Check whether any child edges need to be created
-                if (uploadDocumentDTO.ChildEdges?.Count > 0)
-                {
-                    foreach (var edge in uploadDocumentDTO.ChildEdges)
-                    {
-                        // The keys of documentEdges have been checked previously in the method.
-                        await _metadataRepository.CreateEdge("document", uuid, edge.ChildLabel, edge.ChildId);
-                    }
-                }
-            }
-            catch (GremlinQueryExecutionException)
-            {
-                _logger.LogError("[DocumentController] GremlinQueryExecutionException in UploadDocument: The Gremlin query to create an edge failed");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
-            }
-            catch (ResponseException)
-            {
-                _logger.LogError("[DocumentController] ResponseException in UploadDocument: Got an error response from the Gremlin server when trying to create an edge");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
-            }
-            catch (InvalidOperationException)
-            {
-                _logger.LogError("[DocumentController] InvalidOperationException in UploadDocument: The query response from the Gremlin server was null when trying to create an edge");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server failed to upload data to one of the services.");
-            }
-            catch (Exception)
-            {
-                _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error occured when trying to create an edge in the Gremlin database");
-                return BadRequest("Unexpected error ocurred when trying to upload the document.");
-            }         
-            return Ok(uuid);
+            return Ok($"Uploading document with id: {uuid}");
         }
 
         [HttpPatch]
@@ -376,7 +289,7 @@ namespace SemanticSearch.Server.Controllers
 
         [HttpGet]
         [Route("GeneratePdf")]
-        public async Task<PdfDocument>GeneratePdf(string id)
+        public async Task<PdfDocument> GeneratePdf(string id)
         {
             throw new NotImplementedException();
         }
@@ -397,7 +310,7 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("Vertex addition resulted in an exception.");
             }
         }
-        
+
         [HttpPost]
         [Route("TestEdgeCreation")]
         public async Task<IActionResult> TestEdgeCreation(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)

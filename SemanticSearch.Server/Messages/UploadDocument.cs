@@ -1,0 +1,13 @@
+﻿using SemanticSearch.Server.Models;
+
+namespace SemanticSearch.Server.Messages
+{
+    public class UploadDocument : ICommand
+    {
+        public required string DocumentId { get; set; }
+        public required string DocumentText { get; set; }
+        public required DocumentProperties DocumentProperties { get; set; }
+        public List<ChildEdge>? ChildEdges { get; set; }
+        public List<ParentEdge>? ParentEdges { get; set; }
+    }
+}

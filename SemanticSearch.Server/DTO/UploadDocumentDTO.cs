@@ -5,7 +5,7 @@ using System.Reflection;
 namespace SemanticSearch.Server.DTO
 {
     /// <summary>
-    /// A class defining the Data Transfer Object received from the fronend for document upload.
+    /// A class defining the Data Transfer Object received from the frontend for document upload.
     /// </summary>
     public class UploadDocumentDTO
     {

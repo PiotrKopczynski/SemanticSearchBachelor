@@ -25,6 +25,11 @@
     </PackageReference>
     <PackageReference Include="NEST" Version="7.17.5" />
     <PackageReference Include="Polly" Version="8.3.1" />
+	<PackageReference Include="NServiceBus" Version="8.1.6" />
+	<PackageReference Include="NServiceBus.Extensions.Hosting" Version="2.0.0" />
+	<PackageReference Include="NServiceBus.Extensions.Logging" Version="2.0.0" />
+	<PackageReference Include="NServiceBus.Persistence.AzureTable" Version="5.0.1" />
+	<PackageReference Include="NServiceBus.Transport.AzureServiceBus" Version="3.2.2" />
     <PackageReference Include="Serilog.Extensions.Logging.File" Version="3.0.0" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.2" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
