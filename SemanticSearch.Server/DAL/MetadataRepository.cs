@@ -104,7 +104,7 @@ namespace SemanticSearch.Server.DAL
 
         public async Task<ResultSet<dynamic>?> SearchEntityNames(string label, string? searchString)
         {
-            string query = $"g.V().hasLabel('{label}').has('name', containing('{searchString}')).values('id', 'name')";
+            string query = $"g.V().hasLabel('{label}').has('name', containing('{searchString}')).project('id', 'name').by('id').by('name')";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
