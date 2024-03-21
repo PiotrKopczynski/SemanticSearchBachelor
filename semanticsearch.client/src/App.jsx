@@ -6,6 +6,7 @@ import NavBar from './components/NavBar';
 import UploadPage from './components/UploadPage';
 import DetailsPage from './components/DetailsPage';
 import TagsPage from './components/TagsPage';
+import SearchResultPage from './components/SearchResultPage'
 
 function App() {
     return (
@@ -15,7 +16,8 @@ function App() {
                 <Route path="/Upload" element={<UploadPage />} />
                 <Route path="/" element={<SplashPage />} />
                 <Route path="/Details" element={<DetailsPage />} />
-                <Route path="/Tags" element={<TagsPage />} />
+                <Route path="/Properties" element={<TagsPage />} />
+                <Route path="/Search-results" element={<SearchResultPage />} />
             </Routes>
         </Router>
     );

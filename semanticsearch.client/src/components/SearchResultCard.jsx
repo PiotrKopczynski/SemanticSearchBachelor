@@ -1,6 +1,6 @@
 import React from 'react';
 
-const SearchResultCard = ({ title, text }) => {
+const SearchResultCard = ({ result }) => {
     return (
         <div className="card mb-3 mx-auto searchcard text-white" style={{ maxWidth: '800px' }}>
             <div className="row no-gutters">
@@ -9,9 +9,9 @@ const SearchResultCard = ({ title, text }) => {
                 </div>
                 <div className="col-md-8">
                     <div className="card-body">
-                        <h5 className="card-title">{title}</h5>
+                        <h5 className="card-title">{result.title}</h5>
                         <p className="card-text">
-                            {text}
+                            {result.text}
                         </p>
                         <p className="card-text"><small className="card-text">Date: 00/00/0000</small></p>
                         <button href="src/assets/pachacool.png" download>

@@ -43,7 +43,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpGet]
         [Route("SearchMetadataEntitiesById")]
-        public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString, string loggingMessage)
+        public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString)
         {
             // Validate the input
             var labelValidationResult = UserInputValidation.ValidateEntityLabel(label); // label == document is invalid

@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { getLabels, createMetadataEntity } from '../services/api';
 
+// TODO ERROR TO USER
+
+
+
 const CreateMetadataEntity = () => {
     const [labels, setLabels] = useState([]);
     const [selectedLabel, setSelectedLabel] = useState('');

@@ -26,11 +26,22 @@ export const getDocument = async (id) => {
     }
 };
 
-export const uploadDocument = async (documentFile, title) => {
+export const uploadDocument = async (documentFile, title, edges = []) => {
     try {
         const formData = new FormData();
         formData.append('document', documentFile);
         formData.append('uploadDocumentDTO.title', title);
+
+        // Append Edges
+        edges.forEach((edge, index) => {
+            if (edge.label.toLowerCase().includes('tag')) {
+                formData.append(`uploadDocumentDTO.childEdges[${index}].label`, edge.label);
+                formData.append(`uploadDocumentDTO.childEdges[${index}].value`, edge.value);
+            } else {
+                formData.append(`uploadDocumentDTO.parentEdges[${index}].label`, edge.label);
+                formData.append(`uploadDocumentDTO.parentEdges[${index}].value`, edge.value);
+            }
+        });
 
         const response = await axiosInstance.post('/api/Document/UploadDocument', formData, {
             headers: {
@@ -38,7 +49,12 @@ export const uploadDocument = async (documentFile, title) => {
             }
         });
 
-        return response.data;
+        if (response.status === 200) {
+            const uuid = response.data.uuid;
+            return `Upload completed. UUID: ${uuid}`;
+        } else {
+            throw new Error('Upload failed');
+        }
     } catch (error) {
         handleError(error);
     }
@@ -102,6 +118,14 @@ export const deleteImage = async (id) => {
         handleError(error);
     }
 };
+
+const testresponse = [
+    { title: 'This is a test 1', text: 'This is the description of test 1' },
+    { title: 'This is a test 2', text: 'This is the description of test 2' },
+    { title: 'This is a test 3', text: 'This is the description of test 3' },
+    { title: 'This is a test 4', text: 'This is the description of test 4' },
+    { title: 'This is a test 5', text: 'This is the description of test 5' },
+];
 
 // Search Endpoint
 export const searchDocuments = async (searchString) => {
@@ -175,7 +199,7 @@ export const getTags = async (label) => {
 export const getLabels = async (label = '') => {
 
     try {
-        const response = await axiosInstance.get(`/api/MetadataEntity/GetAllEntityLabels`, label);
+        const response = await axiosInstance.get(`/api/MetadataEntity/SearchEntityLabels`, label);
         return response.data;
     } catch (error) {
         handleError(error);
