@@ -2,6 +2,7 @@ using NServiceBus.Extensions.Logging;
 using NServiceBus.Logging;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.ExceptionHandlers;
+using SemanticSearch.Server.ExceptionHandling;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
@@ -28,6 +29,7 @@ builder.Services.AddProblemDetails();
 // Add repositories
 builder.Services.AddScoped<ISearchTableRepository, SearchTableRepository>();
 builder.Services.AddScoped<IMetadataRepository, MetadataRepository>();
+builder.Services.AddScoped<IExceptionHandler, ExceptionHandler>();
 // Add Cors
 builder.Services.AddCors(options =>
 {

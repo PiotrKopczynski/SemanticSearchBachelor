@@ -20,16 +20,14 @@ namespace SemanticSearch.Server.DAL
             _indexName = configuration["ELKConfiguration:searchTableIndex"] ?? throw new InvalidOperationException("ELKConfiguration:searchTableIndex is missing from the configuration."); ;        
         }
 
-        public async Task<ISearchResponse<SearchTable>?> Search(string searchString, List<string> idList, int? pageNumber, int? pageSize)
+        public async Task<ISearchResponse<SearchTableResult>?> Search(string? searchString, List<string> idList, int? pageNumber, int? pageSize)
         {
             // A number describing which page of results to display
             pageNumber ??= 1;
             // The amout of results to return each page
             pageSize ??= 10;
-            return await _elasticClient.SearchAsync<SearchTable>(s => s
+            return await _elasticClient.SearchAsync<SearchTableResult>(s => s
                     .Index(_indexName)
-                    // Only include the 'title' and 'id' fields in the response
-                    .Source(src => src.Includes(i => i.Fields(f => f.Title, f => f.Id)))
                     .Query(q => q
                         .Bool(b => b
                             //First apply a filter based on a list of Id's only if the list is not null and not empty
@@ -39,7 +37,7 @@ namespace SemanticSearch.Server.DAL
                                     .Fields(f => f
                                         // Boost the relevance of a match in the Title field
                                         .Field(f => f.Title, boost: 10)
-                                        .Field(f => f.Text))
+                                        .Field("text"))
                                     // If the searchString is empty it will be handled
                                     .Query($"*{searchString}*")))))
                     // Sort the results based on the text-search relevance.

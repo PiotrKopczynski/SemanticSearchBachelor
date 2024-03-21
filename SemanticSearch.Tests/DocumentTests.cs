@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
+using NServiceBus;
 using SemanticSearch.Server.Controllers;
 using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.ExceptionHandling;
 using SemanticSearch.Server.Services;
 using Xunit;
 
@@ -22,20 +24,24 @@ namespace SemanticSearch.Tests
             var metadataRepositoryMock = new Mock<IMetadataRepository>();
             var documentServiceMock = new Mock<IDocumentService>();
             var searchTableRepositoryMock = new Mock<ISearchTableRepository>();
+            var messageSessionMock = new Mock<IMessageSession>();
+            var exceptionHandlerMock = new Mock<IExceptionHandler>();
 
             // Create instance of DocumentController with mock dependencies
             _controller = new DocumentController(loggerMock.Object,
                 azureStorageServiceMock.Object,
                 metadataRepositoryMock.Object,
                 documentServiceMock.Object,
-                searchTableRepositoryMock.Object);
+                searchTableRepositoryMock.Object,
+                messageSessionMock.Object,
+                exceptionHandlerMock.Object);
         }
 
         [Fact]
         public async Task GetDocuments_NullId_ReturnsBadRequest()
         {
             // Act
-            IActionResult result = await _controller.GetDocument(null);
+            IActionResult result = await _controller.GetDocumentMetadata(null);
 
             // Assert
             Assert.IsType<BadRequestResult>(result);
@@ -45,7 +51,7 @@ namespace SemanticSearch.Tests
         public async Task GetDocuments_EmptyId_ReturnsBadRequest()
         {
             // Act
-            IActionResult result = await _controller.GetDocument("");
+            IActionResult result = await _controller.GetDocumentMetadata("");
 
             // Assert
             Assert.IsType<BadRequestResult>(result);
@@ -72,7 +78,7 @@ namespace SemanticSearch.Tests
             string invalidId = "1234567891011121314151617181920"; // Provide an invalid document ID
 
             // Act
-            IActionResult result = await _controller.GetDocument(invalidId);
+            IActionResult result = await _controller.GetDocumentMetadata(invalidId);
 
             // Assert
             Assert.IsType<NotFoundResult>(result);

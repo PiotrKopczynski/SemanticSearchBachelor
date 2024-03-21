@@ -29,13 +29,6 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> SearchDocuments(string? searchString)
         {
             // TODO: Inform the user if there are no results to show.
-
-            // Check if searchString is null or empty
-            if (string.IsNullOrEmpty(searchString))
-            {
-                _logger.LogError("[SearchController] Search string is null or empty.");
-                return BadRequest(); // Return BadRequest without message
-            }
             // Temporary variables to avoid errors.
             List<string> idList = [];
             int pageNumber = 1;
@@ -59,8 +52,7 @@ namespace SemanticSearch.Server.Controllers
             }
             else
             {
-                //var id = result.Hits.Select(h => h.Id).ToList(); // Id's of the documents for future use in the frontend
-                return Ok( result.Documents.ToList());
+                return Ok(result.Documents.ToList());
             }
         }
 

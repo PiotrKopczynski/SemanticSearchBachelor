@@ -19,6 +19,7 @@ namespace SemanticSearch.Server.Sagas
         public async Task Handle(UploadDocument message, IMessageHandlerContext context)
         {
             Data.DocumentText = message.DocumentText;
+            Data.DocumentInitialText = message.DocumentInitialText;
             Data.DocumentProperties = message.DocumentProperties;
             Data.DocumentId = message.DocumentId;
             Data.ParentEdges = message.ParentEdges;
@@ -27,6 +28,7 @@ namespace SemanticSearch.Server.Sagas
             await context.SendLocal(new UploadToElastic { 
                 DocumentId = message.DocumentId, 
                 DocumentText = message.DocumentText, 
+                DocumentInitialText = message.DocumentInitialText,
                 Title = message.DocumentProperties.Title });
         }
 
@@ -77,6 +79,7 @@ namespace SemanticSearch.Server.Sagas
                 {
                     DocumentId = message.DocumentId,
                     DocumentText = Data.DocumentText,
+                    DocumentInitialText = Data.DocumentInitialText,
                     Title = Data.DocumentProperties.Title
                 });
             }
@@ -171,6 +174,7 @@ namespace SemanticSearch.Server.Sagas
         {
             public string? DocumentId { get; set; }
             public string? DocumentText { get; set; }
+            public string? DocumentInitialText { get; set; }
             public int ElasticRetries { get; set; } = 0;
             public int GremlinRetries {  get; set; } = 0;
             public bool BlobIsRollbacked { get; set; } = false;

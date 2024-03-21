@@ -55,6 +55,19 @@ namespace SemanticSearch.Server.Validation
         }
 
         /// <summary>
+        /// Function for validating the entity name.
+        /// </summary>
+        public static ValidationResult ValidateEntityName(string name)
+        {
+            // TODO: In the future maybe also check format if we set such requirements for the entity name property.
+            if (string.IsNullOrEmpty(name))
+            {
+                return new ValidationResult(false, "The given title is null or empty");
+            }
+            return ValidationResult.Success;
+        }
+
+        /// <summary>
         /// Function for validating an entity label.
         /// </summary>
         public static ValidationResult ValidateEntityLabel(string entityLabel)
@@ -62,9 +75,6 @@ namespace SemanticSearch.Server.Validation
             if (string.IsNullOrEmpty(entityLabel))
             {
                 return new ValidationResult(false, "The entity label is null or empty");
-            }
-            else if (entityLabel == "document") {
-                return new ValidationResult(false, $"The entity label: {entityLabel} can not be document!");
             }
             return ValidationResult.Success;
         }

@@ -5,23 +5,10 @@ using SemanticSearch.Server.Services;
 using SemanticSearch.Server.Messages;
 using iText.Kernel.Pdf;
 using SemanticSearch.Server.DTO;
-using Azure.Identity;
-using iText.Kernel.Exceptions;
-using Aspose.Words;
-using System.ComponentModel;
-using Gremlin.Net.Driver.Exceptions;
-using SemanticSearch.Server.CustomExceptions;
-using Azure;
 using SemanticSearch.Server.Validation;
-using System.ComponentModel.DataAnnotations;
 using Polly;
-using System.Reflection;
 using Gremlin.Net.Driver;
-using System.Reflection.Emit;
-using System.Security.Authentication;
-using Aspose.Words.Themes;
-using Newtonsoft.Json;
-using Gremlin.Net.Structure;
+using SemanticSearch.Server.ExceptionHandling;
 
 
 
@@ -37,13 +24,15 @@ namespace SemanticSearch.Server.Controllers
         private readonly IDocumentService _documentService;
         private readonly ISearchTableRepository _searchTableRepository;
         private readonly IMessageSession _messageSession;
+        private readonly IExceptionHandler _exceptionHandler;
 
         public DocumentController(ILogger<DocumentController> logger,
             IAzureStorageService azureStorageService,
             IMetadataRepository metadataRepository,
             IDocumentService documentService,
             ISearchTableRepository searchTableRepository,
-            IMessageSession messageSession)
+            IMessageSession messageSession,
+            IExceptionHandler exceptionHandler)
         {
             _logger = logger;
             _azureStorageService = azureStorageService;
@@ -51,6 +40,7 @@ namespace SemanticSearch.Server.Controllers
             _documentService = documentService;
             _searchTableRepository = searchTableRepository;
             _messageSession = messageSession;
+            _exceptionHandler = exceptionHandler;
         }
 
         /// <summary>
@@ -84,7 +74,7 @@ namespace SemanticSearch.Server.Controllers
 
             string logMessage = "The DocumentController:GetDocumentMetadata input given was id: {id}.";
 
-            try
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 var documentProperties = await _metadataRepository.GetEntityProperties(id, "document");
                 if (documentProperties?.Count == 0)
@@ -92,28 +82,12 @@ namespace SemanticSearch.Server.Controllers
                     return NotFound("The document metadata for the given id was not found.");
                 }
                 var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
-
                 return Ok(new
                 {
                     DocumentProperties = documentProperties,
                     DocumentRelations = documentRelations
                 });
-            }
-            catch (AuthenticationException e)
-            {
-                _logger.LogError(e, logMessage, id);
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
-            }
-            catch (TimeoutException e)
-            {
-                _logger.LogError(e, logMessage, id);
-                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, logMessage, id);
-                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
-            }
+            }, logMessage, id); 
         }
 
         /// <summary>
@@ -145,7 +119,7 @@ namespace SemanticSearch.Server.Controllers
 
             string logMessage = "The DocumentController:GetDocumentFile input given was id: {id}.";
 
-            try
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 var result = await _azureStorageService.GetBlob(id);
                 if (result?.Length == 0)
@@ -156,31 +130,7 @@ namespace SemanticSearch.Server.Controllers
                 // TODO: Maybe include the file extension.
                 // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
                 return File(result, "application/octet-stream");
-            }
-            catch (RequestFailedException e)
-            {
-                _logger.LogError(e, logMessage, id);
-                if (e.Status == 404)
-                {
-                    return NotFound("The document file for the given id was not found.");
-                }
-                return StatusCode(StatusCodes.Status500InternalServerError, "A service failes to process the request."); ;
-            }
-            catch (AuthenticationException e)
-            {
-                _logger.LogError(e, logMessage, id);
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
-            }
-            catch (TimeoutException e)
-            {
-                _logger.LogError(e, logMessage, id);
-                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, logMessage, id);
-                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
-            }
+            }, logMessage, id);
         }
 
 
@@ -192,11 +142,19 @@ namespace SemanticSearch.Server.Controllers
         /// <returns>
         /// Returns the id of the created document.
         /// </returns>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Retrieval succesful with the results in the body.
+        /// - 400: The provided <paramref name="document"/> or pars of <paramref name="uploadDocumentDTO"/> were invalid.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpPost]
         [Route("UploadDocument")]
         public async Task<IActionResult> UploadDocument([FromForm] IFormFile document, [FromForm] UploadDocumentDTO uploadDocumentDTO)
         {
-            // Use this to deserialize a JSON in case we get problems with recieving an UploadDocumentInputDTO FromForm
+            // Use this to deserialize a JSON in case we get problems with recieving an UploadDocumentDTO FromForm
             //var uploadDocumentDTO = JsonConvert.DeserializeObject<UploadDocumentDTO>(dto);
 
             var validationResults = new[]
@@ -217,11 +175,14 @@ namespace SemanticSearch.Server.Controllers
                 }
             }
 
+            string logMessage = "The DocumentController:UploadDocument input given was uploadDocumentDTO: {uploadDocumentDTO}.";
+
             // TODO: Maybe check the uploaded file for embedded scripts?
             string text;
             bool isTextDocument;
+
             // Extract text from the document
-            try
+            var textFromDocumentResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 (text, isTextDocument) = await _documentService.textFromDocument(document);
 
@@ -230,52 +191,27 @@ namespace SemanticSearch.Server.Controllers
                     _logger.LogError("[DocumentController] Could not find any text in the provided document");
                     return BadRequest("Could not find any text in the provided document");
                 }
-            }
-            catch (PdfException)
+                return Ok((text, isTextDocument));
+            }, logMessage, uploadDocumentDTO);
+
+            // If the result is not an OkObjectResult, something went wrong.
+            if (textFromDocumentResult is not OkObjectResult okObjectResult)
             {
-                _logger.LogError("[DocumentController] PdfException in UploadDocument: The uploaded PDF document is invalid");
-                return BadRequest("The uploaded PDF document is invalid");
+                return textFromDocumentResult;
             }
-            catch (LicenseException)
+
+            // Retrieve the text and isTextDocument from the okObjectResult
+            if (okObjectResult.Value is ValueTuple<string, bool> tuple)
             {
-                _logger.LogError("[DocumentController] LicenseException in UploadDocument: The service for reading text from MS Word documents is unavailable");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for reading text from MS Word documents is unavailable");
+                (text, isTextDocument) = tuple;
             }
-            catch (AuthenticationFailedException)
+            else
             {
-                _logger.LogError("[DocumentController] AuthenticationFailedException in UploadDocument: The service for extracting text from image documents is unavailable");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents is unavailable");
+                _logger.LogError("There was an error casting ObjectResult.Value to Tuple<string, bool> in DocumentController:UploadDocument." +
+                    " The input given was uploadDocumentDTO: {uploadDocumentDTO}.", uploadDocumentDTO);
+                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occurred.");
             }
-            catch (HttpRequestException)
-            {
-                _logger.LogError("[DocumentController] HttpRequestException in UploadDocument: The service for extracting text from image documents is unavailable");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "The service for extracting text from image documents is unavailable");
-            }
-            catch (UnsupportedFileFormatException)
-            {
-                _logger.LogError("[DocumentController] UnsupportedFileFormatException in UploadDocument: The format of the uploaded MS Word document is not supported");
-                return BadRequest("The format of the uploaded MS Word document is not supported");
-            }
-            catch (ArgumentException)
-            {
-                _logger.LogError("[DocumentController] ArgumentException in UploadDocument: The uploaded document is invalid");
-                return BadRequest("The uploaded document is invalid");
-            }
-            catch (NotSupportedException)
-            {
-                _logger.LogError("[DocumentController] NotSupportedException in UploadDocument: The uploaded document is invalid");
-                return BadRequest("The uploaded document is invalid");
-            }
-            catch (FileNotFoundException)
-            {
-                _logger.LogError("[DocumentController] FileNotFoundException in UploadDocument: Could not read the uploaded document from disk");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server could not read the uploaded document from disk");
-            }
-            catch (Exception)
-            {
-                _logger.LogError("[DocumentController] Exception in UploadDocument: Failed to extract text from the uploaded document");
-                return BadRequest("Failed to extract text from the uploaded document");
-            }
+            // Retrieve the text and isTextDocument from the okObjectResult
 
             //Generate the document id
             string uuid = Guid.NewGuid().ToString();
@@ -299,55 +235,49 @@ namespace SemanticSearch.Server.Controllers
                 CreationTimestamp = DateTime.UtcNow.ToString("o")
             };
 
+            //Extract the start of the text for displaying with the search results
+            string initialText;
+            if (text.Length <= 100)
+            {
+                initialText = text;
+            }
+            else
+            {
+                initialText = text[..100];
+            }
             //Filter the extracted text
             string filteredText = _documentService.FilterStopWords(text);
 
             // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of the retry attempt number in seconds.
             var retryPolicy = Policy.Handle<Exception>().WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
 
-            try
+            //Upload the document file first
+            var uploadBlobResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 await retryPolicy.ExecuteAsync(async () =>
                 {
                     await _azureStorageService.UploadBlob(uuid, document);
                 });
-            }
-            catch (RequestFailedException)
+                return Ok(); // Return empty Ok if the code ran successfully but does not return anything.
+            }, logMessage, uploadDocumentDTO);
+
+            if (uploadBlobResult is not OkResult)
             {
-                _logger.LogError("[DocumentController] RequestFailedException in UploadDocument: Request to Azure Storage service failed.");
-                return StatusCode(StatusCodes.Status500InternalServerError, "The server could not upload the data to one of the services.");
-            }
-            catch (ArgumentException)
-            {
-                _logger.LogError("[DocumentController] ArgumentException in UploadDocument: Invalid document information or wrong application settings provided.");
-                return BadRequest("Invalid document information provided or wrong application settings.");
-            }
-            catch (AuthenticationFailedException)
-            {
-                _logger.LogError("[DocumentController] AuthenticationFailedException in UploadDocument: Authentication to the AzureBlobService failed.");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "Authentication to one of the services failed.");
-            }
-            catch (IOException)
-            {
-                _logger.LogError("[DocumentController] IOException in UploadDocument: Encountered an error while reading the file or writing to stream.");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Encountered an error while reading the file or writing to stream.");
-            }
-            catch (Exception)
-            {
-                _logger.LogError("[DocumentController] Exception in UploadDocument: Unexpected error ocurred when trying to upload the document to Azure Blob Storage");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Unexpected error occurred when trying to upload the document.");
+                return uploadBlobResult;
             }
 
+            // Start a saga for upload to elasticsearch and the graph database
             await _messageSession.SendLocal(new UploadDocument
             {
                 DocumentId = uuid,
                 DocumentText = filteredText,
+                DocumentInitialText = initialText,
                 DocumentProperties = documentProperties,
                 ParentEdges = uploadDocumentDTO.ParentEdges,
                 ChildEdges = uploadDocumentDTO.ChildEdges
             });
 
-            return Ok($"Uploading document with id: {uuid}");
+            return Ok(uuid);
         }
 
         [HttpPatch]
@@ -357,57 +287,227 @@ namespace SemanticSearch.Server.Controllers
             throw new NotImplementedException();
         }
 
-        [HttpPatch]
-        [Route("UpdateDocumentProperty")]
-        public async Task<IActionResult> UpdateDocumentProperty(string id, string propertyName, string newValue)
+        /// <summary>
+        /// Endpoint for deleting all versions of a document from each database.
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: All documents were successfully deleted.
+        /// - 207: Some documents were only partially deleted..
+        /// - 400: The provided <paramref name="versionId"/> is invalid.
+        /// - 404: No documents were found for the provided <paramref name="versionId"/>.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
+        [HttpDelete]
+        [Route("DeleteAllDocumentVersions")]
+        public async Task<IActionResult> DeleteAllDocumentVersions(string versionId)
         {
-            throw new NotImplementedException();
+            // Validate the input
+            var idValidationResult = UserInputValidation.ValidateId(versionId);
+
+            if (!idValidationResult.IsValid)
+            {
+                return BadRequest(idValidationResult.ErrorMessage);
+            }
+
+            string logMessage = "The DeleteController:DeleteAllDocumentVersions input given was id: {id}.";
+            ResultSet<dynamic>? documentIds;
+            // Get the id's of documents that share the versionId
+            var vertexIdListResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                var documentIds = await _metadataRepository.GetIdByLabelAndProperty("document", "versionId", versionId);
+                if (documentIds?.Count == 0)
+                {
+                    return NotFound("No documents found for the given version.");
+                }
+                return Ok(documentIds); // Return empty Ok if the code ran successfully but does not return anything.
+            }, logMessage, versionId);
+
+            // If the result is not a OkResult, something went wrong.
+            if (vertexIdListResult is not OkObjectResult okObjectResult)
+            {
+                return vertexIdListResult;
+            }
+            // Retrieve the documentIds from the okObjectResult
+            documentIds = okObjectResult.Value as ResultSet<dynamic>;
+
+            List<Task<bool>> versionDeletions = [];
+
+            // Start the version deletions
+            foreach (var id in documentIds) // documentIds can not be null here
+            {
+                versionDeletions.Add(DeleteDocument(id));
+            }
+
+            // Wait for all deletions to complete
+            var results = await Task.WhenAll(versionDeletions);
+
+            if (results.Any(result => !result))
+            {
+                //var failedIds = documentIds.Where((id, index) => !results[index]).Select(id => id.ToString());
+                // Maybe consider returning the id's of failed deletions to the frontend.
+                return StatusCode(StatusCodes.Status207MultiStatus, "Some documents were only partially deleted.");
+            }
+
+            return Ok("All documents were successfully deleted.");
         }
 
+        /// <summary>
+        /// Endpoint for deleting a single version of a document from each database.
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: The document was successfully deleted.
+        /// - 207: The document only partially deleted and or the update of the next version failed while the
+        /// update of the previous version succeded.
+        /// - 400: One of the provided ids is invalid.
+        /// - 404: No document was found for the provided <paramref name="documentId"/>.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred, or a version control update failed.
+        /// </remarks>
+        [HttpDelete]
+        [Route("DeleteDocumentVersion")]
+        public async Task<IActionResult> DeleteDocumentVersion(string documentId, string? previousVersionId, string? nextVersionId)
+        {
+            // Validate the input
+            var validationResults = new[]
+            {
+                UserInputValidation.ValidateId(documentId),
+                //UserInputValidation.ValidateId(previousVersionId),
+                //UserInputValidation.ValidateId(nextVersionId)
+            };
 
-        
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
+
+            string logMessage = "The DeleteController:DeleteDocumentVersion input given was documentId: {documentId}, " +
+                "previousVersionId: {previousVersionId}, nextVersionId: {nextVersionId}.";
+
+            // Check that the document exists to ensure that the provided version ids are correct since there is no way
+            // of knowing from the update function whether the document that you tried to update existed.
+            var vertexExistsResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                bool exists = await _metadataRepository.VertexExistsByPropertyAndLabel("id", documentId, "document");
+                if (!exists)
+                {
+                    return NotFound("No document was found for the provided id");
+                }
+                return Ok();
+            }, logMessage, documentId, previousVersionId, nextVersionId);
+
+            // If the result is not a OkResult, something went wrong.
+            if (vertexExistsResult is not OkResult)
+            {
+                return vertexExistsResult;
+            }
+
+            Dictionary<string, object> properties = [];
+            bool bothDocumentVersionsUpdated = true;
+
+            // Update the version control information of the next and previous versions of the documents
+            if (!string.IsNullOrEmpty(previousVersionId) && !string.IsNullOrEmpty(nextVersionId))// The document has a next and previour version
+            {
+                // Start the update of the previous version
+                properties["nextVersionId"] = nextVersionId;
+                var previousDocumentUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, false, properties),
+                    logMessage, documentId, previousVersionId, nextVersionId);
+                if (!previousDocumentUpdated)
+                {
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The version control update failed. The document was not deleted.");
+                }
+                // Start the update of the next version
+                // We assume that the retry policy will complete the update most of the time. If not, we decide that a rollback
+                // of the first update is not necessary, and that we will escalate to a manual update instead.
+                properties = new Dictionary<string, object>
+                {
+                    { "previousVersionId", previousVersionId },
+                };
+                bothDocumentVersionsUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, false, properties),
+                    logMessage, documentId, previousVersionId, nextVersionId);
+
+            }
+            else if (!string.IsNullOrEmpty(previousVersionId)) // The document is the newest and has an old version
+            {
+                properties["nextVersionId"] = "";
+                properties["isDepreciated"] = false;
+                properties["depreciationDate"] = "";
+                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, false, properties),
+                    logMessage, documentId, previousVersionId, nextVersionId);
+                if (!updated)
+                {
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The version control update failed. The document was not deleted.");
+                }
+            }
+            else if (!string.IsNullOrEmpty(nextVersionId))// The document is the oldest version
+            {
+                properties["previousVersionId"] = "";
+                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, false, properties),
+                    logMessage, documentId, previousVersionId, nextVersionId);
+                if (!updated)
+                {
+                    return StatusCode(StatusCodes.Status500InternalServerError, "The version control update failed. The document was not deleted.");
+                }
+            }
+
+            var result = await DeleteDocument(documentId);
+
+            if (result == false && !bothDocumentVersionsUpdated)
+            {
+                return StatusCode(StatusCodes.Status207MultiStatus, "The document was only partially deleted. " +
+                    "And the previous version of the document was not updated properly.");
+            }
+            if (result == false)
+            {
+                return StatusCode(StatusCodes.Status207MultiStatus, "The document was only partially deleted.");
+            }
+            if (!bothDocumentVersionsUpdated)
+            {
+                return StatusCode(StatusCodes.Status207MultiStatus, "The previous version of the document was not updated properly.");
+            }
+
+            return Ok("Success!");
+        }
+
+        /// <summary>
+        /// Function for deleting a document from the databases. The deletion tasks will be done in parallel.
+        /// </summary>
+        /// <returns>
+        /// A boolean value that is true if the whole document deletion was successful, and false otherwise.
+        /// </returns>
+        private async Task<bool> DeleteDocument(string id)
+        {
+            string logMessage = "One of the deletion tasks in DeleteController:DeleteDocument has failed." +
+                " Escalation needed. The input given was id: {id}.";
+
+            // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of
+            // the retry attempt number in seconds.
+            var retryPolicy = Policy
+                .Handle<Exception>()
+                .WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
+
+            // Start the deletion tasks
+            var blobDeletion = _exceptionHandler.SafeDelete(_azureStorageService.DeleteBlob(id), logMessage, id, retryPolicy);
+            var metadataDeletion = _exceptionHandler.SafeDelete(_metadataRepository.DeleteVertex(id, "document"), logMessage, id, retryPolicy);
+            var searchTableDeletion = _exceptionHandler.SafeDelete(_searchTableRepository.DeleteSearchTable(id), logMessage, id, retryPolicy);
+
+            // Wait for all tasks to complete
+            var results = await Task.WhenAll(blobDeletion, metadataDeletion, searchTableDeletion);
+
+            return results.All(result => result);
+        }
 
         [HttpGet]
         [Route("GeneratePdf")]
         public async Task<PdfDocument> GeneratePdf(string id)
         {
             throw new NotImplementedException();
-        }
-
-        [HttpPost]
-        [Route("TestVertexCreation")]
-        public async Task<IActionResult> TestVertexCreation(string label, [FromBody] EntityProperties entityProperties)
-        {
-            // Endpoint for testing the creation of a vertex
-            try
-            {
-                await _metadataRepository.CreateVertex(label, entityProperties);
-                return Ok("success!");
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[ImageController] Vertex creation failed for the label: {label}, properties: {properties}. Error message: {Message}", label, entityProperties, e.Message);
-                return BadRequest("Vertex addition resulted in an exception.");
-            }
-        }
-
-        [HttpPost]
-        [Route("TestEdgeCreation")]
-        public async Task<IActionResult> TestEdgeCreation(string fromVertexLabel, string fromVertexId, string toVertexLabel, string toVertexId)
-        {
-            // Endpoint for testing the creation of a vertex
-            try
-            {
-                await _metadataRepository.CreateEdge(fromVertexLabel, fromVertexId, toVertexLabel, toVertexId);
-                return Ok("success!");
-            }
-            catch (Exception e)
-            {
-                _logger.LogError("[ImageController] Edge creation failed for the fromVertexLabel: {fromVertexLabel}, " +
-                    "fromVertexId: {fromVertexId}, toVertexLabel: {toVertexLabel}, toVertexId: {toVertexId}. " +
-                    "Error message: {Message}", fromVertexLabel, fromVertexId, toVertexLabel, toVertexId, e.Message);
-                return BadRequest("Vertex addition resulted in an exception.");
-            }
         }
     }
 }

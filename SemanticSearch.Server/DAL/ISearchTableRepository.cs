@@ -13,8 +13,8 @@ namespace SemanticSearch.Server.DAL
         /// exceptions, such that unexpected exceptions can happen.
         /// </summary>
         /// <returns>
-        /// An <see cref="ISearchResponse"/>&lt;<see cref="SearchTable"/>&gt; object that contains information about the query execution and an array of the
-        /// actual query results. The query result will only contain Ids and Titles of the SearchTable objects.
+        /// An <see cref="ISearchResponse"/>&lt;<see cref="SearchTableResult"/>&gt; object that contains information about the query execution and an array of the
+        /// actual query results which exclude the stored text.
         /// </returns>
         /// <exception cref="ElasticsearchClientException">This is thrown when there's an issue related to the Elasticsearc client.</exception>
         /// <exception cref="ElasticsearchServerException">This is thrown when there's an issue related to the Elasticsearc server. 
@@ -23,7 +23,7 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="TimeoutException">This is thrown when the client-side request to Elasticsearch times out.</exception>
         /// <exception cref="OperationCanceledException">This is thrown when the operation is canceled, typically due to a timeout.</exception>
         /// <exception cref="AuthenticationException">This is thrown when there's an issue with authentication.</exception>
-        Task<ISearchResponse<SearchTable>?> Search(string searchString, List<string> idList, int? pageNumber, int? pageSize);
+        Task<ISearchResponse<SearchTableResult>?> Search(string? searchString, List<string> idList, int? pageNumber, int? pageSize);
         /// <summary>
         /// Function for adding a <see cref="SearchTable"/> object to the index. Below some of the common elasticsearch exceptions are
         /// listed. Note that these exceptions are thrown by the <see cref="IndexAsync"/> method, and that there is not a complete list of

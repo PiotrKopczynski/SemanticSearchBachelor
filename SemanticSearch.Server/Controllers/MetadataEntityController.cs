@@ -4,11 +4,7 @@ using SemanticSearch.Server.DTO;
 using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Validation;
 using Polly;
-using System.ComponentModel.DataAnnotations;
-using System.Security.Authentication;
-using System.Reflection.Emit;
-using Gremlin.Net.Driver.Exceptions;
-using iText.Kernel.Pdf;
+using SemanticSearch.Server.ExceptionHandling;
 namespace SemanticSearch.Server.Controllers
 {
     [Route("api/[controller]")]
@@ -17,12 +13,15 @@ namespace SemanticSearch.Server.Controllers
     {
         private readonly IMetadataRepository _metadataRepository;
         private readonly ILogger<MetadataEntityController> _logger;
+        private readonly IExceptionHandler _exceptionHandler;
 
         public MetadataEntityController(IMetadataRepository metadataRepository,
-            ILogger<MetadataEntityController> logger)
+            ILogger<MetadataEntityController> logger,
+            IExceptionHandler exceptionHandler)
         {
             _metadataRepository = metadataRepository;
             _logger = logger;
+            _exceptionHandler = exceptionHandler;
         }
 
         /// <summary>
@@ -30,7 +29,7 @@ namespace SemanticSearch.Server.Controllers
         /// </summary>
         /// <returns>
         /// An array containing the entity id's. Example: 
-        /// searchString = "" -> ["Kristiansand","Oslo"]
+        /// searchString = "" -> ["KristiansandId","OsloId"]
         /// The array can be empty.
         /// </returns>
         /// <remarks>
@@ -42,11 +41,17 @@ namespace SemanticSearch.Server.Controllers
         /// - 503: A service was unavailable.
         /// </remarks>
         [HttpGet]
-        [Route("SearchMetadataEntitiesById")]
-        public async Task<IActionResult> SearchMetadataEntitiesById(string label, string? searchString)
-        {
+        [Route("SearchMetadataEntityByName")]
+        public async Task<IActionResult> SearchMetadataEntityByName(string label, string? searchString)
+        { 
             // Validate the input
-            var labelValidationResult = UserInputValidation.ValidateEntityLabel(label); // label == document is invalid
+            var labelValidationResult = UserInputValidation.ValidateEntityLabel(label);
+
+            // Check that no one tries to search for documents using this endpoint
+            if (label == "document")
+            {
+                BadRequest("The entity label can not be document!");
+            }
 
             if (!labelValidationResult.IsValid)
             {
@@ -59,28 +64,13 @@ namespace SemanticSearch.Server.Controllers
                 searchString = searchString.ToLowerInvariant();
             }
 
-            string logMessage = "The MetadataEntityController:SearchMetadataEntitiesById input given was label:{label}, searchString: {searchString}";
+            string logMessage = "The MetadataEntityController:SearchMetadataEntityByName input given was label:{label}, searchString: {searchString}";
 
-            try
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                var result = await _metadataRepository.SearchEntityIds(label, searchString);
+                var result = await _metadataRepository.SearchEntityNames(label, searchString);
                 return Ok(result);
-            }
-            catch (AuthenticationException e)
-            {
-                _logger.LogError(e, logMessage, label, searchString);
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
-            }
-            catch (TimeoutException e)
-            {
-                _logger.LogError(e, logMessage, label, searchString);
-                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, logMessage, label, searchString);
-                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
-            }
+            }, logMessage, label, searchString);
         }
 
         /// <summary>
@@ -88,7 +78,7 @@ namespace SemanticSearch.Server.Controllers
         /// </summary>
         /// <returns>
         /// An array containing the resulting unique entity labels. Example: 
-        /// searchString = "" -> ["business","location","document","project","documentTag"]
+        /// searchString = "" -> ["business","location","project","documentTag"]
         /// The array can be empty.
         /// </returns>
         /// <remarks>
@@ -113,50 +103,35 @@ namespace SemanticSearch.Server.Controllers
 
             string logMessage = "The MetadataEntityController:SearchEntityLabels input given was searchString: {searchString}";
 
-            try
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 var result = await _metadataRepository.SearchEntityLabels(searchString);
                 return Ok(result);
-            }
-            catch (AuthenticationException e)
-            {
-                _logger.LogError(e, logMessage, searchString);
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
-            }
-            catch (TimeoutException e)
-            {
-                _logger.LogError(e, logMessage,searchString);
-                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, logMessage, searchString);
-                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
-            }
+            }, logMessage, searchString);
         }
 
         /// <summary>
         /// Endpoint for creating an entity in the graph database.
         /// The method takes in: 
         /// {"entityLabel": "string",
-        /// "entityId": "string",
+        /// "entityName": "string",
         /// "parentEdges": [{"parentLabel": "string","parentId": "string"}],
         /// "childEdges": [{"childLabel": "string","childId": "string"}]}
         /// Example 1: Create a documentTag without relations
         /// {"entityLabel": "documentTag",
-        /// "entityId": "Ansattkontrakt",
+        /// "entityName": "Ansattkontrakt",
         /// "parentEdges": null,
         /// "childEdges": null}
         /// Example 2: Create a documentTag related to a document:
         /// {"entityLabel": "documentTag",
-        /// "entityId": "Ansattkontrakt",
+        /// "entityName": "Ansattkontrakt",
         /// "parentEdges": [{"parentLabel": "document","parentId": "documentId"}],
         /// "childEdges": null}
         /// Example 3: Create a location related to a business, document and locationTag
         /// {"entityLabel": "location",
-        /// "entityId": "Oslo",
-        /// "parentEdges": [{"parentLabel": "business","parentId": "Evidi"}],
-        /// "childEdges": [{"childLabel": "document","childId": "documentId"}, {"childLabel": "locationTag","childId": "Hovedkontor"}]}
+        /// "entityName": "Oslo",
+        /// "parentEdges": [{"parentLabel": "business","parentId": "exampleId"}],
+        /// "childEdges": [{"childLabel": "document","childId": "documentId"}, {"childLabel": "locationTag","childId": "exampleId"}]}
         /// </summary>
         /// <returns>
         /// The id of the created entity.
@@ -166,13 +141,14 @@ namespace SemanticSearch.Server.Controllers
         /// - 200: Success.
         /// - 400: The provided input is invalid.
         /// - 408: The request timed out.
-        /// - 500: An unexpected server error occurred.
+        /// - 500: An unexpected server error occurred. The entity was possibly created incorrectly.
         /// - 503: A service was unavailable.
         /// </remarks>
         [HttpPost]
         [Route("CreateMetadataEntity")] //Entity labels are for example document, business, location, etc.
-        public async Task<IActionResult> CreateMetadataEntity([FromBody] MetadataEntityDTO metadataEntityDTO)
+        public async Task<IActionResult> CreateMetadataEntity([FromBody] CreateMetadataEntityDTO metadataEntityDTO)
         {
+            // TODO: Do not let a user create a vertex with duplicate names.
             // Validate the input
             var validationResults = new[]
             {
@@ -182,8 +158,8 @@ namespace SemanticSearch.Server.Controllers
                 UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ParentEdges),
                 // Validate the ChildEdges
                 UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ChildEdges),
-                // Validate that the id is valid
-                UserInputValidation.ValidateId(metadataEntityDTO.EntityId)
+                // Validate that the name is valid
+                UserInputValidation.ValidateEntityName(metadataEntityDTO.EntityName)
             };
 
             foreach (var validationResult in validationResults)
@@ -194,34 +170,52 @@ namespace SemanticSearch.Server.Controllers
                 }
             }
 
+            // Check that no one tries to create a document using this endpoint
+            if (metadataEntityDTO.EntityLabel == "document")
+            {
+                BadRequest("The entity label can not be document!");
+            }
+
+            string? logMessage = "The MetadataEntityController:CreateMetadataEntity input given was metadataEntityDTO: {metadataEntityDTO}";
+
+            string entityName = metadataEntityDTO.EntityName.ToLowerInvariant();
+            string label = char.ToLowerInvariant(metadataEntityDTO.EntityLabel[0]) + metadataEntityDTO.EntityLabel[1..];
+            // Check that a vertex with the same label and name property does not exist.
+            var vertexCheckResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                bool exists = await _metadataRepository.VertexExistsByPropertyAndLabel("name", entityName, label);
+                if (exists)
+                {
+                    return BadRequest($"A {metadataEntityDTO.EntityLabel} already exists with the name: {metadataEntityDTO.EntityName}");
+                }
+                return Ok(); // Return empty Ok if the code ran successfully but does not return anything.
+            }, logMessage, metadataEntityDTO);
+
+            // If the result is not a OkResult, something went wrong.
+            if (vertexCheckResult is not OkResult)
+            {
+                return vertexCheckResult;
+            }
+
+            //Generate the document vertex id
+            string VertexUuid = Guid.NewGuid().ToString();
+
             EntityProperties entityProperties = new()
             {
-                Id = metadataEntityDTO.EntityId.ToLowerInvariant(),
+                Id = VertexUuid,
+                Name = entityName,
                 CreationDate = DateTime.UtcNow.ToString("MM-dd")
             };
 
-            string? logMessage = "The MetadataEntityController:CreateMetadataEntity input given was metadataEntityDTO: {metadataEntityDTO}";
-            string? rollbackLogMessage = "The MetadataEntityController:CreateMetadataEntity rollback of vertex creation " +
-                "has failed for the input: EntityId: {EntityId}, EntityLabel: {EntityLabel}";
-
-            try
+            var vertexCreationResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 await _metadataRepository.CreateVertex(metadataEntityDTO.EntityLabel, entityProperties);
-            }
-            catch (AuthenticationException e)
+                return Ok(); // Return empty Ok if the code ran successfully but does not return anything.
+            }, logMessage, metadataEntityDTO);
+
+            if (vertexCreationResult is not OkResult)
             {
-                _logger.LogError(e, logMessage, metadataEntityDTO);
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
-            }
-            catch (TimeoutException e)
-            {
-                _logger.LogError(e, logMessage, metadataEntityDTO);
-                return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, logMessage, metadataEntityDTO);
-                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
+                return vertexCreationResult;
             }
 
             try
@@ -233,7 +227,7 @@ namespace SemanticSearch.Server.Controllers
                     {
                         // The keys of documentEdges have been checked previously in the method.
                         await _metadataRepository.CreateEdge(edge.ParentLabel, edge.ParentId,
-                            metadataEntityDTO.EntityLabel, metadataEntityDTO.EntityId);
+                            metadataEntityDTO.EntityLabel, VertexUuid);
                     }
                 }
                 // Check whether any child edges need to be created
@@ -242,13 +236,15 @@ namespace SemanticSearch.Server.Controllers
                     foreach (var edge in metadataEntityDTO.ChildEdges)
                     {
                         // The keys of documentEdges have been checked previously in the method.
-                        await _metadataRepository.CreateEdge(metadataEntityDTO.EntityLabel, 
-                            metadataEntityDTO.EntityId, edge.ChildLabel, edge.ChildId);
+                        await _metadataRepository.CreateEdge(metadataEntityDTO.EntityLabel,
+                            VertexUuid, edge.ChildLabel, edge.ChildId);
                     }
                 }
             }
             catch (Exception e)
             {
+                string? rollbackLogMessage = "The MetadataEntityController:CreateMetadataEntity rollback of vertex creation " +
+                "has failed for the input: EntityName: {EntityName}, EntityLabel: {EntityLabel}";
                 _logger.LogWarning(e, "There has been an error creating metadata-entity vertex edges for the input metadataEntityDTO: {metadataEntityDTO}" +
                     ", There will be an attempt at deleting the created metadata-entity vertex.", metadataEntityDTO);
                 // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of
@@ -263,32 +259,213 @@ namespace SemanticSearch.Server.Controllers
                     await retryPolicy.ExecuteAsync(async () =>
                     {
                         _logger.LogWarning("Attempting to rollback the metadata-entity creation...");
-                        await _metadataRepository.DeleteVertex(metadataEntityDTO.EntityId, metadataEntityDTO.EntityLabel);
+                        await _metadataRepository.DeleteVertex(VertexUuid, metadataEntityDTO.EntityLabel);
                     });
-                }
-                catch (AuthenticationException rollbackException)
-                {
-                    // TODO: Escalate to manual deletion if an exception was thrown here
-                    _logger.LogError(rollbackException, rollbackLogMessage, metadataEntityDTO);
-                    return StatusCode(StatusCodes.Status503ServiceUnavailable, "A service was unavailable while processing the search request.");
-                }
-                catch (TimeoutException rollbackException)
-                {
-                    // TODO: Escalate to manual deletion if an exception was thrown here
-                    _logger.LogError(rollbackException, rollbackLogMessage, metadataEntityDTO);
-                    return StatusCode(StatusCodes.Status408RequestTimeout, "The request to one of the services timed out.");
                 }
                 catch (Exception rollbackException)
                 {
                     // TODO: Escalate to manual deletion if an exception was thrown here
                     _logger.LogError(rollbackException, rollbackLogMessage, metadataEntityDTO);
-                    return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured.");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occured. The entity was created incorrectly.");
                 }
+
                 return BadRequest("The entity could not be created.");
             }
 
-            return Ok(metadataEntityDTO.EntityId);
+            return Ok(VertexUuid);
         }
-    }
 
+        /// <summary>
+        /// Endpoint for deleting a vertex in the graph database. The <paramref name="label"/> can
+        /// not be equal to "document".
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Search succesful. Returns a "Success" message.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
+        [HttpDelete]
+        [Route("DeleteMetadataEntity")]
+        public async Task<IActionResult> DeleteMetadataEntity(string id, string label)
+        {
+            // Validate the input
+            var validationResults = new[]
+            {
+                UserInputValidation.ValidateId(id),
+                UserInputValidation.ValidateEntityLabel(label),
+            };
+
+            // Check that no one tries to delete documents using this endpoint
+            if (label == "document")
+            {
+                BadRequest("The entity label can not be document!");
+            }
+
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
+
+            // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of
+            // the retry attempt number in seconds.
+            string logMessage = "The MetadataEntityController:DeleteMetadataEntity input given was id: {id}, label: {label}.";
+            var retryPolicy = Policy
+                .Handle<Exception>()
+                .WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
+
+            var vertexDeletionResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                await retryPolicy.ExecuteAsync(async () =>
+                {
+                    await _metadataRepository.DeleteVertex(id, label);
+                });
+                return Ok(); // Return empty Ok if the code ran successfully but does not return anything.
+            }, logMessage, id, label);
+
+            if (vertexDeletionResult is not OkResult)
+            {
+                return vertexDeletionResult;
+            }
+
+            return Ok($"The entity with the label: {label} and id: {id} has been successfully deleted.");
+        }
+
+        /// <summary>
+        /// Endpoint for updating the properties of a vertex in the graph database.
+        /// An example of a use case of this endpoint is for example if you want to change
+        /// the name of a documentTag. Then you set <paramref name="id"/> to the documentTag id,
+        /// the <paramref name="label"/> to documentTag and properties to {"name" : "newName"}
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Creation. Returns a "Success" message.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
+        [HttpPatch]
+        [Route("UpdateMetadataEntityProperties")]
+        public async Task<IActionResult> UpdateMetadataEntityProperties(string id, string label, [FromBody] Dictionary<string, object> properties)
+        {
+            //TODO: Maybe change this endpoint such that it only updates one property at a time
+            var validationResults = new[]
+            {
+                // Validate the label
+                UserInputValidation.ValidateEntityLabel(label),
+                // Validate the id
+                UserInputValidation.ValidateId(id)
+            };
+
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
+
+            string? logMessage = "The MetadataEntityController:UpdateMetadataEntityProperties input given was label: {label}, id: {id}," +
+                "properties: {properties}.";
+
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                await _metadataRepository.SetEntityProperties(label, id, false, properties);
+                return Ok("Success!"); // NOTE: In the future it will be probable that the is of the edge is returned to the frontend
+            }, logMessage, label, id, properties);
+        }
+
+        /// <summary>
+        /// Endpoint for creating an edge between two vertices the graph database.
+        /// An example of a use case of this endpoint is for example if you want to add a 
+        /// tag to an existing document or other entity.
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Creation. Returns a "Success" message.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
+        [HttpPatch]
+        [Route("CreateRelationship")]
+        public async Task<IActionResult> CreateRelationship(string fromLabel, string fromId, string toLabel, string toId)
+        {
+            var validationResults = new[]
+            {
+                // Validate the labels
+                UserInputValidation.ValidateEntityLabel(fromLabel),
+                UserInputValidation.ValidateEntityLabel(toLabel),
+                // Validate the ids
+                UserInputValidation.ValidateId(fromId),
+                UserInputValidation.ValidateId(toId)
+            };
+
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
+
+            string? logMessage = "The MetadataEntityController:CreateRelationship input given was fromLabel: {fromLabel}, fromId: {fromId}," +
+                "toLabel: {toLabel}, toId: {toId}.";
+            // TODO: Include an update to the document lastUpdatedTimestamp property
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                await _metadataRepository.CreateEdge(fromLabel, fromId, toLabel, toId);
+                return Ok("Success!"); // NOTE: In the future it will be probable that the id of the edge is returned to the frontend
+            }, logMessage, fromLabel, fromId, toLabel, toId);
+        }
+
+        /// <summary>
+        /// Endpoint for deleting an edge between two vertices the graph database.
+        /// An example of a use case of this endpoint is for example if you want to remove a 
+        /// tag from an existing document, business, location etc.
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Creation. Returns a "Success" message.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
+        [HttpPatch]
+        [Route("DeleteRelationship")]
+        public async Task<IActionResult> DeleteRelationship(string label1, string id1, string label2, string id2)
+        {
+            var validationResults = new[]
+            {
+                // Validate the labels
+                UserInputValidation.ValidateEntityLabel(label1),
+                UserInputValidation.ValidateEntityLabel(label2),
+                // Validate the ids
+                UserInputValidation.ValidateId(id1),
+                UserInputValidation.ValidateId(id2)
+            };
+
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
+
+            string? logMessage = "The MetadataEntityController:DeleteRelationship input given was label1: {label1}, id1: {id1}," +
+                "label2: {label2}, id2: {id2}.";
+
+            // TODO: Include an update to the document lastUpdatedTimestamp property
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                await _metadataRepository.DeleteEdges(label1, id1, label2, id2);
+                return Ok("Success!");
+            }, logMessage, label1, id1, label2, id2);
+        }
+    }   
 }

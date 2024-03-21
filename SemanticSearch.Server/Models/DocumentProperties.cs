@@ -6,7 +6,7 @@ namespace SemanticSearch.Server.Models
     /// Class representing the stored metadata of a document in the graph database.
     /// </summary>
     [Serializable]
-    public class DocumentProperties : EntityProperties
+    public class DocumentProperties : VertexProperties
     {
         public required bool IsTextDocument { get; set; }
         public required string Title { get; set; }
@@ -19,6 +19,5 @@ namespace SemanticSearch.Server.Models
         public required string? NextVersionId { get; set; }
         public required bool IsDepreciated { get; set; }
         public required string? DepreciationDate { get; set; }
-        
     }
 }

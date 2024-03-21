@@ -32,6 +32,7 @@ namespace SemanticSearch.Server.Services
             }
             try
             {  
+                // Comment out the below line if Elasticsearch is not working for you
                 await CreateIndex(client, indexName, logger);
             }
             catch (Exception e)

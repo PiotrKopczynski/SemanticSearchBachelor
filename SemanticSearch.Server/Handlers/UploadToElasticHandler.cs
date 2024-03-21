@@ -22,7 +22,8 @@ namespace SemanticSearch.Server.Handlers
                 await _searchTableRepository.AddSearchTable(new Models.SearchTable { 
                     Id = message.DocumentId, 
                     Title = message.Title, 
-                    Text = message.DocumentText });
+                    Text = message.DocumentText, 
+                    InitialText = message.DocumentInitialText});
 
                 await context.Publish(new UploadedToElastic { DocumentId = message.DocumentId });
             }

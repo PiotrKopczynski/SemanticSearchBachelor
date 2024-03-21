@@ -6,6 +6,7 @@ namespace SemanticSearch.Server.Messages
     {
         public required string DocumentId { get; set; }
         public required string DocumentText { get; set; }
+        public required string DocumentInitialText { get; set; }
         public required DocumentProperties DocumentProperties { get; set; }
         public List<ChildEdge>? ChildEdges { get; set; }
         public List<ParentEdge>? ParentEdges { get; set; }

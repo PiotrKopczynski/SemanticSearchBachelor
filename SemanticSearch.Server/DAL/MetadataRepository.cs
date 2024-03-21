@@ -3,26 +3,24 @@ using Gremlin.Net.Driver;
 using Gremlin.Net.Driver.Exceptions;
 using SemanticSearch.Server.CustomExceptions;
 using SemanticSearch.Server.Services;
+using System.Collections;
+using System.Text.Json;
 
 namespace SemanticSearch.Server.DAL
 {
     public class MetadataRepository : IMetadataRepository
     {
         IGremlinService _gremlinService;
-        ILogger<MetadataRepository> _logger;  // TODO: Maybe remove logger
 
-        public MetadataRepository(IGremlinService gremlinService,
-            ILogger<MetadataRepository> logger)
+        public MetadataRepository(IGremlinService gremlinService)
         {
             _gremlinService = gremlinService;
-            _logger = logger;
         }
 
         public async Task CreateVertex(string label, object properties)
             //TODO: Maybe make the method return an error if the vertex exists.
         {
-            label = label.ToLower(); // Make sure the label name is in lower case
-
+            label = char.ToLowerInvariant(label[0]) + label[1..]; // Make sure the label starts with a lower case character
             string query = $"g.addV('{label}')";
 
             // Add each property to the query string
@@ -62,40 +60,57 @@ namespace SemanticSearch.Server.DAL
             await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
-        public async Task DeleteEdge(string vertexLabel1, string vertexId1, string vertexLabel2, string vertexId2)
+        public async Task DeleteEdges(string vertexLabel1, string vertexId1, string vertexLabel2, string vertexId2)
         {
             string query = $"g.V().hasLabel('{vertexLabel1}').has('id', '{vertexId1}').bothE().where(otherV().hasLabel('{vertexLabel2}').has('id', '{vertexId2}')).drop()";
             await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
-        public async Task<ResultSet<dynamic>?> GetEntityProperties(string id, string label)
+        public async Task<Dictionary<string, object>?> GetEntityProperties(string id, string label)
         {
             var query = $"g.V().hasLabel('{label}').has('id', '{id}').valueMap(true)";
-            return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
+            if (result != null)
+            {
+                var vertexProperties = result.First();
+                var flattenedProperties = new Dictionary<string, object>();
+                foreach (var property in vertexProperties) // Flatten properties such that they are not returned in the form of an array.
+                {
+                    var value = property.Value;
+                    if (value is IEnumerable enumerableValue && value is not string) // Check that the property value is IEnumerable and that it is not a normal string.
+                    {
+                        value = enumerableValue.Cast<object>().FirstOrDefault();
+                    }
+                    flattenedProperties[property.Key] = value;
+                }
+                return flattenedProperties;
+            }  
+            return null;
         }
 
         public async Task<ResultSet<dynamic>?> GetAdjacentVertexLabelAndId(string id, string label)
         {
-            string query = $"g.V().hasLabel('{label}').has('id', '{id}').bothE().otherV().project('label', 'id').by(id()).by(label())";
+            string query = $"g.V().hasLabel('{label}').has('id', '{id}').bothE().otherV().project('label', 'id', 'name')" +
+                $".by(label()).by(id()).by(coalesce(values('name'), constant('N/A')))";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
       
-        public async Task<bool> VertexExistsByIdAndLabel(string id, string label)
+        public async Task<bool> VertexExistsByPropertyAndLabel(string propertyName, string propertyValue, string label)
         {
-            string query = $"g.V().hasLabel('{label}').has('id', '{id}')";
+            string query = $"g.V().hasLabel('{label}').has('{propertyName}', '{propertyValue}')";
             var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
             return (result == null || result.FirstOrDefault() == null) ? false : true;
         }
 
-        public async Task<ResultSet<dynamic>?> SearchEntityIds(string label, string? searchString)
+        public async Task<ResultSet<dynamic>?> SearchEntityNames(string label, string? searchString)
         {
-            string query = $"g.V().hasLabel('{label}').has('id', containing('{searchString}')).values('id')";
+            string query = $"g.V().hasLabel('{label}').has('name', containing('{searchString}')).values('id', 'name')";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
         public async Task<ResultSet<dynamic>?> SearchEntityLabels(string? searchString)
         {
-            string query = $"g.V().hasLabel(containing('{searchString}')).label().dedup()";
+            string query = $"g.V().label().is(containing('{searchString}')).is(neq('document')).dedup()";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
@@ -105,12 +120,25 @@ namespace SemanticSearch.Server.DAL
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
-        public async Task SetEntityProperty(string label, string id, Dictionary<string, object> properties)
+        public async Task SetEntityProperties(string label, string id, bool updateDocumentTimestamp, Dictionary<string, object> properties)
         {
             string query = $"g.V().hasLabel('{label}').has('id', '{id}')";
+            // Update the lastUpdatedTimestamp of the document
+            if (label == "document" && updateDocumentTimestamp)
+            {
+                query += $".property('lastUpdatedTimestamp', '{DateTime.UtcNow.ToString("o")}')";
+            }
             foreach (KeyValuePair<string, object> property in properties)
             {
-                query += $".property('{property.Key}', '{property.Value}')";
+                string propertyName = property.Key;
+                // Set the first letter of the property name to lowercase
+                propertyName = char.ToLowerInvariant(propertyName[0]) + propertyName[1..];
+                var propertyValue = property.Value;
+                if (propertyValue is JsonElement jsonElement && jsonElement.ValueKind == JsonValueKind.String)
+                {
+                    propertyValue = jsonElement.GetString()?.ToLowerInvariant();
+                }
+                query += $".property('{propertyName}', '{propertyValue}')";
             }
             await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
