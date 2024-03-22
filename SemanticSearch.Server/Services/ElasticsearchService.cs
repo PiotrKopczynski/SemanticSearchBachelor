@@ -19,9 +19,14 @@ namespace SemanticSearch.Server.Services
             {
                 string uri = configuration["ELKConfiguration:Uri"] ?? throw new
                     ApplicationConfigurationException("ELKConfiguration:Uri was null when retrieved from the configuration.");
+                string apiKey = configuration["ELKConfiguration:APIKey"] ?? throw new
+                    ApplicationConfigurationException("ELKConfiguration:APIKey was null when retrieved from the configuration.");
+                string apiId = configuration["ELKConfiguration:APIId"] ?? throw new
+                    ApplicationConfigurationException("ELKConfiguration:APIId was null when retrieved from the configuration.");
                 indexName = configuration["ELKConfiguration:searchTableIndex"] ??
                     throw new ApplicationConfigurationException("ELKConfiguration:searchTableIndex was null when retrieved from the configuration.");
-                var elasticSettings = new ConnectionSettings(new Uri(uri));
+                var elasticSettings = new ConnectionSettings(new Uri(uri))
+                    .ApiKeyAuthentication(apiId, apiKey);
                 AddDefaultMappings(elasticSettings, indexName);
                 client = new ElasticClient(elasticSettings);
                 services.AddSingleton<IElasticClient>(client); // A singleton is shared across all services and dependencies during application lifetime.
