@@ -1,18 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import iconImage from '/src/assets/icon.png';
 
 const NavBar = () => {
     return (
         <nav>
             <ul>
+                <img src={iconImage} alt="Icon" style={{ position: 'relative', width: '32px', height: '32px', marginRight: '20px' }} />
                 <li>
-                    <Link to="/">Home</Link>
+                    <Link to="/">Search</Link>
                 </li>
                 <li>
                     <Link to="/Upload">Upload</Link>
-                </li>
-                <li>
-                    <Link to="/Details">Details</Link>
                 </li>
                 <li>
                     <Link to="/Properties">Properties</Link>

@@ -1,14 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { getLabels, createMetadataEntity } from '../services/api';
 
-// TODO ERROR TO USER
-
-
-
 const CreateMetadataEntity = () => {
+    const [errorMessage, setErrorMessage] = useState('');
     const [labels, setLabels] = useState([]);
     const [selectedLabel, setSelectedLabel] = useState('');
-    const [entityId, setEntityId] = useState('');
+    const [entityName, setEntityName] = useState('');
 
     useEffect(() => {
         fetchLabels();
@@ -19,6 +16,7 @@ const CreateMetadataEntity = () => {
             const labelsData = await getLabels();
             setLabels(labelsData);
         } catch (error) {
+            setErrorMessage(`Error fetching labels: ${error.message}`);
             console.error('Error fetching labels:', error);
         }
     };
@@ -27,23 +25,25 @@ const CreateMetadataEntity = () => {
         setSelectedLabel(e.target.value);
     };
 
-    const handleEntityIdChange = (e) => {
-        setEntityId(e.target.value);
+    const handleEntityNameChange = (e) => {
+        setEntityName(e.target.value);
     };
 
     const handleSubmit = async () => {
-        if (!selectedLabel || !entityId) {
-            console.error('Label and Entity ID are required');
+        if (!selectedLabel || !entityName) {
+            console.error('Label and Entity Name are required');
             return;
         }
 
         try {
-            const response = await createMetadataEntity({ entityLabel: selectedLabel, entityId });
+            setErrorMessage('');
+            const response = await createMetadataEntity({ entityLabel: selectedLabel, entityName: entityName });
             console.log('Metadata entity created:', response);
             // Reset form after successful submission
             setSelectedLabel('');
-            setEntityId('');
+            setEntityName('');
         } catch (error) {
+            setErrorMessage(`Error: ${error.message}`);
             console.error('Error creating metadata entity:', error);
         }
     };
@@ -51,6 +51,7 @@ const CreateMetadataEntity = () => {
     return (
         <div>
             <h2>Create Metadata Entity</h2>
+            {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             <div>
                 <label>Select Label:</label>
                 <select value={selectedLabel} onChange={handleLabelChange}>
@@ -61,8 +62,8 @@ const CreateMetadataEntity = () => {
                 </select>
             </div>
             <div>
-                <label>Enter Entity ID:</label>
-                <input type="text" value={entityId} onChange={handleEntityIdChange} />
+                <label>Enter Entity Name:</label>
+                <input type="text" value={entityName} onChange={handleEntityNameChange} />
             </div>
             <button onClick={handleSubmit}>Create Entity</button>
         </div>

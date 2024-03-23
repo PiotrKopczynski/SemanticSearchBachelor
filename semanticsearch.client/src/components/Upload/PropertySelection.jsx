@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { getLabels, getTags } from '../../services/api';
 
-const PropertySelection = () => {
+const PropertySelection = ({ label, value, onChange }) => {
     const [labels, setLabels] = useState([]);
     const [selectedLabel, setSelectedLabel] = useState('');
     const [tagValues, setTagValues] = useState([]);
     const [selectedTagValue, setSelectedTagValue] = useState('');
+    const [selectedTagName, setSelectedTagName] = useState('');
 
     useEffect(() => {
         fetchLabels();
@@ -32,8 +33,12 @@ const PropertySelection = () => {
         }
     };
 
-    const handleTagValueChange = (value) => {
-        setSelectedTagValue(value);
+    const handleTagValueChange = (id, name) => {
+        console.log("Selected tag id:", id);
+        console.log("Selected tag name:", name);
+        setSelectedTagValue(id);
+        setSelectedTagName(name);
+        onChange(selectedLabel, id); // Pass ID instead of name
     };
 
     return (
@@ -52,11 +57,11 @@ const PropertySelection = () => {
             {selectedLabel && (
                 <div>
                     <label>Select Tag Value:</label>
-                    <select value={selectedTagValue} onChange={(e) => handleTagValueChange(e.target.value)}>
+                    <select value={selectedTagValue} onChange={(e) => handleTagValueChange(e.target.value, e.target.options[e.target.selectedIndex].text)}>
                         <option value="">Select Value...</option>
                         {tagValues.map((tagValue, index) => (
-                            <option key={index} value={tagValue}>
-                                {tagValue}
+                            <option key={index} value={tagValue.id}>
+                                {tagValue.name}
                             </option>
                         ))}
                     </select>

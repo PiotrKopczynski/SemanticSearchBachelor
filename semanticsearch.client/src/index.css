@@ -27,11 +27,12 @@ body {
     color: rgba(255, 255, 255, 0.87);
     margin: 0;
     display: flex;
-    min-width: 320px;
+    min-width: 80vw;
     min-height: 100vh;
-    background-image: url('assets/background.gif');
-    background-size: cover; /* Adjust the size of the background */
-    background-position: center; /* Center the background */
+    /* https://wickedbackgrounds.com/app */
+    background-image: url('assets/background.svg');
+    background-size:cover; 
+    background-position: center;
 }
 
     body.splash-page {
@@ -44,15 +45,16 @@ nav {
     left: 0;
     width: 100%;
     background-color: #221f1f;
+    background-image: url('assets/navbackground.svg');
+    background-size: cover; /* Adjust the size of the background */
     color: white;
-    padding: 10px;
     z-index: 1000;
 }
 
     nav ul {
         list-style-type: none;
         margin: 0;
-        padding: 0;
+        padding: 10px;
         display: flex;
     }
 
@@ -130,3 +132,27 @@ button[type="search"] {
     color: #fff;
     border: 1px solid #555;
 }
+
+.details-table {
+    background-color: #333; /* Dark background color */
+    color: white; /* Text color */
+    width: 100%;
+    border-collapse: collapse;
+}
+
+    .details-table th,
+    .details-table td {
+        padding: 8px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+        background-color: #333; /* Dark background color */
+        color: white; /* Text color */
+    }
+
+    .details-table th {
+        background-color: #555; /* Darker header background color */
+    }
+
+    .details-table tr:nth-child(even) {
+        background-color: #444; /* Even row background color */
+    }

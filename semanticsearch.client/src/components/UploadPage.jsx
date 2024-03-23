@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { uploadDocument } from '../services/api';
 import PropertySelection from './Upload/PropertySelection';
+import { useNavigate } from 'react-router-dom';
 
 const UploadPage = () => {
     const [selectedFile, setSelectedFile] = useState(null);
@@ -10,17 +11,43 @@ const UploadPage = () => {
     const [title, setTitle] = useState('');
     const [uploadMessage, setUploadMessage] = useState('');
     const [edges, setEdges] = useState([]);
+    const navigate = useNavigate();
 
     const handleFileChange = (event) => {
         const file = event.target.files[0];
-        setSelectedFile(file);
 
-        const reader = new FileReader();
-        reader.onloadend = () => {
-            setPreviewImage(reader.result);
+        // Create an image element to load the file
+        const img = new Image();
+        img.onload = function () {
+            // Check image dimensions
+            const width = this.width;
+            const height = this.height;
+            const minSize = 50;
+            const maxSize = 16000;
+
+            if (width < minSize || height < minSize) {
+                setErrorMessage('Image is too small (50x50 pixels or more).');
+                return;
+            }
+
+            if (width > maxSize || height > maxSize) {
+                setErrorMessage('Image is too large (16000x16000 pixels or less).');
+                return;
+            }
+
+            // If image dimensions are within the range, proceed with file handling
+            setSelectedFile(file);
+
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setPreviewImage(reader.result);
+            };
+            reader.readAsDataURL(file);
+            setTitle(file.name);
         };
-        reader.readAsDataURL(file);
-        setTitle(file.name);
+
+        // Load the file into the image element
+        img.src = URL.createObjectURL(file);
     };
 
     const handleMetadataChange = (e) => {
@@ -39,17 +66,19 @@ const UploadPage = () => {
             console.log('Upload response:', response);
 
             // Update upload message
-            setUploadMessage(`Upload completed. UUID: ${response.uuid}`);
-
+            setUploadMessage(`Upload completed. UUID: ${response}, forwarding to details in 3 seconds`);
             // Reset state after successful upload
             setSelectedFile(null);
             setPreviewImage(null);
             setTitle('');
             setEdges([]);
             setErrorMessage('');
+            setTimeout(() => {
+                navigate(`/Details?id=${encodeURIComponent(response)}`);
+            }, 3000);
         } catch (error) {
             console.error('Error uploading document:', error);
-            setErrorMessage('Error uploading document. Please try again.');
+            setErrorMessage(`Error uploading document: ${error.message}`);
         } finally {
             setLoading(false);
         }
@@ -72,7 +101,7 @@ const UploadPage = () => {
     };
 
     return (
-        <div>
+        <div style={{ textAlign: 'left', paddingTop: '60px' }}>
             <h2>Upload:</h2>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             {uploadMessage && <p style={{ color: 'green' }}>{uploadMessage}</p>}

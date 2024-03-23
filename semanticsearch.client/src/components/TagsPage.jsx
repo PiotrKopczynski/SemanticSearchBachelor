@@ -39,7 +39,7 @@ const TagsPage = () => {
             // Group tags by first letter
             const groupedEntities = {};
             data.forEach(entity => {
-                const firstLetter = entity.charAt(0).toUpperCase();
+                const firstLetter = entity.name.charAt(0).toUpperCase();
                 if (!groupedEntities[firstLetter]) {
                     groupedEntities[firstLetter] = [];
                 }
@@ -52,8 +52,13 @@ const TagsPage = () => {
         }
     };
 
+    // Function to capitalize a string
+const capitalize = (str) => {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+};
+
     return (
-        <div>
+        <div style={{ textAlign: 'left', paddingTop: '60px' }}>
             <h1>Labels:</h1>
             <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
                 {labels.map((label, index) => (
@@ -78,7 +83,7 @@ const TagsPage = () => {
                     <h2>{letter}</h2>
                     <ul>
                         {entities.map(entity => (
-                            <li key={entity}>{entity}</li> // Adjust the rendering according to your entity structure
+                            <li style={{ textAlign: 'left' }} key={entity.id}>{capitalize(entity.name)} ({entity.id})</li> // Displaying ID and name
                         ))}
                     </ul>
                 </div>

@@ -26,20 +26,67 @@ export const getDocument = async (id) => {
     }
 };
 
+export const getDocumentTest = async () => {
+    return {
+        "documentProperties": [
+            {
+                "id": "9bcb2b2a-cd3e-4ef3-80d9-ee2d01b90789",
+                "label": "document",
+                "isTextDocument": ["False"],
+                "title": ["My Document"],
+                "lastUpdatedTimestamp": ["2024-03-19T10:55:49.0230521Z"],
+                "creationTimestamp": ["2024-03-19T10:55:49.0230893Z"],
+                "versionId": ["d1775875-a37b-491c-9c54-a257dcb7bb46"],
+                "version": ["1"],
+                "previousVersionId": [""],
+                "nextVersionId": [""],
+                "isDepreciated": ["False"],
+                "depreciationDate": [""],
+                "creationDate": ["03-19"]
+            }
+        ],
+        "documentRelations": [
+            {
+                "label": "documentTag",
+                "id": "1c984748-677b-4203-a44a-e3e7eaeaf759",
+                "name": "salgskontrakt"
+            },
+            {
+                "label": "business",
+                "id": "0e399535-c640-41e3-86da-a8bf9984b24f",
+                "name": "evidi"
+            }
+        ]
+    };
+};
+
+export const getDocumentFile = async (id) => {
+    try {
+        const response = await axiosInstance.get(`/api/Document/GetDocumentFile?id=${id}`);
+        return response.data;
+    } catch (error) {
+        handleError(error);
+    }
+};
+
 export const uploadDocument = async (documentFile, title, edges = []) => {
     try {
         const formData = new FormData();
         formData.append('document', documentFile);
         formData.append('uploadDocumentDTO.title', title);
+        let childindex = 0;
+        let parentindex = 0;
 
         // Append Edges
         edges.forEach((edge, index) => {
             if (edge.label.toLowerCase().includes('tag')) {
-                formData.append(`uploadDocumentDTO.childEdges[${index}].label`, edge.label);
-                formData.append(`uploadDocumentDTO.childEdges[${index}].value`, edge.value);
+                formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildLabel`, edge.label);
+                formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildId`, edge.value);
+                childindex = childindex + 1;
             } else {
-                formData.append(`uploadDocumentDTO.parentEdges[${index}].label`, edge.label);
-                formData.append(`uploadDocumentDTO.parentEdges[${index}].value`, edge.value);
+                formData.append(`uploadDocumentDTO.parentEdges[${parentindex}].ParentLabel`, edge.label);
+                formData.append(`uploadDocumentDTO.parentEdges[${parentindex}].ParentId`, edge.value);
+                parentindex= parentindex + 1;
             }
         });
 
@@ -50,8 +97,8 @@ export const uploadDocument = async (documentFile, title, edges = []) => {
         });
 
         if (response.status === 200) {
-            const uuid = response.data.uuid;
-            return `Upload completed. UUID: ${uuid}`;
+            const uuid = response.data;
+            return uuid;
         } else {
             throw new Error('Upload failed');
         }
@@ -62,7 +109,7 @@ export const uploadDocument = async (documentFile, title, edges = []) => {
 
 export const updateDocument = async (id, updatedData) => {
     try {
-        const response = await axiosInstance.patch(`/api/Document/UpdateDocument?id=${id}`, updatedData);
+        const response = await axiosInstance.patch(`/api/Document/UpdateDocumentFile?id=${id}`, updatedData);
         return response.data;
     } catch (error) {
         handleError(error);
@@ -71,130 +118,32 @@ export const updateDocument = async (id, updatedData) => {
 
 export const deleteDocument = async (id) => {
     try {
-        const response = await axiosInstance.delete(`/api/Document/DeleteDocument?id=${id}`);
+        const response = await axiosInstance.delete(`/api/Document/DeleteDocument?documentId=${id}`);
         return response.data;
     } catch (error) {
         handleError(error);
     }
 };
 
-// Image Endpoints
-export const getImage = async (id) => {
+export const generatePDF = async (id) => {
     try {
-        const response = await axiosInstance.get(`/api/Image/GetImage?id=${id}`);
+        const response = await axiosInstance.delete(`/api/Document/GeneratePdf?id=${id}`);
         return response.data;
     } catch (error) {
         handleError(error);
     }
 };
 
-export const addImage = async (imageData) => {
-    try {
-        const formData = new FormData();
-        formData.append('image', formData);
-
-        // Send the FormData object to the backend
-        const response = await axiosInstance.post('/api/Image/AddImage', formData);
-        return response.data;
-    } catch (error) {
-        handleError(error);
-    }
-};
-
-export const updateImage = async (id, updatedData) => {
-    try {
-        const response = await axiosInstance.patch(`/api/Image/UpdateImage?id=${id}`, updatedData);
-        return response.data;
-    } catch (error) {
-        handleError(error);
-    }
-};
-
-export const deleteImage = async (id) => {
-    try {
-        const response = await axiosInstance.delete(`/api/Image/DeleteImage?id=${id}`);
-        return response.data;
-    } catch (error) {
-        handleError(error);
-    }
-};
-
-const testresponse = [
-    { title: 'This is a test 1', text: 'This is the description of test 1' },
-    { title: 'This is a test 2', text: 'This is the description of test 2' },
-    { title: 'This is a test 3', text: 'This is the description of test 3' },
-    { title: 'This is a test 4', text: 'This is the description of test 4' },
-    { title: 'This is a test 5', text: 'This is the description of test 5' },
-];
-
-// Search Endpoint
-export const searchDocuments = async (searchString) => {
-    try {
-        const response = await axiosInstance.get(`/api/Search/SearchDocuments?searchString=${searchString}`);
-
-        if (response.status !== 200) {
-            console.log(response.status);
-            // Handle non-successful response status here
-            return;
-        }
-
-        return response.data;
-    } catch (error) {
-        handleError(error);
-    }
-};
-
-// Sample data for document properties
-const documentProperties = [
-    { value: 'property1', label: 'Property 1' },
-    { value: 'property2', label: 'Property 2' },
-    { value: 'property3', label: 'Property 3' },
-    { value: 'property4', label: 'Property 4' },
-    { value: 'property5', label: 'Property 5' },
-];
-
-// Simulate fetching document properties from the server
-export const getDocumentProperties = () => {
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            resolve(documentProperties);
-        }, 500);
-    });
-};
-
-// Simulate searching document properties based on query
-export const searchDocumentProperties = (query) => {
-    return new Promise((resolve) => {
-        const filteredProperties = documentProperties.filter(property =>
-            property.label.toLowerCase().includes(query.toLowerCase())
-        );
-        setTimeout(() => {
-            resolve(filteredProperties);
-        }, 300);
-    });
-};
-
-// Simulate validating document property
-export const validateDocumentProperty = (property) => {
-    return new Promise((resolve) => {
-        // Simulate server-side validation (e.g., check if property exists in database)
-        const isValid = !!property;
-        setTimeout(() => {
-            resolve(isValid);
-        }, 300);
-    });
-};
+//MetadataEntity Endpoints
 
 export const getTags = async (label) => {
     try {
-        const response = await axiosInstance.get(`/api/Metadataentity/SearchMetadataEntitiesById?label=${label}`);
+        const response = await axiosInstance.get(`/api/MetadataEntity/SearchMetadataEntityByName?label=${label}`);
         return response.data;
     } catch (error) {
         handleError(error);
     }
 };
-
-
 
 export const getLabels = async (label = '') => {
 
@@ -216,13 +165,27 @@ export const createMetadataEntity = async (metadata) => {
     }
 };
 
-// Simulate creating a new document property
-export const createDocumentProperty = (property) => {
-    return new Promise((resolve) => {
-        // Simulate server-side creation of the property (e.g., save to database)
-        setTimeout(() => {
-            // In a real API, you might return the newly created property or an ID
-            resolve(property);
-        }, 500);
-    });
+const testresponse = [
+    { title: 'This is a test 1', initialText: 'This is the description of test 1', id: '1' },
+    { title: 'This is a test 2', initialText: 'This is the description of test 2', id: '2' },
+    { title: 'This is a test 3', initialText: 'This is the description of test 3', id: '3' },
+    { title: 'This is a test 4', initialText: 'This is the description of test 4', id: '4' },
+    { title: 'This is a test 5', initialText: 'This is the description of test 5', id: '5' },
+];
+
+// Search Endpoints
+export const searchDocuments = async (searchString) => {
+    try {
+        const response = await axiosInstance.get(`/api/Search/SearchDocuments?searchString=${searchString}`);
+
+        if (response.status !== 200) {
+            console.log(response.status);
+            // Handle non-successful response status here
+            return;
+        }
+
+        return response.data;
+    } catch (error) {
+        handleError(error);
+    }
 };

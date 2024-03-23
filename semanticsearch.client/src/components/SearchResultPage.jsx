@@ -33,13 +33,12 @@ const SearchResultPage = () => {
     };
 
     return (
-        <div>
-            <br></br>
-            <br></br>
+        <div style={{ textAlign: 'left', paddingTop: '60px' }}>
+            <h2>Search</h2>
             <SearchBar />
             <br></br>
-            <h1>{searchResults.length} Results for search "{query}"</h1>
-            {loading && <p>Loading...</p>}
+            <h1>{searchResults.length === 1 ? '1 Result' : `${searchResults.length} Results`} for search "{query}"</h1>
+            {loading && <p>Searching...</p>}
             {!loading && searchResults.length === 0 && <p>No results found.</p>}
             {!loading && searchResults.length > 0 && (
                 <div>

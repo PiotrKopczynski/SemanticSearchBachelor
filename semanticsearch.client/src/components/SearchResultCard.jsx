@@ -1,30 +1,34 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
 const SearchResultCard = ({ result }) => {
+    const navigate = useNavigate();
+
+    const handleDetailsClick = () => {
+        // Navigate to the item details page with the item ID as a query parameter
+        navigate(`/Details?id=${encodeURIComponent(result.id)}`);
+    };
+    // <p className="card-text"><small className="card-text">{ result.date }</small></p>
     return (
-        <div className="card mb-3 mx-auto searchcard text-white" style={{ maxWidth: '800px' }}>
+        <div className="card mb-3 searchcard text-white" style={{ minHeight: '200px', maxWidth: '700px', position: 'relative' }}>
             <div className="row no-gutters">
                 <div className="col-md-4">
-                    <img src="src/assets/pachacool.png" className="card-img" alt="Card image" style={{ imageRendering: 'pixelated' }} />
+                    <img src="src/assets/fileicon.svg" className="card-img" alt="Card image" style={{ imageRendering: 'pixelated', maxHeight: '200px' }} />
                 </div>
                 <div className="col-md-8">
                     <div className="card-body">
-                        <h5 className="card-title">{result.title}</h5>
+                        <h2 className="card-title">{result.title}</h2>
                         <p className="card-text">
-                            {result.text}
+                            {result.initialText}
                         </p>
-                        <p className="card-text"><small className="card-text">Date: 00/00/0000</small></p>
-                        <button href="src/assets/pachacool.png" download>
-                            Download Original
-                        </button>
-                        <button href="src/assets/murkcool.png" download>
-                            Download as PDF
-                        </button>
+                        <br></br>
+                        <button className="btn btn-primary" onClick={handleDetailsClick} style={{ position: 'absolute', bottom: '20px', right: '30px' }}>View Details</button>
                     </div>
                 </div>
             </div>
         </div>
     );
+
 };
 
 export default SearchResultCard;
