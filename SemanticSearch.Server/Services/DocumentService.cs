@@ -11,6 +11,9 @@ using System.ComponentModel;
 
 namespace SemanticSearch.Server.Services
 {
+    /// <summary>
+    /// Service used for manipulating documents.
+    /// </summary>
     public class DocumentService : IDocumentService
     {
         private readonly ILogger<DocumentService> _logger;
@@ -35,7 +38,9 @@ namespace SemanticSearch.Server.Services
                     try
                     {
                         isTextDocument = false;
-                        var ocrResult = await _imageAnalysisService.PerformOCR(document);
+                        // Create a read stream from the file
+                        using Stream stream = document.OpenReadStream();
+                        var ocrResult = await _imageAnalysisService.PerformOCR(stream);
                         if (ocrResult.Read.Blocks.Count > 0)
                         {
                             // All the scanned text is currently returned in a single block
@@ -175,12 +180,31 @@ namespace SemanticSearch.Server.Services
             return (textResult, isTextDocument);
         }
 
-        public void convertOCRToPDF(ImageAnalysisResult ocrResult)
+        public async Task<Stream> generatePDF(Stream documentStream)
         {
-            // Read in the image and find the DPI. Later on we should be able to work directly on an image file that is provided to this function
+            ImageAnalysisResult? ocrResult;
+
+            try
+            {
+                ocrResult = await _imageAnalysisService.PerformOCR(documentStream);
+            }
+            // Exceptions have been handled individually in performOCR already
+            catch (Exception)
+            {
+                _logger.LogError("[DocumentService] Exception: In generatePdf(), failed to perform OCR on the document");
+                throw;
+            }
+
+            if (ocrResult.Read.Blocks.Count <= 0)
+            {
+                _logger.LogError("[DocumentService] The OCR result did not contain any text");
+                throw new ArgumentException("The OCR result did not contain any text");
+            }
+  
+            // Find the DPI from the image  
             double? verticalDPI;
             double? horizontalDPI;
-            using (SixLabors.ImageSharp.Image image = SixLabors.ImageSharp.Image.Load("test1.png"))
+            using (SixLabors.ImageSharp.Image image = SixLabors.ImageSharp.Image.Load(documentStream))
             {
                 if (image.Metadata.ResolutionUnits == SixLabors.ImageSharp.Metadata.PixelResolutionUnit.PixelsPerMeter)
                 {
@@ -200,7 +224,7 @@ namespace SemanticSearch.Server.Services
                     // We dont care about aspect ratio as we use the height and width of the image to create the PDF size
                     verticalDPI = 300;
                     horizontalDPI = 300;
-                    _logger.LogWarning("[DocumentService] Used default DPI for image as we could not get the resolution of an image");
+                    _logger.LogWarning("[DocumentService] Used default DPI for image as we could not get the resolution of the image");
                 }
                 else
                 {
@@ -228,56 +252,58 @@ namespace SemanticSearch.Server.Services
                 width = ocrResult.Metadata.Width / (float)horizontalDPI * 72;
             }
 
-            // Generate a PDF document with a canvas to place text on. The PDF has the same format as the scanned image
-            var writer = new PdfWriter("test1.pdf");
-            var pdf = new PdfDocument(writer);
-            var page = pdf.AddNewPage(new PageSize(width, height));
-            var document = new iText.Layout.Document(pdf);
-            var canvas = new Canvas(page, page.GetPageSize());
-
-            if (ocrResult.Read.Blocks.Count > 0)
+            // Generate a PDF document stream with a canvas to place text on. The PDF has the same format as the scanned image
+            using (MemoryStream pdfStream = new MemoryStream())
             {
+                var writer = new PdfWriter(pdfStream);
+                var pdf = new PdfDocument(writer);
+                var page = pdf.AddNewPage(new PageSize(width, height));
+                var document = new iText.Layout.Document(pdf);
+                var canvas = new Canvas(page, page.GetPageSize());
+                
                 // All the scanned text is currently returned in a single block
                 var textBlock = ocrResult.Read.Blocks[0];
-                // Loop through all the textlines 
-                for (int i = 0; i < textBlock.Lines.Count; i++)
-                {
-                    float averageBot = (float)(textBlock.Lines[i].BoundingPolygon[2].Y + textBlock.Lines[i].BoundingPolygon[3].Y) / 2;
-                    float averageTop = (float)(textBlock.Lines[i].BoundingPolygon[0].Y + textBlock.Lines[i].BoundingPolygon[1].Y) / 2;
-                    // TODO: Sometimes the font size varies small amounts between text that should be the same size
-                    // Calculate the height in points of the boundinpolygon by dividing height in pixels by vertical DPI, then multiplying it by 72
-                    // The boundingpolygon height seems to have some padding, so we divide it by 1.5 to get an appropriate font size
-                    iText.Layout.Element.Paragraph paragraph = new iText.Layout.Element.Paragraph().SetFontSize((averageBot - averageTop) / (float)verticalDPI * 48);
 
-                    foreach (var word in textBlock.Lines[i].Words)
+                    // Loop through all the textlines 
+                    for (int i = 0; i < textBlock.Lines.Count; i++)
                     {
-                        if (word.Confidence > 0.8)
+                        float averageBot = (float)(textBlock.Lines[i].BoundingPolygon[2].Y + textBlock.Lines[i].BoundingPolygon[3].Y) / 2;
+                        float averageTop = (float)(textBlock.Lines[i].BoundingPolygon[0].Y + textBlock.Lines[i].BoundingPolygon[1].Y) / 2;
+
+                        // TODO: Sometimes the font size varies small amounts between text that should be the same size
+                        // Calculate the height in points of the boundinpolygon by dividing height in pixels by vertical DPI, then multiplying it by 72
+                        // The boundingpolygon height seems to have some padding, so we divide it by 1.5 to get an appropriate font size
+                        iText.Layout.Element.Paragraph paragraph = new iText.Layout.Element.Paragraph().SetFontSize((averageBot - averageTop) / (float)verticalDPI * 48);
+
+                        foreach (var word in textBlock.Lines[i].Words)
                         {
-                            paragraph.Add($"{word.Text} ");
+                            if (word.Confidence > 0.8)
+                            {
+                                paragraph.Add($"{word.Text} ");
+                            }
+                            // Use "*" to warn about low confidence of a word
+                            else if (word.Confidence > 0.5)
+                            {
+                                paragraph.Add($"{word.Text}(*) ");
+                            }
+                            else
+                            {
+                                paragraph.Add($"{word.Text}(**) ");
+                            }
                         }
-                        // Use "*" to warn about low confidence of a word
-                        else if (word.Confidence > 0.5)
-                        {
-                            paragraph.Add($"{word.Text}(*) ");
-                        }
-                        else
-                        {
-                            paragraph.Add($"{word.Text}(**) ");
-                        }
+                        // Add the textline at the same position in the PDF as it was in the image. Convert y-coordinates from image grid to PDF grid,
+                        // since image has (0,0) at top left corner while PDF has (0,0) at bottom left corner. Also convert coordinates to points
+                        canvas.Add(paragraph.SetFixedPosition(textBlock.Lines[i].BoundingPolygon[3].X / 
+                            (float)horizontalDPI * 72, height - textBlock.Lines[i].BoundingPolygon[3].Y / 
+                            (float)verticalDPI * 72, width));
                     }
-                    // Add the textline at the same position in the PDF as it was in the image. Convert y-coordinates from image grid to PDF grid,
-                    // since image has (0,0) at top left corner while PDF has (0,0) at bottom left corner. Also convert coordinates to points
-                    canvas.Add(paragraph.SetFixedPosition(textBlock.Lines[i].BoundingPolygon[3].X / (float)horizontalDPI * 72, height - textBlock.Lines[i].BoundingPolygon[3].Y / (float)verticalDPI * 72, width));
-                }
+
                 canvas.Close();
                 document.Close();
-            }
-            else
-            {
-                // TODO: Return an exception or empty PDF here
-                _logger.LogError("[DocumentService] The OCR result did not contain any text");
-                canvas.Close();
-                document.Close();
+
+                pdfStream.Position = 0; 
+
+                return pdfStream; 
             }
         }
 

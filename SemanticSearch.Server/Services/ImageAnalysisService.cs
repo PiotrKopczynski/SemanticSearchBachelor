@@ -4,6 +4,9 @@ using Azure.Identity;
 
 namespace SemanticSearch.Server.Services
 {
+    /// <summary>
+    /// Service used for perfoming OCR with Azure AI ImageAnalysis
+    /// </summary>
     public class ImageAnalysisService : IImageAnalysisService
     {
         private readonly ILogger<ImageAnalysisService> _logger;
@@ -38,14 +41,12 @@ namespace SemanticSearch.Server.Services
             }
         }
 
-        public async Task<ImageAnalysisResult> PerformOCR(IFormFile image)
+        public async Task<ImageAnalysisResult> PerformOCR(Stream imageStream)
         {
 
             try
             {
-                // Create a read stream from the file and convert it to binary data
-                using Stream stream = image.OpenReadStream();
-                ImageAnalysisResult result = _ocrClient.Analyze(BinaryData.FromStream(stream), VisualFeatures.Read, new ImageAnalysisOptions { GenderNeutralCaption = true });
+                ImageAnalysisResult result = _ocrClient.Analyze(BinaryData.FromStream(imageStream), VisualFeatures.Read, new ImageAnalysisOptions { GenderNeutralCaption = true });
 
                 return await Task.FromResult(result);
             }

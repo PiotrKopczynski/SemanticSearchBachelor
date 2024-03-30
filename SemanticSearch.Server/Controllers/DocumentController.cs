@@ -3,7 +3,6 @@ using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
 using SemanticSearch.Server.Messages;
-using iText.Kernel.Pdf;
 using SemanticSearch.Server.DTO;
 using SemanticSearch.Server.Validation;
 using Polly;
@@ -503,11 +502,50 @@ namespace SemanticSearch.Server.Controllers
             return results.All(result => result);
         }
 
+        /// <summary>
+        /// Endpoint for generating and returning a PDF text file from an image file with text
+        /// </summary>
+        /// <returns>
+        /// Returns the PDF file as a FileStreamResult.
+        /// </returns>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Generation of PDF successful with the results in the body.
+        /// - 400: The provided <paramref name="id"/> is invalid for generating a PDF.
+        /// - 404: The document file was not found for the given <paramref name="id"/>.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpGet]
-        [Route("GeneratePdf")]
-        public async Task<PdfDocument> GeneratePdf(string id)
+        [Route("GeneratePDF")]
+        public async Task<IActionResult> GeneratePdf(string id)
         {
-            throw new NotImplementedException();
+            // Validate the input
+            var idValidationResult = UserInputValidation.ValidateId(id);
+
+            if (!idValidationResult.IsValid)
+            {
+                return BadRequest(idValidationResult.ErrorMessage);
+            }
+
+            string logMessage = "The DocumentController:GeneratePdf input given was id: {id}.";
+
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                var documentFile = await _azureStorageService.GetBlob(id);
+
+                if (documentFile == null || documentFile.Length == 0)
+                {
+                    _logger.LogWarning("The result of GetBlob returned an empty blob for the blobID: {id}.", id);
+                    return NotFound("The document file for the given id was not found.");
+                }
+
+                var pdf = _documentService.generatePDF(documentFile);
+
+                // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
+                return File(documentFile, "application/octet-stream");
+            }, logMessage, id);
         }
     }
 }

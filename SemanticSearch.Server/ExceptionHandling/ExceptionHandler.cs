@@ -82,6 +82,14 @@ namespace SemanticSearch.Server.ExceptionHandling
                     StatusCode = StatusCodes.Status408RequestTimeout
                 };
             }
+            catch (ArgumentException e)
+            {
+                _logger.LogError(e, logMessage, logParameters);
+                return new ObjectResult("The OCR did not find any text.")
+                {
+                    StatusCode = StatusCodes.Status400BadRequest
+                };
+            }
             catch (Exception e)
             {
                 _logger.LogError(e, logMessage, logParameters);
