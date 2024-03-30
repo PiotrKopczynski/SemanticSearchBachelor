@@ -5,6 +5,10 @@ using SemanticSearch.Server.Sagas;
 
 namespace SemanticSearch.Server.Handlers
 {
+    /// <summary>
+    /// Handles the command for uploading a document to Elasticsearch.
+    /// Publishes an event that reflects the result of the upload.
+    /// </summary>
     public class UploadToElasticHandler : IHandleMessages<UploadToElastic>
     {
         static readonly ILog log = LogManager.GetLogger<UploadDocumentPolicy>();

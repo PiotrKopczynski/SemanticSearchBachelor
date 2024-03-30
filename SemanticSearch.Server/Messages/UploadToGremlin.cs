@@ -2,6 +2,9 @@
 
 namespace SemanticSearch.Server.Messages
 {
+    /// <summary>
+    /// Command for uploading a document to Gremlin
+    /// </summary>
     public class UploadToGremlin : ICommand
     {
         public required string DocumentId { get; set; }

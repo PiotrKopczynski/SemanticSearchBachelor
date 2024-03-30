@@ -1,5 +1,8 @@
 ﻿namespace SemanticSearch.Server.Messages
 {
+    /// <summary>
+    /// Command for uploading a document to Elasticsearch
+    /// </summary>
     public class UploadToElastic : ICommand
     {
         public required string DocumentId { get; set; }

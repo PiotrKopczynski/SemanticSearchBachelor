@@ -2,6 +2,9 @@
 
 namespace SemanticSearch.Server.Messages
 {
+    /// <summary>
+    /// Command to initiate the UploadDocumentPolicy Saga
+    /// </summary>
     public class UploadDocument : ICommand
     {
         public required string DocumentId { get; set; }

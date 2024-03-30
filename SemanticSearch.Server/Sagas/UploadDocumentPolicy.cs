@@ -4,6 +4,12 @@ using SemanticSearch.Server.Models;
 
 namespace SemanticSearch.Server.Sagas
 {
+    /// <summary>
+    /// Saga orchestrator that orchestrates the process of uploading a document to Elasticsearch and Gremlin.
+    /// The orchestrator sends commands to upload to the two databases sequentially.
+    /// The handlers for each databases publishes events based on the upload result, which the orchestrator subscribes to.
+    /// The orcehstrator handles the events by either marking the upload as successfull or rollbacking the databases.
+    /// </summary>
     public class UploadDocumentPolicy : Saga<UploadDocumentPolicy.SagaData>, 
         IAmStartedByMessages<UploadDocument>, 
         IAmStartedByMessages<UploadedToElastic>, 
@@ -65,7 +71,7 @@ namespace SemanticSearch.Server.Sagas
             }
             else
             {
-                if (Data.DocumentText == null || Data.DocumentProperties == null)
+                if (Data.DocumentText == null || Data.DocumentProperties == null || Data.DocumentInitialText == null)
                 {
                     log.Error("The UploadDocumentPolicy Saga did not contain the necessary Saga data for sending UploadToElastic");
                     throw new ArgumentException("The UploadDocumentPolicy Saga did not contain the necessary Saga data for sending UploadToElastic");

@@ -3,6 +3,10 @@ using SemanticSearch.Server.Services;
 
 namespace SemanticSearch.Server.Handlers
 {
+    /// <summary>
+    /// Handles the command for rollbacking a previous upload to Azure Blob Storage.
+    /// Publishes an event if the rollback is successful.
+    /// </summary>
     public class RollBackBlobHandler : IHandleMessages<RollbackBlob>
     {
         private readonly IAzureStorageService _azureStorageService;
