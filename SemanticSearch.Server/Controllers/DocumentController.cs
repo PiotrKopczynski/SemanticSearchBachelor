@@ -76,7 +76,7 @@ namespace SemanticSearch.Server.Controllers
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 var documentProperties = await _metadataRepository.GetEntityProperties(id, "document");
-                if (documentProperties?.Count == 0)
+                if (documentProperties == null || documentProperties.Count == 0)
                 {
                     return NotFound("The document metadata for the given id was not found.");
                 }
@@ -121,7 +121,7 @@ namespace SemanticSearch.Server.Controllers
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 var result = await _azureStorageService.GetBlob(id);
-                if (result?.Length == 0)
+                if (result == null || result.Length == 0)
                 {
                     _logger.LogWarning("The result of GetBlob returned an empty blob for the blobID: {id}.", id);
                     return NotFound("The document file for the given id was not found.");
