@@ -45,12 +45,12 @@ namespace SemanticSearch.Server.Handlers
                     }
                 }
 
-                await context.Publish(new UploadedToGremlin { DocumentId = message.DocumentId });
+                await context.SendLocal(new UploadedToGremlin { DocumentId = message.DocumentId });
             }
             catch (Exception e)
             {
                 log.Error($"Failed to create a vertex for document in Gremlin with exception: {e.Message}");
-                await context.Publish(new FailedGremlin { DocumentId = message.DocumentId });
+                await context.SendLocal(new FailedGremlin { DocumentId = message.DocumentId });
             }   
         }
     }

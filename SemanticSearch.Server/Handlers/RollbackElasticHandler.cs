@@ -20,7 +20,7 @@ namespace SemanticSearch.Server.Handlers
         {
             await _searchTableRepository.DeleteSearchTable(message.DocumentId);
 
-            await context.Publish(new RollbackedElastic { DocumentId = message.DocumentId });
+            await context.SendLocal(new RollbackedElastic { DocumentId = message.DocumentId });
         }
     }
 }

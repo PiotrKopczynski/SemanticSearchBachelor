@@ -29,13 +29,13 @@ namespace SemanticSearch.Server.Handlers
                     Text = message.DocumentText, 
                     InitialText = message.DocumentInitialText});
 
-                await context.Publish(new UploadedToElastic { DocumentId = message.DocumentId });
+                await context.SendLocal(new UploadedToElastic { DocumentId = message.DocumentId });
             }
             catch (Exception e)
             {
                 log.Error($"Failed to upload document to ElasticSearch with exception: {e.Message}");
 
-                await context.Publish(new FailedElastic { DocumentId = message.DocumentId });
+                await context.SendLocal(new FailedElastic { DocumentId = message.DocumentId });
             }
         }
     }

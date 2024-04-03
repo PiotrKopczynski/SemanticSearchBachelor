@@ -60,8 +60,11 @@ var loggerFactory = LoggerFactory.Create(builder =>
 
 var serviceBusConnectionString = builder.Configuration["AzureServiceBus:ConnectionString"];
 var tableStorageConnectionString = builder.Configuration["AzureTableStorage:ConnectionString"];
+var nServiceBusLicense = builder.Configuration["NServiceBus:License"];
 
-if (!string.IsNullOrWhiteSpace(serviceBusConnectionString) && !string.IsNullOrWhiteSpace(tableStorageConnectionString))
+if (!string.IsNullOrWhiteSpace(serviceBusConnectionString) && 
+    !string.IsNullOrWhiteSpace(tableStorageConnectionString) && 
+    !string.IsNullOrWhiteSpace(nServiceBusLicense))
 {
     LogManager.UseFactory(new ExtensionsLoggerFactory(loggerFactory));
     builder.Host.UseNServiceBus(context =>
@@ -70,6 +73,7 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnectionString) && !string.IsNullOrWh
 
         var transport = endpointConfiguration.UseTransport<AzureServiceBusTransport>();
         transport.ConnectionString(serviceBusConnectionString);
+        transport.TopicName("bundle-1");
 
         var persistence = endpointConfiguration.UsePersistence<AzureTablePersistence>();
         persistence.UseTableServiceClient(new Azure.Data.Tables.TableServiceClient(tableStorageConnectionString));
@@ -85,6 +89,10 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnectionString) && !string.IsNullOrWh
             logger.Information("Rate limiting for NServiceBus message retries stopped");
             return Task.CompletedTask;
             }));
+
+        endpointConfiguration.UseSerialization<XmlSerializer>();
+
+        endpointConfiguration.License(nServiceBusLicense);
 
         return endpointConfiguration;
     });

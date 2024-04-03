@@ -13,5 +13,6 @@ namespace SemanticSearch.Server.Messages
         public required DocumentProperties DocumentProperties { get; set; }
         public List<ChildEdge>? ChildEdges { get; set; }
         public List<ParentEdge>? ParentEdges { get; set; }
+        public required bool IsUpdate { get; set; }
     }
 }

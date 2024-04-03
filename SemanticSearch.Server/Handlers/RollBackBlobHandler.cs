@@ -20,7 +20,7 @@ namespace SemanticSearch.Server.Handlers
         {
             await _azureStorageService.DeleteBlob(message.DocumentId);
 
-            await context.Publish(new RollbackedBlob { DocumentId = message.DocumentId });
+            await context.SendLocal(new RollbackedBlob { DocumentId = message.DocumentId });
         }
     }
 }

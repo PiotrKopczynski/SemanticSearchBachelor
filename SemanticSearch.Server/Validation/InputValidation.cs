@@ -155,5 +155,17 @@ namespace SemanticSearch.Server.Validation
             }
             return ValidationResult.Success;
         }
+
+        public static ValidationResult ValidateVersion(int version)
+        {
+            if (version >= 0)
+            {
+                return new ValidationResult(false, "The version can not be zero or negative");
+            }
+            else
+            {
+                return ValidationResult.Success;
+            }
+        }
     }
 }

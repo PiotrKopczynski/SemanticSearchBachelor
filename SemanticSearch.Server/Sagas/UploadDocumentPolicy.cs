@@ -6,9 +6,11 @@ namespace SemanticSearch.Server.Sagas
 {
     /// <summary>
     /// Saga orchestrator that orchestrates the process of uploading a document to Elasticsearch and Gremlin.
+    /// If the upload of a document is an update of a exsisting document, 
+    /// then the saga will aslo update the previous document version in Gremlin.
     /// The orchestrator sends commands to upload to the two databases sequentially.
-    /// The handlers for each databases publishes events based on the upload result, which the orchestrator subscribes to.
-    /// The orcehstrator handles the events by either marking the upload as successfull or rollbacking the databases.
+    /// The handlers for each database publishes events based on the upload result, which the orchestrator subscribes to.
+    /// The orcehstrator handles the events by either marking the upload as successful or rollbacking the databases.
     /// </summary>
     public class UploadDocumentPolicy : Saga<UploadDocumentPolicy.SagaData>, 
         IAmStartedByMessages<UploadDocument>, 
@@ -17,7 +19,8 @@ namespace SemanticSearch.Server.Sagas
         IAmStartedByMessages<FailedElastic>,
         IAmStartedByMessages<FailedGremlin>,
         IAmStartedByMessages<RollbackedElastic>,
-        IAmStartedByMessages<RollbackedBlob>
+        IAmStartedByMessages<RollbackedBlob>,
+        IAmStartedByMessages<UpdatedInGremlin>
     {
         static readonly ILog log = LogManager.GetLogger<UploadDocumentPolicy>();
         readonly int MaxRetryAttempts = 5;
@@ -30,6 +33,7 @@ namespace SemanticSearch.Server.Sagas
             Data.DocumentId = message.DocumentId;
             Data.ParentEdges = message.ParentEdges;
             Data.ChildEdges = message.ChildEdges;
+            Data.IsUpdate = message.IsUpdate;   
 
             await context.SendLocal(new UploadToElastic { 
                 DocumentId = message.DocumentId, 
@@ -57,10 +61,25 @@ namespace SemanticSearch.Server.Sagas
             }
         }
 
-        public Task Handle(UploadedToGremlin message, IMessageHandlerContext context)
+        public async Task Handle(UploadedToGremlin message, IMessageHandlerContext context)
         {
-            MarkAsComplete();
-            return Task.CompletedTask;
+            if (Data.IsUpdate)
+            {
+                if (Data.DocumentProperties == null || Data.DocumentProperties.PreviousVersionId == null)
+                {
+                    log.Error("The UploadDocumentPolicy Saga did not contain the necessary Saga data for sending UpdateInGremlin");
+                    throw new ArgumentException("The UploadDocumentPolicy Saga did not contain the necessary Saga data for sending UpdateInGremlin");
+                }
+
+                await context.SendLocal(new UpdateInGremlin { 
+                    DocumentId = message.DocumentId, 
+                    PreviousVersionId = Data.DocumentProperties.PreviousVersionId, 
+                    CreationTimeStamp = Data.DocumentProperties.CreationTimestamp});
+            }
+            else
+            {
+                MarkAsComplete();
+            }
         }
 
         public async Task Handle(FailedElastic message, IMessageHandlerContext context)
@@ -164,6 +183,12 @@ namespace SemanticSearch.Server.Sagas
             }
         }
 
+        public Task Handle(UpdatedInGremlin message, IMessageHandlerContext context)
+        {
+            MarkAsComplete();
+            return Task.CompletedTask;
+        }
+
         protected override void ConfigureHowToFindSaga(SagaPropertyMapper<SagaData> mapper)
         {
             mapper.MapSaga(saga => saga.DocumentId)
@@ -173,7 +198,8 @@ namespace SemanticSearch.Server.Sagas
                 .ToMessage<FailedElastic>(msg => msg.DocumentId)
                 .ToMessage<FailedGremlin>(msg => msg.DocumentId)
                 .ToMessage<RollbackedElastic>(msg => msg.DocumentId)
-                .ToMessage<RollbackedBlob>(msg => msg.DocumentId);
+                .ToMessage<RollbackedBlob>(msg => msg.DocumentId)
+                .ToMessage<UpdatedInGremlin>(msg => msg.DocumentId);
         }
 
         public class SagaData : ContainSagaData
@@ -188,6 +214,7 @@ namespace SemanticSearch.Server.Sagas
             public DocumentProperties? DocumentProperties{ get; set; }
             public List<ChildEdge>? ChildEdges { get; set; }
             public List<ParentEdge>? ParentEdges { get; set; }
+            public bool IsUpdate { get; set; }
         }
     }
 }

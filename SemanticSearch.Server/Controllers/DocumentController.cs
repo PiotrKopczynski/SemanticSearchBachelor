@@ -8,6 +8,8 @@ using SemanticSearch.Server.Validation;
 using Polly;
 using Gremlin.Net.Driver;
 using SemanticSearch.Server.ExceptionHandling;
+using System;
+using iText.Kernel.Pdf;
 
 namespace SemanticSearch.Server.Controllers
 {
@@ -141,7 +143,7 @@ namespace SemanticSearch.Server.Controllers
         /// </returns>
         /// <remarks>
         /// This method can return the following HTTP status codes:
-        /// - 200: Retrieval succesful with the results in the body.
+        /// - 200: Retrieval successful with the results in the body.
         /// - 400: The provided <paramref name="document"/> or pars of <paramref name="uploadDocumentDTO"/> were invalid.
         /// - 408: The request timed out.
         /// - 500: An unexpected server error occurred.
@@ -208,7 +210,6 @@ namespace SemanticSearch.Server.Controllers
                     " The input given was uploadDocumentDTO: {uploadDocumentDTO}.", uploadDocumentDTO);
                 return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occurred.");
             }
-            // Retrieve the text and isTextDocument from the okObjectResult
 
             //Generate the document id
             string uuid = Guid.NewGuid().ToString();
@@ -270,17 +271,144 @@ namespace SemanticSearch.Server.Controllers
                 DocumentInitialText = initialText,
                 DocumentProperties = documentProperties,
                 ParentEdges = uploadDocumentDTO.ParentEdges,
-                ChildEdges = uploadDocumentDTO.ChildEdges
+                ChildEdges = uploadDocumentDTO.ChildEdges,
+                IsUpdate = false
             });
 
             return Ok(uuid);
         }
 
+        /// <summary>
+        /// Endpoint for uploading a updated document file of exsisting document.
+        /// Uploads the document as a new document to all databases.
+        /// Sets the correct version control properties for the old and new document.
+        /// </summary>
+        /// <returns>
+        /// Returns the id of the new updated document.
+        /// </returns>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Retrieval successful with the results in the body.
+        /// - 400: The provided <paramref name="previousId"/> were invalid.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
         [HttpPatch]
         [Route("UpdateDocumentFile")]
-        public async Task<IActionResult> UpdateDocumentFile(string id, [FromForm] IFormFile document)
+        public async Task<IActionResult> UpdateDocumentFile([FromForm] IFormFile document, UpdateDocumentDTO updateDocumentDTO)
         {
-            throw new NotImplementedException();
+
+            var validationResults = new[]
+            {
+                InputValidation.ValidateId(updateDocumentDTO.PreviousDocumentProperties.Id),
+                InputValidation.ValidateId(updateDocumentDTO.PreviousDocumentProperties.VersionId),
+                InputValidation.ValidateVersion(updateDocumentDTO.PreviousDocumentProperties.Version),
+                InputValidation.ValidateDocumentTitle(updateDocumentDTO.PreviousDocumentProperties.Title),
+                InputValidation.ValidateDocumentFile(document),
+                InputValidation.ValidateEdgeList(updateDocumentDTO.ParentEdges),
+                InputValidation.ValidateEdgeList(updateDocumentDTO.ChildEdges)
+            };
+
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
+
+            string logMessage = "The DocumentController:UpdateDocumentFile input given was DTO: {updateDocumentDTO}.";
+
+            // TODO: Maybe check the uploaded file for embedded scripts?
+            string text;
+            bool isTextDocument;
+
+            // Extract text from the document
+            var textFromDocumentResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                (text, isTextDocument) = await _documentService.textFromDocument(document);
+
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    _logger.LogError("[DocumentController] Could not find any text in the provided document");
+                    return BadRequest("Could not find any text in the provided document");
+                }
+                return Ok((text, isTextDocument));
+            }, logMessage, updateDocumentDTO);
+
+            // If the result is not an OkObjectResult, something went wrong.
+            if (textFromDocumentResult is not OkObjectResult okObjectResult)
+            {
+                return textFromDocumentResult;
+            }
+
+            // Retrieve the text and isTextDocument from the okObjectResult
+            if (okObjectResult.Value is ValueTuple<string, bool> tuple)
+            {
+                (text, isTextDocument) = tuple;
+            }
+            else
+            {
+                _logger.LogError("There was an error casting ObjectResult.Value to Tuple<string, bool> in DocumentController:UpdateDocumentFile." +
+                    " The input given was DTO: {dto}.", updateDocumentDTO);
+                return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occurred.");
+            }
+
+            // Generate document id for updated document
+            string uuid = Guid.NewGuid().ToString();
+
+            // Modify and use the previous documents properties as properties for updated document
+            updateDocumentDTO.PreviousDocumentProperties.PreviousVersionId = updateDocumentDTO.PreviousDocumentProperties.Id;
+            updateDocumentDTO.PreviousDocumentProperties.Id = uuid;
+            updateDocumentDTO.PreviousDocumentProperties.IsTextDocument = isTextDocument;
+            updateDocumentDTO.PreviousDocumentProperties.Version++;
+            updateDocumentDTO.PreviousDocumentProperties.CreationTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+
+            // Extract the start of the text for displaying with the search results
+            string initialText;
+            if (text.Length <= 100)
+            {
+                initialText = text;
+            }
+            else
+            {
+                initialText = text[..100];
+            }
+            //Filter the extracted text
+            string filteredText = _documentService.FilterStopWords(text);
+
+            // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of the retry attempt number in seconds.
+            var retryPolicy = Policy.Handle<Exception>().WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
+
+            //Update the document file first
+            var uploadBlobResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                await retryPolicy.ExecuteAsync(async () =>
+                {
+                    await _azureStorageService.UploadBlob(uuid, document);
+                });
+                return Ok(); // Return empty Ok if the code ran successfully but does not return anything.
+            }, logMessage, uuid);
+
+            if (uploadBlobResult is not OkResult)
+            {
+                return uploadBlobResult;
+            }
+
+            // Start a saga for updating the document in Elasticsearch and Gremlin database
+            await _messageSession.SendLocal(new UploadDocument
+            {
+                DocumentId = uuid,
+                DocumentInitialText = initialText,
+                DocumentText = filteredText,
+                DocumentProperties = updateDocumentDTO.PreviousDocumentProperties,
+                ParentEdges = updateDocumentDTO.ParentEdges,
+                ChildEdges = updateDocumentDTO.ChildEdges,
+                IsUpdate = true
+            });
+
+            return Ok(uuid);
         }
 
         /// <summary>
