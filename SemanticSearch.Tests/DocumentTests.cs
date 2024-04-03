@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Collections.Concurrent;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -86,5 +87,48 @@ namespace SemanticSearch.Tests
             Assert.IsType<BadRequestObjectResult>(result);
         }
 
+        [Fact]
+        public async Task SearchDocuments_NullSearchString_ReturnsNotFound()
+        {
+            // Act
+            IActionResult result = await _controller.SearchDocuments(null, null);
+
+            // Assert
+            Assert.IsType<NotFoundObjectResult>(result);
+        }
+
+        [Fact]
+        public async Task SearchDocuments_EmptySearchString_ReturnsNotFound()
+        {
+            // Act
+            IActionResult result = await _controller.SearchDocuments("", null);
+
+            // Assert
+            Assert.IsType<NotFoundObjectResult>(result);
+        }
+
+        [Fact]
+        public void SearchDocuments_ParallelExecution()
+        {
+            // Arrange
+            string[] searchStrings = { "apple", "banana", "orange" }; // Add more search strings as needed
+
+            // Act
+            var results = new ConcurrentBag<IActionResult>();
+
+            // Execute requests in parallel
+            Parallel.ForEach(searchStrings, searchString =>
+            {
+                var result = _controller.SearchDocuments(searchString, null).Result;
+                results.Add(result);
+            });
+
+            // Assert
+            foreach (var result in results)
+            {
+                // Add assertions here
+                Assert.NotNull(result);
+            }
+        }
     }
 }
