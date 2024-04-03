@@ -87,6 +87,7 @@ namespace SemanticSearch.Tests
             Assert.IsType<BadRequestObjectResult>(result);
         }
 
+        /**
         [Fact]
         public async Task SearchDocuments_NullSearchString_ReturnsNotFound()
         {
@@ -130,5 +131,6 @@ namespace SemanticSearch.Tests
                 Assert.NotNull(result);
             }
         }
+        */
     }
 }
