@@ -11,7 +11,7 @@ const SearchResultPage = () => {
     const query = new URLSearchParams(location.search).get('query');
 
     useEffect(() => {
-        if (query) {
+        if (query != null) {
             handleSearch(query);
         }
     }, [query]);

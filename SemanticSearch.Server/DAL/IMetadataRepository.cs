@@ -1,4 +1,5 @@
 ﻿using Gremlin.Net.Driver;
+using SemanticSearch.Server.Models;
 
 namespace SemanticSearch.Server.DAL
 {
@@ -151,5 +152,20 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="AuthenticationException"></exception>
         /// <exception cref="TimeoutException"></exception>
         Task SetEntityProperties(string label, string id, bool updateDocumentTimestamp, Dictionary<string, object> properties);
+        /// <summary>
+        /// Function that retrieves a list of ids resulting from applying the search filters in the input.
+        /// This method assumes that the input has been validated.
+        /// Note that the below list is not a complete list of exceptions and that they are exceptions that could potentially
+        /// be thrown in the <see cref="Services.GremlinService.ExecuteGremlinQueryAsync"/> method.
+        /// </summary>
+        /// <returns>
+        /// A gremlin ResultSet that is a JSON array where each element is a string representing a label.
+        /// </returns>
+        /// <exception cref="ResponseException"></exception>
+        /// <exception cref="GremlinQueryExecutionException"></exception>
+        /// <exception cref="AuthenticationException"></exception>
+        /// <exception cref="TimeoutException"></exception>
+        Task<ResultSet<dynamic>?> FilterSearch(string label, List<VertexIdentificator>? relatedVertices, string? fromDate, string? toDate,
+            Dictionary<string, object?>? documentPropertyFilters, List<string>? tagIds);
     }
 }

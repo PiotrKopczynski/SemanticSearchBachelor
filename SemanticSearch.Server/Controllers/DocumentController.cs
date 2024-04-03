@@ -9,8 +9,6 @@ using Polly;
 using Gremlin.Net.Driver;
 using SemanticSearch.Server.ExceptionHandling;
 
-
-
 namespace SemanticSearch.Server.Controllers
 {
     [Route("api/[controller]")]
@@ -64,7 +62,7 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> GetDocumentMetadata(string id)
         {
             // Validate the input
-            var idValidationResult = UserInputValidation.ValidateId(id);
+            var idValidationResult = InputValidation.ValidateId(id);
 
             if (!idValidationResult.IsValid)
             {
@@ -109,7 +107,7 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> GetDocumentFile(string id)
         {
             // Validate the input
-            var idValidationResult = UserInputValidation.ValidateId(id);
+            var idValidationResult = InputValidation.ValidateId(id);
 
             if (!idValidationResult.IsValid)
             {
@@ -158,12 +156,12 @@ namespace SemanticSearch.Server.Controllers
 
             var validationResults = new[]
             {
-                UserInputValidation.ValidateDocumentTitle(uploadDocumentDTO.Title),
-                UserInputValidation.ValidateDocumentFile(document),
+                InputValidation.ValidateDocumentTitle(uploadDocumentDTO.Title),
+                InputValidation.ValidateDocumentFile(document),
                 // Validate the ParentEdges
-                UserInputValidation.ValidateEdgeList(uploadDocumentDTO.ParentEdges),
+                InputValidation.ValidateEdgeList(uploadDocumentDTO.ParentEdges),
                 // Validate the ChildEdges
-                UserInputValidation.ValidateEdgeList(uploadDocumentDTO.ChildEdges)
+                InputValidation.ValidateEdgeList(uploadDocumentDTO.ChildEdges)
             };
 
             foreach (var validationResult in validationResults)
@@ -304,7 +302,7 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> DeleteAllDocumentVersions(string versionId)
         {
             // Validate the input
-            var idValidationResult = UserInputValidation.ValidateId(versionId);
+            var idValidationResult = InputValidation.ValidateId(versionId);
 
             if (!idValidationResult.IsValid)
             {
@@ -324,7 +322,7 @@ namespace SemanticSearch.Server.Controllers
                 return Ok(documentIds); // Return empty Ok if the code ran successfully but does not return anything.
             }, logMessage, versionId);
 
-            // If the result is not a OkResult, something went wrong.
+            // If the result is not a OkObjectResult, something went wrong.
             if (vertexIdListResult is not OkObjectResult okObjectResult)
             {
                 return vertexIdListResult;
@@ -356,6 +354,10 @@ namespace SemanticSearch.Server.Controllers
         /// <summary>
         /// Endpoint for deleting a single version of a document from each database.
         /// </summary>
+        /// <returns>
+        /// Returns the search results in the form:
+        /// [{"id": "id1","title": "title1","initialText": ""initialText1}, {"id": "id2","title": "title2","initialText": "initialText2"}]
+        /// </returns>
         /// <remarks>
         /// This method can return the following HTTP status codes:
         /// - 200: The document was successfully deleted.
@@ -373,7 +375,7 @@ namespace SemanticSearch.Server.Controllers
             // Validate the input
             var validationResults = new[]
             {
-                UserInputValidation.ValidateId(documentId),
+                InputValidation.ValidateId(documentId),
                 //UserInputValidation.ValidateId(previousVersionId),
                 //UserInputValidation.ValidateId(nextVersionId)
             };
@@ -472,6 +474,123 @@ namespace SemanticSearch.Server.Controllers
             }
 
             return Ok("Success!");
+        }
+
+        /// <summary>
+        /// Endpoint for searching documents.
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: The document was successfully deleted.
+        /// - 207: The document only partially deleted and or the update of the next version failed while the
+        /// update of the previous version succeded.
+        /// - 400: One of the provided ids is invalid.
+        /// - 404: No document was found for the provided <paramref name="documentId"/>.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred, or a version control update failed.
+        /// </remarks>
+        [HttpPost]
+        [Route("SearchDocuments")]
+        public async Task<IActionResult> SearchDocuments(string? searchString, [FromBody] SearchDTO? searchDTO)
+        {
+            string logMessage = "The DocumentController:SearchDocuments input given was searchString: {searchString}, searchDTO: {searchDTO}.";
+            int pageNumber = 1; // TODO: Move this to searchDTO such that frontend can choose pagination
+            int pageSize = 10; // TODO: Move this to searchDTO such that frontend can choose pagination
+            if (searchDTO == null)  // Perform search without filters
+            {
+                List<string> idList = [];   
+                // Perform the search
+                return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                {
+                    var result = await _searchTableRepository.Search(searchString, idList, pageNumber, pageSize);
+                    if (result == null)
+                    {
+                        _logger.LogError(logMessage, searchString, searchDTO);
+                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                    }
+                    if (!result.IsValid || result.ServerError != null)
+                    {
+                        _logger.LogError(logMessage, searchString, searchDTO);
+                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                    }
+                    if (result.TimedOut)
+                    {
+                        _logger.LogError(logMessage, searchString, searchDTO);
+                        return StatusCode(StatusCodes.Status500InternalServerError, "The search was timed out.");
+                    }
+                    else
+                    {
+                        return Ok(result.Documents.ToList());
+                    }
+                }, logMessage, searchString, searchDTO);
+            }
+            else // Perform search with filters
+            {
+                // Validate input in searchDTO
+                // TODO: Validate that the dictionary keys are not null
+                var validationResults = new[]
+                {
+                InputValidation.ValidateDateString(searchDTO.FromDate),
+                InputValidation.ValidateDateString(searchDTO.ToDate),
+                InputValidation.ValidateIdList(searchDTO.TagIds)
+                // DocumentPropertyFilters are not validated here because empty or null values in the dictionary are valid
+                };
+
+                foreach (var validationResult in validationResults)
+                {
+                    if (!validationResult.IsValid)
+                    {
+                        return BadRequest(validationResult.ErrorMessage);
+                    }
+                }
+
+                ResultSet<dynamic>? documentIds;
+                // Get the id's of documents that share the versionId
+                var filterSearchResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                {
+                    var documentIds = await _metadataRepository.FilterSearch("document", searchDTO.RelatedVertices, searchDTO.FromDate, searchDTO.ToDate,
+                        searchDTO.DocumentPropertyFilters, searchDTO.TagIds);
+                    return Ok(documentIds); // Return empty Ok if the code ran successfully but does not return anything.
+                }, logMessage, searchString, searchDTO);
+
+                // If the result is not a OkÒbjectResult, something went wrong.
+                if (filterSearchResult is not OkObjectResult okObjectResult)
+                {
+                    return filterSearchResult;
+                }
+                // Retrieve the documentIds from the okObjectResult
+                documentIds = okObjectResult.Value as ResultSet<dynamic>;
+
+                // Check if no documents match the filters
+                if (documentIds == null || documentIds.Count == 0)
+                {
+                    return Ok(new List<SearchTableResult>());
+                }
+
+                return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                {
+                    var result = await _searchTableRepository.Search(searchString, documentIds.ToList().Cast<string>().ToList(), pageNumber, pageSize);
+                    if (result == null)
+                    {
+                        _logger.LogError(logMessage, searchString, searchDTO);
+                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                    }
+                    if (!result.IsValid || result.ServerError != null)
+                    {
+                        _logger.LogError(logMessage, searchString, searchDTO);
+                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                    }
+                    if (result.TimedOut)
+                    {
+                        _logger.LogError(logMessage, searchString, searchDTO);
+                        return StatusCode(StatusCodes.Status500InternalServerError, "The search was timed out.");
+                    }
+                    else
+                    {
+                        return Ok(result.Documents.ToList());
+                    }
+                }, logMessage, searchString, searchDTO);
+            }
         }
 
         /// <summary>

@@ -57,7 +57,7 @@ const DetailsPage = () => {
     return (
         <div style={{ textAlign: 'left', paddingTop: '60px' }}>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-            <h1>{documentTitle}</h1>
+            {documentData && <h1>{documentData.documentProperties.title}</h1>}
             <table className="details-table">
                 <tbody>
                     {documentData &&

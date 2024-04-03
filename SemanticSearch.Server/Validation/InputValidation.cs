@@ -1,6 +1,7 @@
 ﻿using SemanticSearch.Server.DTO;
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 
@@ -9,7 +10,7 @@ namespace SemanticSearch.Server.Validation
     /// <summary>
     /// Static class for collecting methods used to validate user input.
     /// </summary>
-    public static class UserInputValidation
+    public static class InputValidation
     {
         /// <summary>
         /// Function for validating the document file.
@@ -108,6 +109,47 @@ namespace SemanticSearch.Server.Validation
                     if (!validationResult.IsValid)
                     {
                         return validationResult;
+                    }
+                }
+            }
+            return ValidationResult.Success;
+        }
+
+        /// <summary>
+        /// Function for validating a datetime string.
+        /// </summary>
+        public static ValidationResult ValidateDateString(string? dateString)
+        {
+            if (dateString != null)
+            {
+                bool isValid = DateTime.TryParseExact(
+                dateString,
+                "o",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out _
+                );
+
+                if (!isValid)
+                {
+                    return new ValidationResult(false, $"The provided date: {dateString} is of invalid format.");
+                }
+            }
+            return ValidationResult.Success;
+        }
+
+        /// <summary>
+        /// Function for validating a list containig ids.
+        /// </summary>
+        public static ValidationResult ValidateIdList(List<string>? idList)
+        {
+            if (idList?.Count > 0)
+            {
+                foreach(string id in idList)
+                {
+                    if (string.IsNullOrEmpty(id))
+                    {
+                        return new ValidationResult(false, "One of the provided ids is null or empty.");
                     }
                 }
             }

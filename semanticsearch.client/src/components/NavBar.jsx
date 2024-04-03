@@ -6,7 +6,7 @@ const NavBar = () => {
     return (
         <nav>
             <ul>
-                <img src={iconImage} alt="Icon" style={{ position: 'relative', width: '32px', height: '32px', marginRight: '20px' }} />
+                <Link to="/"><img src={iconImage} alt="Icon" style={{ position: 'relative', width: '32px', height: '32px', marginRight: '20px' }} /></Link>
                 <li>
                     <Link to="/">Search</Link>
                 </li>

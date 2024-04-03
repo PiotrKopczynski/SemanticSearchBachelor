@@ -45,7 +45,7 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> SearchMetadataEntityByName(string label, string? searchString)
         { 
             // Validate the input
-            var labelValidationResult = UserInputValidation.ValidateEntityLabel(label);
+            var labelValidationResult = InputValidation.ValidateEntityLabel(label);
 
             // Check that no one tries to search for documents using this endpoint
             if (label == "document")
@@ -153,13 +153,13 @@ namespace SemanticSearch.Server.Controllers
             var validationResults = new[]
             {
                 // Check that the provided label is valid
-                UserInputValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel),
+                InputValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel),
                 // Validate the ParentEdges
-                UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ParentEdges),
+                InputValidation.ValidateEdgeInformation(metadataEntityDTO.ParentEdges),
                 // Validate the ChildEdges
-                UserInputValidation.ValidateEdgeInformation(metadataEntityDTO.ChildEdges),
+                InputValidation.ValidateEdgeInformation(metadataEntityDTO.ChildEdges),
                 // Validate that the name is valid
-                UserInputValidation.ValidateEntityName(metadataEntityDTO.EntityName)
+                InputValidation.ValidateEntityName(metadataEntityDTO.EntityName)
             };
 
             foreach (var validationResult in validationResults)
@@ -293,8 +293,8 @@ namespace SemanticSearch.Server.Controllers
             // Validate the input
             var validationResults = new[]
             {
-                UserInputValidation.ValidateId(id),
-                UserInputValidation.ValidateEntityLabel(label),
+                InputValidation.ValidateId(id),
+                InputValidation.ValidateEntityLabel(label),
             };
 
             // Check that no one tries to delete documents using this endpoint
@@ -356,9 +356,9 @@ namespace SemanticSearch.Server.Controllers
             var validationResults = new[]
             {
                 // Validate the label
-                UserInputValidation.ValidateEntityLabel(label),
+                InputValidation.ValidateEntityLabel(label),
                 // Validate the id
-                UserInputValidation.ValidateId(id)
+                InputValidation.ValidateId(id)
             };
 
             foreach (var validationResult in validationResults)
@@ -367,6 +367,12 @@ namespace SemanticSearch.Server.Controllers
                 {
                     return BadRequest(validationResult.ErrorMessage);
                 }
+            }
+
+            // Check that no one tries to update documents using this endpoint
+            if (label == "document")
+            {
+                BadRequest("The entity label can not be document!");
             }
 
             string? logMessage = "The MetadataEntityController:UpdateMetadataEntityProperties input given was label: {label}, id: {id}," +
@@ -398,11 +404,11 @@ namespace SemanticSearch.Server.Controllers
             var validationResults = new[]
             {
                 // Validate the labels
-                UserInputValidation.ValidateEntityLabel(fromLabel),
-                UserInputValidation.ValidateEntityLabel(toLabel),
+                InputValidation.ValidateEntityLabel(fromLabel),
+                InputValidation.ValidateEntityLabel(toLabel),
                 // Validate the ids
-                UserInputValidation.ValidateId(fromId),
-                UserInputValidation.ValidateId(toId)
+                InputValidation.ValidateId(fromId),
+                InputValidation.ValidateId(toId)
             };
 
             foreach (var validationResult in validationResults)
@@ -442,11 +448,11 @@ namespace SemanticSearch.Server.Controllers
             var validationResults = new[]
             {
                 // Validate the labels
-                UserInputValidation.ValidateEntityLabel(label1),
-                UserInputValidation.ValidateEntityLabel(label2),
+                InputValidation.ValidateEntityLabel(label1),
+                InputValidation.ValidateEntityLabel(label2),
                 // Validate the ids
-                UserInputValidation.ValidateId(id1),
-                UserInputValidation.ValidateId(id2)
+                InputValidation.ValidateId(id1),
+                InputValidation.ValidateId(id2)
             };
 
             foreach (var validationResult in validationResults)

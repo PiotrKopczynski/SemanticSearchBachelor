@@ -176,7 +176,7 @@ const testresponse = [
 // Search Endpoints
 export const searchDocuments = async (searchString) => {
     try {
-        const response = await axiosInstance.get(`/api/Search/SearchDocuments?searchString=${searchString}`);
+        const response = await axiosInstance.post(`/api/Document/SearchDocuments?searchString=${searchString}`);
 
         if (response.status !== 200) {
             console.log(response.status);

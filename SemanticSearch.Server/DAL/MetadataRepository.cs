@@ -1,7 +1,9 @@
 ﻿
+using Elastic.Clients.Elasticsearch.Graph;
 using Gremlin.Net.Driver;
 using Gremlin.Net.Driver.Exceptions;
 using SemanticSearch.Server.CustomExceptions;
+using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
 using System.Collections;
 using System.Text.Json;
@@ -142,5 +144,67 @@ namespace SemanticSearch.Server.DAL
             }
             await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
+
+        //g.V().hasLabel('vertexLabel').has('date', between('2024-03-21T12:39:51.9288671Z', '2024-03-22T12:39:51.9288671Z'))
+        public async Task<ResultSet<dynamic>?> FilterSearch(string label, List<VertexIdentificator>? relatedVertices, string? fromDate, string? toDate, 
+            Dictionary<string, object?>? documentPropertyFilters, List<string>? tagIds)
+        {
+            string query;
+            string dateFilter = "";
+            string propertyFilters = "";
+            string tagFilters = "";
+            if (fromDate != null && toDate != null)
+            {
+                dateFilter = $".has('creationTimestamp', between('{fromDate}', '{toDate}'))"; // Add date filter
+            }
+            if (documentPropertyFilters != null) // Dont need to check Count > 0 here
+            {
+                foreach (var documentPropertyFilter in documentPropertyFilters)
+                {
+                    propertyFilters += $".has('{documentPropertyFilter.Key}', '{documentPropertyFilter.Value}')"; // Add property filters
+                }
+            }
+            if (tagIds?.Count > 0)
+            {
+                tagFilters += "out().or(";
+                foreach (string tagId in tagIds)
+                {
+                    tagFilters += $"hasLabel('{label}Tag').has('id', '{tagId}')"; // Add tag filters
+                }
+                tagFilters += $")";
+            }
+            if (relatedVertices?.Count > 0)
+            {
+                if (tagFilters != "")
+                {
+                    tagFilters = "." + tagFilters;
+                }
+                string relatedVerticesString = $".or(";
+                foreach (VertexIdentificator vertexIdentificator in relatedVertices) // relatedVertices is a List of lists that contain the label and id of the vertex.
+                {
+                    relatedVerticesString += $"hasLabel('{vertexIdentificator.Label}').has('id', '{vertexIdentificator.Id}'),";
+                }
+                relatedVerticesString += ")";
+                
+                query = $"g.V(){relatedVerticesString}.repeat(out()).until(hasLabel('document'){propertyFilters}{dateFilter}{tagFilters}).values('id')";
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(tagFilters)) { tagFilters = ".where(" + tagFilters + ")"; }
+                query = $"g.V().hasLabel('{label}'){propertyFilters}{dateFilter}{tagFilters}.values('id')";
+            }
+            //string relatedTags = $".out().or(hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759'))";
+            //string query = $"g.V().or({relatedNodeInfo}).repeat(out()).until(hasLabel('document').has({documentProperties}){dateFilter}{relatedTags}).values('id')";
+            return await _gremlinService.ExecuteGremlinQueryAsync(query);
+        }
+
+        // Below are some working queries I used to base the logic above off of.
+        /*g.V().or(hasLabel('location').has('id', '04dd4bb3-914b-46b5-a8fa-6e14f93c1055'), hasLabel('business').has('id', '0e399535-c640-41e3-86da-a8bf9984b24f'))
+        .repeat(out ()).until(hasLabel('document').has('isTextDocument', 'False').out().hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759'))
+        .values('id')*/
+        /*g.V().or(hasLabel('location').has('id', '04dd4bb3-914b-46b5-a8fa-6e14f93c1055'), hasLabel('business').has('id', '0e399535-c640-41e3-86da-a8bf9984b24f'),)
+        .repeat(out()).until(hasLabel('document').has('isTextDocument', 'False').out().or(hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759')))
+        .values('id')
+        g.V().hasLabel('document').has('isTextDocument', 'False').where(out().or(hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759'),)).values('id')*/
     }
 }
