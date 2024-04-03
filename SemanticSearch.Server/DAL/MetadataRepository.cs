@@ -122,14 +122,9 @@ namespace SemanticSearch.Server.DAL
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
-        public async Task SetEntityProperties(string label, string id, bool updateDocumentTimestamp, Dictionary<string, object> properties)
+        public async Task SetEntityProperties(string label, string id, Dictionary<string, object> properties)
         {
             string query = $"g.V().hasLabel('{label}').has('id', '{id}')";
-            // Update the lastUpdatedTimestamp of the document
-            if (label == "document" && updateDocumentTimestamp)
-            {
-                query += $".property('lastUpdatedTimestamp', '{DateTime.UtcNow.ToString("o")}')";
-            }
             foreach (KeyValuePair<string, object> property in properties)
             {
                 string propertyName = property.Key;

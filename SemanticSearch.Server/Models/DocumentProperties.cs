@@ -10,7 +10,6 @@ namespace SemanticSearch.Server.Models
     {
         public required bool IsTextDocument { get; set; }
         public required string Title { get; set; }
-        public required string LastUpdatedTimestamp { get; set; }
         public required string CreationTimestamp { get; set; }
         // Properties used for version control:
         public required string VersionId { get; set; } // The id shared across versions of the same document

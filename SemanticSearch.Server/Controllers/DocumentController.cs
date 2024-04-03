@@ -228,7 +228,6 @@ namespace SemanticSearch.Server.Controllers
                 IsDepreciated = false,
                 DepreciationDate = null,
                 CreationDate = DateTime.UtcNow.ToString("MM-dd"),
-                LastUpdatedTimestamp = DateTime.UtcNow.ToString("o"),
                 CreationTimestamp = DateTime.UtcNow.ToString("o")
             };
 
@@ -417,7 +416,7 @@ namespace SemanticSearch.Server.Controllers
             {
                 // Start the update of the previous version
                 properties["nextVersionId"] = nextVersionId;
-                var previousDocumentUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, false, properties),
+                var previousDocumentUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, properties),
                     logMessage, documentId, previousVersionId, nextVersionId);
                 if (!previousDocumentUpdated)
                 {
@@ -430,7 +429,7 @@ namespace SemanticSearch.Server.Controllers
                 {
                     { "previousVersionId", previousVersionId },
                 };
-                bothDocumentVersionsUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, false, properties),
+                bothDocumentVersionsUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, properties),
                     logMessage, documentId, previousVersionId, nextVersionId);
 
             }
@@ -439,7 +438,7 @@ namespace SemanticSearch.Server.Controllers
                 properties["nextVersionId"] = "";
                 properties["isDepreciated"] = false;
                 properties["depreciationDate"] = "";
-                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, false, properties),
+                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, properties),
                     logMessage, documentId, previousVersionId, nextVersionId);
                 if (!updated)
                 {
@@ -449,7 +448,7 @@ namespace SemanticSearch.Server.Controllers
             else if (!string.IsNullOrEmpty(nextVersionId))// The document is the oldest version
             {
                 properties["previousVersionId"] = "";
-                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, false, properties),
+                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, properties),
                     logMessage, documentId, previousVersionId, nextVersionId);
                 if (!updated)
                 {
@@ -641,7 +640,7 @@ namespace SemanticSearch.Server.Controllers
         public async Task<IActionResult> GeneratePdf(string id)
         {
             // Validate the input
-            var idValidationResult = UserInputValidation.ValidateId(id);
+            var idValidationResult = InputValidation.ValidateId(id);
 
             if (!idValidationResult.IsValid)
             {

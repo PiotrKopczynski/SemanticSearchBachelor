@@ -151,7 +151,7 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="GremlinQueryExecutionException"></exception>
         /// <exception cref="AuthenticationException"></exception>
         /// <exception cref="TimeoutException"></exception>
-        Task SetEntityProperties(string label, string id, bool updateDocumentTimestamp, Dictionary<string, object> properties);
+        Task SetEntityProperties(string label, string id, Dictionary<string, object> properties);
         /// <summary>
         /// Function that retrieves a list of ids resulting from applying the search filters in the input.
         /// This method assumes that the input has been validated.

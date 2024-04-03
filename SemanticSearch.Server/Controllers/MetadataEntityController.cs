@@ -380,7 +380,7 @@ namespace SemanticSearch.Server.Controllers
 
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                await _metadataRepository.SetEntityProperties(label, id, false, properties);
+                await _metadataRepository.SetEntityProperties(label, id, properties);
                 return Ok("Success!"); // NOTE: In the future it will be probable that the is of the edge is returned to the frontend
             }, logMessage, label, id, properties);
         }
