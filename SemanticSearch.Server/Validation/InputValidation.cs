@@ -124,7 +124,7 @@ namespace SemanticSearch.Server.Validation
             {
                 bool isValid = DateTime.TryParseExact(
                 dateString,
-                "o",
+                "yyyy-MM-ddTHH:mm:ssZ",
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind,
                 out _
@@ -166,6 +166,42 @@ namespace SemanticSearch.Server.Validation
             {
                 return ValidationResult.Success;
             }
+        }
+
+        /// <summary>
+        /// Function for validating the <paramref name="pageNumber"/> and <paramref name="pageSize"/> for pagination.
+        /// </summary>
+        public static ValidationResult ValidatePagination(int pageNumber, int pageSize)
+        {
+            if (pageNumber < 1)
+            {
+                return new ValidationResult(false, "Page number must be greater than 0.");
+            }
+
+            if (pageSize < 1)
+            {
+                return new ValidationResult(false, "Page size must be greater than 0.");
+            }
+
+            return ValidationResult.Success;
+        }
+
+        /// <summary>
+        /// Function for validating that a dictionary does not contain keys that are null.
+        /// </summary>
+        public static ValidationResult ValidateDictionaryKeys(Dictionary<string, object?>? dictionary)
+        {
+            if (dictionary != null)
+            {
+                foreach (var key in dictionary.Keys)
+                {
+                    if (key == null)
+                    {
+                        return new ValidationResult(false, "One of the keys in the dictionary is null.");
+                    }
+                }
+            }
+            return ValidationResult.Success;
         }
     }
 }

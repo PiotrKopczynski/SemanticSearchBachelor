@@ -604,25 +604,28 @@ namespace SemanticSearch.Server.Controllers
         }
 
         /// <summary>
-        /// Endpoint for searching documents.
+        /// Endpoint for searching documents. If the <paramref name="pageNumber"/> and <paramref name="pageSize"/> parameters go out of the
+        /// scope of the search results, an empty array will be returned.
         /// </summary>
         /// <remarks>
         /// This method can return the following HTTP status codes:
-        /// - 200: The document was successfully deleted.
-        /// - 207: The document only partially deleted and or the update of the next version failed while the
-        /// update of the previous version succeded.
+        /// - 200: No errors occured and the search results were returned..
         /// - 400: One of the provided ids is invalid.
-        /// - 404: No document was found for the provided <paramref name="documentId"/>.
         /// - 408: The request timed out.
-        /// - 500: An unexpected server error occurred, or a version control update failed.
+        /// - 500: An unexpected server error occurred.
         /// </remarks>
         [HttpPost]
         [Route("SearchDocuments")]
-        public async Task<IActionResult> SearchDocuments(string? searchString, [FromBody] SearchDTO? searchDTO)
+        public async Task<IActionResult> SearchDocuments(string? searchString, [FromBody] SearchDTO? searchDTO, int pageNumber = 1, int pageSize = 10)
         {
+            // Validate the pagination variables
+            var paginationValidationResult = InputValidation.ValidatePagination(pageNumber, pageSize);
+
+            if (!paginationValidationResult.IsValid)
+            {
+                return BadRequest(paginationValidationResult.ErrorMessage);
+            }
             string logMessage = "The DocumentController:SearchDocuments input given was searchString: {searchString}, searchDTO: {searchDTO}.";
-            int pageNumber = 1; // TODO: Move this to searchDTO such that frontend can choose pagination
-            int pageSize = 10; // TODO: Move this to searchDTO such that frontend can choose pagination
             if (searchDTO == null)  // Perform search without filters
             {
                 List<string> idList = [];   
@@ -654,13 +657,12 @@ namespace SemanticSearch.Server.Controllers
             else // Perform search with filters
             {
                 // Validate input in searchDTO
-                // TODO: Validate that the dictionary keys are not null
                 var validationResults = new[]
                 {
                 InputValidation.ValidateDateString(searchDTO.FromDate),
                 InputValidation.ValidateDateString(searchDTO.ToDate),
-                InputValidation.ValidateIdList(searchDTO.TagIds)
-                // DocumentPropertyFilters are not validated here because empty or null values in the dictionary are valid
+                InputValidation.ValidateIdList(searchDTO.TagIds),
+                InputValidation.ValidateDictionaryKeys(searchDTO.DocumentPropertyFilters)
                 };
 
                 foreach (var validationResult in validationResults)
