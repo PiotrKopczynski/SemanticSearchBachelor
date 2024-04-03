@@ -229,7 +229,7 @@ namespace SemanticSearch.Server.Controllers
                 IsDepreciated = false,
                 DepreciationDate = null,
                 CreationDate = DateTime.UtcNow.ToString("MM-dd"),
-                CreationTimestamp = DateTime.UtcNow.ToString("o")
+                CreationTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
             };
 
             //Extract the start of the text for displaying with the search results
