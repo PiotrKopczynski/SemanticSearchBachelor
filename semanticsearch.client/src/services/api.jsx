@@ -137,8 +137,17 @@ export const deleteDocument = async (id) => {
 
 export const generatePDF = async (id) => {
     try {
-        const response = await axiosInstance.get(`/api/Document/GeneratePDF?id=${id}`);
-        return response.data;
+        const response = await axiosInstance.get(`/api/Document/GeneratePDF?id=${id}`, {
+            responseType: 'blob' // Set responseType to 'blob' to receive binary data
+        });
+
+        // Create a Blob from the octet-stream data
+        const pdfBlob = new Blob([response.data], { type: 'application/pdf' });
+
+        // Generate URL for the Blob
+        const pdfUrl = URL.createObjectURL(pdfBlob);
+
+        return pdfUrl; // Return the URL of the PDF file
     } catch (error) {
         handleError(error);
     }

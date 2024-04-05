@@ -44,12 +44,14 @@ const SearchBar = ({ defaultSearchTerm }) => {
             setFromDate('');
             setToDate('');
         } else {
-            const currentTime = new Date().getTime();
+            const currentTime = new Date().toISOString(); // Get current time in ISO format
             value = parseInt(value);
             const selectedRange = timeRanges.find(range => range.value === value);
             if (selectedRange) {
-                setFromDate(new Date(currentTime - value).toISOString());
-                setToDate(new Date(currentTime).toISOString());
+                const fromDateValue = new Date(Date.now() - value).toISOString(); // Calculate fromDate
+                const toDateValue = currentTime; // toDate is current time
+                setFromDate(fromDateValue.slice(0, 19) + 'Z'); // Format fromDate
+                setToDate(toDateValue.slice(0, 19) + 'Z'); // Format toDate
             }
         }
     };

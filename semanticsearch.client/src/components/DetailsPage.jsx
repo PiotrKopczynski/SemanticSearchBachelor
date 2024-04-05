@@ -42,9 +42,7 @@ const DetailsPage = () => {
         try {
 
             // Generate the PDF
-            const pdfBlob = await generatePDF(id);
-            const blob = new Blob([pdfBlob], { type: 'application/pdf' });
-            const url = URL.createObjectURL(blob);
+            const url = await generatePDF(id);
 
             // Create an anchor element
             const a = document.createElement('a');
