@@ -200,10 +200,14 @@ namespace SemanticSearch.Server.Services
                 _logger.LogError("[DocumentService] The OCR result did not contain any text");
                 throw new ArgumentException("The OCR result did not contain any text");
             }
-  
+
             // Find the DPI from the image  
             double? verticalDPI;
             double? horizontalDPI;
+
+            // Set the stream position to the beginning of the stream
+            documentStream.Position = 0; 
+
             using (SixLabors.ImageSharp.Image image = SixLabors.ImageSharp.Image.Load(documentStream))
             {
                 if (image.Metadata.ResolutionUnits == SixLabors.ImageSharp.Metadata.PixelResolutionUnit.PixelsPerMeter)
@@ -253,58 +257,54 @@ namespace SemanticSearch.Server.Services
             }
 
             // Generate a PDF document stream with a canvas to place text on. The PDF has the same format as the scanned image
-            using (MemoryStream pdfStream = new MemoryStream())
-            {
-                var writer = new PdfWriter(pdfStream);
-                var pdf = new PdfDocument(writer);
-                var page = pdf.AddNewPage(new PageSize(width, height));
-                var document = new iText.Layout.Document(pdf);
-                var canvas = new Canvas(page, page.GetPageSize());
+            var pdfStream = new MemoryStream();
+
+            var writer = new PdfWriter(pdfStream);
+            var pdf = new PdfDocument(writer);
+            var page = pdf.AddNewPage(new PageSize(width, height));
+            var canvas = new Canvas(page, page.GetPageSize());
                 
-                // All the scanned text is currently returned in a single block
-                var textBlock = ocrResult.Read.Blocks[0];
+            // All the scanned text is currently returned in a single block
+            var textBlock = ocrResult.Read.Blocks[0];
 
-                    // Loop through all the textlines 
-                    for (int i = 0; i < textBlock.Lines.Count; i++)
+                // Loop through all the textlines 
+                for (int i = 0; i < textBlock.Lines.Count; i++)
+                {
+                    float averageBot = (float)(textBlock.Lines[i].BoundingPolygon[2].Y + textBlock.Lines[i].BoundingPolygon[3].Y) / 2;
+                    float averageTop = (float)(textBlock.Lines[i].BoundingPolygon[0].Y + textBlock.Lines[i].BoundingPolygon[1].Y) / 2;
+
+                    // TODO: Sometimes the font size varies small amounts between text that should be the same size
+                    // Calculate the height in points of the boundinpolygon by dividing height in pixels by vertical DPI, then multiplying it by 72
+                    // The boundingpolygon height seems to have some padding, so we divide it by 1.5 to get an appropriate font size
+                    iText.Layout.Element.Paragraph paragraph = new iText.Layout.Element.Paragraph().SetFontSize((averageBot - averageTop) / (float)verticalDPI * 48);
+
+                    foreach (var word in textBlock.Lines[i].Words)
                     {
-                        float averageBot = (float)(textBlock.Lines[i].BoundingPolygon[2].Y + textBlock.Lines[i].BoundingPolygon[3].Y) / 2;
-                        float averageTop = (float)(textBlock.Lines[i].BoundingPolygon[0].Y + textBlock.Lines[i].BoundingPolygon[1].Y) / 2;
-
-                        // TODO: Sometimes the font size varies small amounts between text that should be the same size
-                        // Calculate the height in points of the boundinpolygon by dividing height in pixels by vertical DPI, then multiplying it by 72
-                        // The boundingpolygon height seems to have some padding, so we divide it by 1.5 to get an appropriate font size
-                        iText.Layout.Element.Paragraph paragraph = new iText.Layout.Element.Paragraph().SetFontSize((averageBot - averageTop) / (float)verticalDPI * 48);
-
-                        foreach (var word in textBlock.Lines[i].Words)
+                        if (word.Confidence > 0.8)
                         {
-                            if (word.Confidence > 0.8)
-                            {
-                                paragraph.Add($"{word.Text} ");
-                            }
-                            // Use "*" to warn about low confidence of a word
-                            else if (word.Confidence > 0.5)
-                            {
-                                paragraph.Add($"{word.Text}(*) ");
-                            }
-                            else
-                            {
-                                paragraph.Add($"{word.Text}(**) ");
-                            }
+                            paragraph.Add($"{word.Text} ");
                         }
-                        // Add the textline at the same position in the PDF as it was in the image. Convert y-coordinates from image grid to PDF grid,
-                        // since image has (0,0) at top left corner while PDF has (0,0) at bottom left corner. Also convert coordinates to points
-                        canvas.Add(paragraph.SetFixedPosition(textBlock.Lines[i].BoundingPolygon[3].X / 
-                            (float)horizontalDPI * 72, height - textBlock.Lines[i].BoundingPolygon[3].Y / 
-                            (float)verticalDPI * 72, width));
+                        // Use "*" to warn about low confidence of a word
+                        else if (word.Confidence > 0.5)
+                        {
+                            paragraph.Add($"{word.Text}(*) ");
+                        }
+                        else
+                        {
+                            paragraph.Add($"{word.Text}(**) ");
+                        }
                     }
+                    // Add the textline at the same position in the PDF as it was in the image. Convert y-coordinates from image grid to PDF grid,
+                    // since image has (0,0) at top left corner while PDF has (0,0) at bottom left corner. Also convert coordinates to points
+                    canvas.Add(paragraph.SetFixedPosition(textBlock.Lines[i].BoundingPolygon[3].X / 
+                        (float)horizontalDPI * 72, height - textBlock.Lines[i].BoundingPolygon[3].Y / 
+                        (float)verticalDPI * 72, width));
+                }
 
-                canvas.Close();
-                document.Close();
+            // Set the stream position to the beginning of the stream
+            pdfStream.Position = 0; 
 
-                pdfStream.Position = 0; 
-
-                return pdfStream; 
-            }
+            return pdfStream; 
         }
 
         public void ReadStopWords(string file)

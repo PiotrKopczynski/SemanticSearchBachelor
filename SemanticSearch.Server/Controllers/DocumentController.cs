@@ -788,10 +788,10 @@ namespace SemanticSearch.Server.Controllers
                     return NotFound("The document file for the given id was not found.");
                 }
 
-                var pdf = _documentService.generatePDF(documentFile);
+                var pdf = await _documentService.generatePDF(documentFile);
 
                 // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
-                return File(documentFile, "application/octet-stream");
+                return File(pdf, "application/octet-stream");
             }, logMessage, id);
         }
     }
