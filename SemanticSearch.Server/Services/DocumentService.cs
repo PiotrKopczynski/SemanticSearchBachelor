@@ -140,6 +140,9 @@ namespace SemanticSearch.Server.Services
                 }
             }
 
+            // Manually close this stream as we dont need it anymore
+            documentStream.Close();
+
             float height;
             float width;
 
@@ -182,7 +185,7 @@ namespace SemanticSearch.Server.Services
 
                     foreach (var word in textBlock.Lines[i].Words)
                     {
-                        if (word.Confidence > 0.8)
+                    if (word.Confidence > 0.8)
                         {
                             paragraph.Add($"{word.Text} ");
                         }
@@ -203,10 +206,13 @@ namespace SemanticSearch.Server.Services
                         (float)verticalDPI * 72, width));
                 }
 
-            // Set the stream position to the beginning of the stream
-            pdfStream.Position = 0; 
+            // Close all used resources to make sure that the PDF is created correctly
+            canvas.Close();
+            pdf.Close();
+            writer.Close(); 
 
-            return pdfStream; 
+            // Need to create a new stream as the previous one was closed when closing the resources
+            return new MemoryStream(pdfStream.ToArray()); 
         }
 
         public void ReadStopWords(string file)
