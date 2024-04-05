@@ -68,7 +68,7 @@ nav {
 }
 
 .searchcard {
-    background-color: #263238;
+    background-color: rgba(0, 0, 0, 0.4);
 }
 
 
@@ -156,3 +156,30 @@ button[type="search"] {
     .details-table tr:nth-child(even) {
         background-color: #444; /* Even row background color */
     }
+
+.delete-card-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5); /* Darken the background */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.delete-card-modal {
+    background-color: #333;
+    border: 1px solid white; /* White border */
+    padding: 20px;
+    border-radius: 8px;
+}
+
+.delete-card-modal-content {
+    text-align: center;
+}
+
+.delete-card-modal-buttons button {
+    margin: 0 10px;
+}

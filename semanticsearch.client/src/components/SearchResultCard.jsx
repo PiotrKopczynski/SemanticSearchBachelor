@@ -10,16 +10,16 @@ const SearchResultCard = ({ result }) => {
     };
     // <p className="card-text"><small className="card-text">{ result.date }</small></p>
     return (
-        <div className="card mb-3 searchcard text-white" style={{ minHeight: '200px', maxWidth: '700px', position: 'relative' }}>
+        <div className="card mb-3 searchcard text-white" style={{ minHeight: '200px', maxWidth: '700px', position: 'relative'}}>
             <div className="row no-gutters">
                 <div className="col-md-4">
-                    <img src="src/assets/fileicon.svg" className="card-img" alt="Card image" style={{ imageRendering: 'pixelated', maxHeight: '200px' }} />
+                    <img src="src/assets/fileicon.svg" className="card-img" alt="Card image" style={{ imageRendering: 'pixelated', maxHeight: '200px', padding: '1rem' }} />
                 </div>
                 <div className="col-md-8">
                     <div className="card-body">
                         <h2 className="card-title">{result.title}</h2>
                         <p className="card-text">
-                            {result.initialText}
+                            {result.initialText} ...
                         </p>
                         <br></br>
                         <button className="btn btn-primary" onClick={handleDetailsClick} style={{ position: 'absolute', bottom: '20px', right: '30px' }}>View Details</button>

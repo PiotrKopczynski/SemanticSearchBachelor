@@ -12,9 +12,18 @@ const axiosInstance = axios.create({
 
 // Error handler function
 const handleError = (error) => {
-    console.error('API Error:', error.message || error.response.data.message);
-    throw error;
+    if (error.response && error.response.data) {
+        console.error('API Error Q1:', error.response.data || error.message);
+        throw error.response.data;
+    } else if (error.response && error.response.data.message) {
+        console.error('API Error Q2:', error.response.data.message || error.message);
+        throw error.response.data.message;
+    } else {
+        console.error('API Error Q3:', error.message || 'Unknown error occurred');
+        throw error;
+    }
 };
+
 
 // Document Endpoints
 export const getDocument = async (id) => {
@@ -62,8 +71,9 @@ export const getDocumentTest = async () => {
 
 export const getDocumentFile = async (id) => {
     try {
-        const response = await axiosInstance.get(`/api/Document/GetDocumentFile?id=${id}`);
-        return response.data;
+        const response = await axiosInstance.get(`/api/Document/GetDocumentFile?id=${id}`, { responseType: 'blob' });
+        const blob = new Blob([response.data], { type: response.headers['content-type'] });
+        return URL.createObjectURL(blob);
     } catch (error) {
         handleError(error);
     }
@@ -118,8 +128,8 @@ export const updateDocument = async (id, updatedData) => {
 
 export const deleteDocument = async (id) => {
     try {
-        const response = await axiosInstance.delete(`/api/Document/DeleteDocument?documentId=${id}`);
-        return response.data;
+        const response = await axiosInstance.delete(`/api/Document/DeleteDocumentVersion?documentId=${id}`);
+        return response;
     } catch (error) {
         handleError(error);
     }
@@ -127,7 +137,7 @@ export const deleteDocument = async (id) => {
 
 export const generatePDF = async (id) => {
     try {
-        const response = await axiosInstance.delete(`/api/Document/GeneratePdf?id=${id}`);
+        const response = await axiosInstance.get(`/api/Document/GeneratePDF?id=${id}`);
         return response.data;
     } catch (error) {
         handleError(error);
@@ -173,19 +183,37 @@ const testresponse = [
     { title: 'This is a test 5', initialText: 'This is the description of test 5', id: '5' },
 ];
 
-// Search Endpoints
-export const searchDocuments = async (searchString) => {
+// Search Endpoint
+export const searchDocuments = async (searchString, fromDate, toDate, retries = 5) => {
     try {
-        const response = await axiosInstance.post(`/api/Document/SearchDocuments?searchString=${searchString}`);
+        // Create the request body object
+        const requestBody = {};
 
+        if (fromDate !== '') {
+            requestBody.fromDate = fromDate;
+        }
+        if (toDate !== '') {
+            requestBody.toDate = toDate;
+        }
+
+        // Send the request with the request body
+        const response = await axiosInstance.post(`/api/Document/SearchDocuments?searchString=${searchString}`, requestBody);
+
+        // Check if the response status is 200
         if (response.status !== 200) {
-            console.log(response.status);
             // Handle non-successful response status here
             return;
         }
 
+        // Return the response data
         return response.data;
     } catch (error) {
-        handleError(error);
+        // This catch is only because error code 415 is a thing
+        if (error.response && error.response.status === 415 && retries > 0) {
+            console.log('Error code 415 occurred, retries left:', retries);
+            return searchDocuments(searchString, fromDate, toDate, retries - 1);
+        } else {
+            handleError(error)
+        }
     }
 };
