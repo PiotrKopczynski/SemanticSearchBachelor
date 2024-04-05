@@ -8,16 +8,13 @@ namespace SemanticSearch.Server.Services
     public class GremlinService : IGremlinService
     {
         private readonly GremlinClient _gremlinClient;
-        private readonly ILogger<GremlinService> _logger;
 
         /// <summary>
         /// Service used for communicating with the Azure Cosmos Gremlin database.
         /// Method documentation is found in the interface.
         /// </summary>
-        public GremlinService(IConfiguration configuration,
-            ILogger<GremlinService> logger)
+        public GremlinService(IConfiguration configuration)
         {
-            _logger = logger;
             string? hostName = configuration["GremlinConfiguration:HostName"] ??
                 throw new ApplicationConfigurationException("GremlinConfiguration:HostName was null when retrieved from the configuration.");
             int port = 443;

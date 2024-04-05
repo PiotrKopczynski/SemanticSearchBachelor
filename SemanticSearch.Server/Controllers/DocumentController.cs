@@ -60,7 +60,6 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpGet]
         [Route("GetDocumentMetadata")]
-
         public async Task<IActionResult> GetDocumentMetadata(string id)
         {
             // Validate the input
@@ -81,7 +80,7 @@ namespace SemanticSearch.Server.Controllers
                     return NotFound("The document metadata for the given id was not found.");
                 }
                 var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
-                return Ok(new
+                return Ok(new DocumentMetadataResult
                 {
                     DocumentProperties = documentProperties,
                     DocumentRelations = documentRelations
