@@ -85,7 +85,23 @@ namespace SemanticSearch.Server.ExceptionHandling
             catch (ArgumentException e)
             {
                 _logger.LogError(e, logMessage, logParameters);
-                return new ObjectResult("The OCR did not find any text.")
+                return new ObjectResult("The input from the the request is not valid.")
+                {
+                    StatusCode = StatusCodes.Status400BadRequest
+                };
+            }
+            catch (FileNotFoundException e)
+            {
+                _logger.LogError(e, logMessage, logParameters);
+                return new ObjectResult("Could not find the file.")
+                {
+                    StatusCode = StatusCodes.Status500InternalServerError
+                };
+            }
+            catch (IOException e)
+            {
+                _logger.LogError(e, logMessage, logParameters);
+                return new ObjectResult("Could not handle the input from the request.")
                 {
                     StatusCode = StatusCodes.Status400BadRequest
                 };

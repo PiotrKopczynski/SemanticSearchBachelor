@@ -1,6 +1,5 @@
 ﻿using Azure.AI.Vision.ImageAnalysis;
 using Azure;
-using Azure.Identity;
 
 namespace SemanticSearch.Server.Services
 {
@@ -22,17 +21,8 @@ namespace SemanticSearch.Server.Services
 
             if (_apiKey != null && _apiEndpoint != null)
             {
-                try
-                {
-                    // Try to create a client towards the ImageAnalysis API
-                    _ocrClient = new ImageAnalysisClient(new Uri(_apiEndpoint), new AzureKeyCredential(_apiKey));
-                    _logger.LogInformation("Successfully created the ImageAnalysis client");
-                }
-                catch (Exception e)
-                {
-                    _logger.LogError("[ImageAnalysisService] Failed to create the ImageAnalysis client: {e}", e.Message);
-                    throw;
-                };
+                // Try to create a client towards the ImageAnalysis API
+                _ocrClient = new ImageAnalysisClient(new Uri(_apiEndpoint), new AzureKeyCredential(_apiKey));
             }
             else
             {
@@ -43,42 +33,9 @@ namespace SemanticSearch.Server.Services
 
         public async Task<ImageAnalysisResult> PerformOCR(Stream imageStream)
         {
+            ImageAnalysisResult result = _ocrClient.Analyze(BinaryData.FromStream(imageStream), VisualFeatures.Read, new ImageAnalysisOptions { GenderNeutralCaption = true });
 
-            try
-            {
-                ImageAnalysisResult result = _ocrClient.Analyze(BinaryData.FromStream(imageStream), VisualFeatures.Read, new ImageAnalysisOptions { GenderNeutralCaption = true });
-
-                return await Task.FromResult(result);
-            }
-            catch (AuthenticationFailedException e)
-            {
-                _logger.LogError("[ImageAnalysisService] The authentication to perform OCR with Azure AI Image Analysis failed: {e}", e.Message);
-                throw;
-            }
-            catch (HttpRequestException e)
-            {
-                _logger.LogError("[ImageAnalysisService] Failed to request OCR from Azure AI Image Analysis: {e}", e.Message);
-                throw;
-            }
-            catch (NotSupportedException e)
-            {
-                _logger.LogError("[ImageAnalysisService] The image file provided to performOCR() is not supported by 'OpenReadStream': {e}", e.Message);
-                throw;
-            }
-            catch (FileNotFoundException e)
-            {
-                _logger.LogError("[ImageAnalysisService] Failed to find the image file to perform OCR on: {e}", e.Message);
-                throw;
-            }
-            catch (IOException e)
-            {
-                _logger.LogError("[ImageAnalysisService] Something went wrong when trying to read the image file to perform OCR on: {e}", e.Message);
-                throw;
-            }
-            catch (Exception e) {
-                _logger.LogError("[ImageAnalysisService] Unknown failure when trying to perform OCR: {e}", e.Message);
-                throw;
-            }
+            return await Task.FromResult(result);
         }
     }
 }
