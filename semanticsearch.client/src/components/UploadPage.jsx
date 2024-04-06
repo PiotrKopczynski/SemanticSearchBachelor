@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 const UploadPage = () => {
     const [selectedFile, setSelectedFile] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
+    const [previewText, setPreviewText] = useState(null);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [title, setTitle] = useState('');
@@ -16,7 +17,17 @@ const UploadPage = () => {
     const handleFileChange = (event) => {
         const file = event.target.files[0];
 
-        // Create an image element to load the file
+        // Check if the file type is supported (image or text)
+        if (file.type.startsWith('image/')) {
+            handleImageFile(file);
+        } else if (file.type.startsWith('text/')) {
+            handleTextFile(file);
+        } else {
+            setErrorMessage('Unsupported file type.');
+        }
+    };
+
+    const handleImageFile = (file) => {
         const img = new Image();
         img.onload = function () {
             // Check image dimensions
@@ -48,6 +59,16 @@ const UploadPage = () => {
 
         // Load the file into the image element
         img.src = URL.createObjectURL(file);
+    };
+
+    const handleTextFile = (file) => {
+        const reader = new FileReader();
+        setSelectedFile(file);
+        reader.onloadend = () => {
+            setPreviewText(reader.result);
+        };
+        reader.readAsText(file);
+        setTitle(file.name);
     };
 
     const handleMetadataChange = (e) => {
@@ -109,6 +130,12 @@ const UploadPage = () => {
                 <div>
                     <h3>Preview:</h3>
                     <img src={previewImage} alt="Preview" style={{ maxWidth: '100%', maxHeight: '200px' }} />
+                </div>
+            )}
+            {previewText && (
+                <div>
+                    <h3>Preview:</h3>
+                    <p alt="Preview">{previewText}</p>
                 </div>
             )}
             <input type="file" accept=".pdf,.doc,.docx,.txt,.png,.jpg" onChange={handleFileChange} />
