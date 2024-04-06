@@ -1,13 +1,11 @@
 ﻿using Aspose.Words;
 using Azure.AI.Vision.ImageAnalysis;
-using iText.Kernel.Exceptions;
 using iText.Kernel.Geom;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
 using iText.Kernel.Pdf.Canvas.Parser.Listener;
 using iText.Layout;
 using SemanticSearch.Server.CustomExceptions;
-using System.ComponentModel;
 
 namespace SemanticSearch.Server.Services
 {
@@ -35,11 +33,10 @@ namespace SemanticSearch.Server.Services
             switch (document.ContentType.ToLower())
             {
                 case "image/png" or "image/jpeg":
-                    try
+                    isTextDocument = false;
+                    // Create a read stream from the file
+                    using (Stream stream = document.OpenReadStream())
                     {
-                        isTextDocument = false;
-                        // Create a read stream from the file
-                        using Stream stream = document.OpenReadStream();
                         var ocrResult = await _imageAnalysisService.PerformOCR(stream);
                         if (ocrResult.Read.Blocks.Count > 0)
                         {
@@ -51,21 +48,14 @@ namespace SemanticSearch.Server.Services
                         }
                         else
                         {
-                            _logger.LogError("[DocumentService] In textFromDoucment(), the OCR result did not contain any text");
+                            throw new ArgumentException("The OCR result did not contain any text");
                         }
                     }
-                    // Exceptions have been handled individually in performOCR already
-                    catch (Exception) 
-                    {
-                        _logger.LogError("[DocumentService] Exception: In textFromDoucment(), failed to perform OCR on the document");
-                        throw;
-                    }
-                        break;
+                    break;
 
                 case "application/pdf":
-                    try
+                    using (Stream stream = document.OpenReadStream())
                     {
-                        using Stream stream = document.OpenReadStream();
                         using var pdf = new PdfDocument(new PdfReader(stream));
                         var strat = new LocationTextExtractionStrategy();
 
@@ -74,109 +64,31 @@ namespace SemanticSearch.Server.Services
                             textResult += PdfTextExtractor.GetTextFromPage(pdf.GetPage(i), strat);
                         }
                     }
-                    catch (PdfException e)
-                    {
-                        _logger.LogError("[DocumentService] There is something wrong with the PDF provided for text extraction: {e}", e.Message);
-                        throw;
-                    }
-                    catch (NotSupportedException e)
-                    {
-                        _logger.LogError("[DocumentService] The PDF file provided to textFromDocument() is not supported by 'OpenReadStream': {e}", e.Message);
-                        throw;
-                    }
-                    catch (FileNotFoundException e)
-                    {
-                        _logger.LogError("[DocumentService] Failed to find the PDF file to extract text from: {e}", e.Message);
-                        throw;
-                    }
-                    catch (IOException e)
-                    {
-                        _logger.LogError("[DocumentService] Something went wrong when trying to read the PDF file to extract text from: {e}", e.Message);
-                        throw;
-                    }
-                    catch (Exception e)
-                    {
-                        _logger.LogError("[DocumentService] Unkown failure when trying to extract text from a PDF document: {e}", e.Message);
-                        throw;
-                    }
                     break;
 
                 // Handles .doc and .docx word documents
-                case "application/msword" or "application /vnd.openxmlformats-officedocument.wordprocessingml.document":
-                    try
+                case "application/msword" or "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+                    using (Stream stream = document.OpenReadStream())
                     {
-                        using Stream stream = document.OpenReadStream();
                         var doc = new Aspose.Words.Document(stream);
                         textResult += doc.ToString(SaveFormat.Text);
-                    }
-                    catch (UnsupportedFileFormatException e)
-                    {
-                        _logger.LogError("[DocumentService] The MS Word file provided to textFromDocument() does not have the correct format: {e}", e.Message);
-                        throw;
-                    }
-                    catch (LicenseException e)
-                    {
-                        _logger.LogError("[DocumentService] The provdided license for Aspose is not valid: {e}", e.Message);
-                        throw;
-                    }
-                    catch (NotSupportedException e)
-                    {
-                        _logger.LogError("[DocumentService] The MS Word file provided to textFromDocument() is not supported by 'OpenReadStream': {e}", e.Message);
-                        throw;
-                    }
-                    catch (FileNotFoundException e)
-                    {
-                        _logger.LogError("[DocumentService] Failed to find the MS Word file to extract text from: {e}", e.Message);
-                        throw;
-                    }
-                    catch (IOException e)
-                    {
-                        _logger.LogError("[DocumentService] Something went wrong when trying to read the MS Word file to extract text from: {e}", e.Message);
-                        throw;
-                    }
-                    catch (Exception e)
-                    {
-                        _logger.LogError("[DocumentService] Unkown failure when trying to extract text from a MS Word document: {e}", e.Message);
-                        throw;
                     }
                     break;
 
                 case "text/plain":
-                    try
+                    using (Stream stream = document.OpenReadStream())
                     {
-                        using Stream stream = document.OpenReadStream();
                         using var reader = new StreamReader(stream);
                         while (!reader.EndOfStream)
                         {
                             textResult += reader.ReadLine();
                         }
                     }
-                    catch (ArgumentException e)
-                    {
-                        _logger.LogError("[DocumentService] In textFromDocument(), the stream from the plain text document is not valid for StreamReader: {e}", e.Message);
-                        throw;
-                    }
-                    catch (FileNotFoundException e)
-                    {
-                        _logger.LogError("[DocumentService] Failed to find the plain text file to extract text from: {e}", e.Message);
-                        throw;
-                    }
-                    catch (IOException e)
-                    {
-                        _logger.LogError("[DocumentService] Something went wrong when trying to read the plain text file to extract text from: {e}", e.Message);
-                        throw;
-                    }
-                    catch (Exception e)
-                    {
-                        _logger.LogError("[DocumentService] In textFromDoucment(), failed to read the plain text document: {e}", e.Message);
-                        throw;
-                    }
                     break;
 
                 default:
-                    _logger.LogError("[DocumentService] The document type provided for textFromDocument() is not supported");
                     throw new UnsupportedDocumentException("The document type provided for text extraction is not supported");
-        }
+            }
             return (textResult, isTextDocument);
         }
 
@@ -184,20 +96,10 @@ namespace SemanticSearch.Server.Services
         {
             ImageAnalysisResult? ocrResult;
 
-            try
-            {
-                ocrResult = await _imageAnalysisService.PerformOCR(documentStream);
-            }
-            // Exceptions have been handled individually in performOCR already
-            catch (Exception)
-            {
-                _logger.LogError("[DocumentService] Exception: In generatePdf(), failed to perform OCR on the document");
-                throw;
-            }
+            ocrResult = await _imageAnalysisService.PerformOCR(documentStream);
 
             if (ocrResult.Read.Blocks.Count <= 0)
             {
-                _logger.LogError("[DocumentService] The OCR result did not contain any text");
                 throw new ArgumentException("The OCR result did not contain any text");
             }
 
@@ -237,6 +139,9 @@ namespace SemanticSearch.Server.Services
                     horizontalDPI = image.Metadata.HorizontalResolution;
                 }
             }
+
+            // Manually close this stream as we dont need it anymore
+            documentStream.Close();
 
             float height;
             float width;
@@ -280,7 +185,7 @@ namespace SemanticSearch.Server.Services
 
                     foreach (var word in textBlock.Lines[i].Words)
                     {
-                        if (word.Confidence > 0.8)
+                    if (word.Confidence > 0.8)
                         {
                             paragraph.Add($"{word.Text} ");
                         }
@@ -301,10 +206,13 @@ namespace SemanticSearch.Server.Services
                         (float)verticalDPI * 72, width));
                 }
 
-            // Set the stream position to the beginning of the stream
-            pdfStream.Position = 0; 
+            // Close all used resources to make sure that the PDF is created correctly
+            canvas.Close();
+            pdf.Close();
+            writer.Close(); 
 
-            return pdfStream; 
+            // Need to create a new stream as the previous one was closed when closing the resources
+            return new MemoryStream(pdfStream.ToArray()); 
         }
 
         public void ReadStopWords(string file)
@@ -316,7 +224,6 @@ namespace SemanticSearch.Server.Services
                 string[] stopWordsArray = File.ReadAllLines(file);
                 // Use UnionWith to make the addition in bulk and not one by one.
                 _stopWordSet.UnionWith(stopWordsArray);
-
             }
             catch (Exception e)
             {
