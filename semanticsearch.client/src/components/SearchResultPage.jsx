@@ -27,6 +27,8 @@ const SearchResultPage = () => {
             const toDate = new URLSearchParams(location.search).get('toDate');
             setSearchResults([]);
             setLoading(true);
+            setCurrentPage(1);
+            setPaginationDisabled(false);
 
             // Call the searchDocuments function from API
             const data = await searchDocuments(searchTerm, fromDate, toDate);
