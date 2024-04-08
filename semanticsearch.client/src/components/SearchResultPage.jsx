@@ -3,11 +3,14 @@ import { useLocation } from 'react-router-dom';
 import { searchDocuments } from '../services/api';
 import SearchResultCard from './SearchResultCard';
 import SearchBar from './SearchBar';
+import Pagination from './Modules/Pagination';
 
 const SearchResultPage = () => {
     const [errorMessage, setErrorMessage] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [paginationDisabled, setPaginationDisabled] = useState(false);
     const location = useLocation();
     const query = new URLSearchParams(location.search).get('query');
 
@@ -36,13 +39,38 @@ const SearchResultPage = () => {
         }
     };
 
+    const handlePageChange = async (page) => {
+        // Update the current page state
+        setCurrentPage(page);
+
+        const fromDate = new URLSearchParams(location.search).get('fromDate');
+        const toDate = new URLSearchParams(location.search).get('toDate');
+
+        try {
+            // Call searchDocuments to fetch new results for the given page
+            const newResults = await searchDocuments(query, fromDate, toDate, page);
+
+            if (newResults.length < 10) {
+                setPaginationDisabled(true);
+            }
+
+            // Update searchResults state by appending newResults
+            setSearchResults(prevResults => [...prevResults, ...newResults]);
+        } catch (error) {
+            // Handle errors here
+            console.error('Error fetching search results:', error);
+            setErrorMessage(`Error: ${error}`);
+        }
+    };
+
+
     return (
         <div style={{ textAlign: 'left', paddingTop: '60px' }}>
             <h2>Search</h2>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             <SearchBar defaultSearchTerm={query} />
             <br></br>
-            <h1>{searchResults.length === 1 ? '1 Result' : `${searchResults.length} Results`} for search "{query}"</h1>
+            <h1>{searchResults.length === 1 ? '1 Result' : `${searchResults.length}${paginationDisabled ? '' : '+' } Results`} for search "{query}"</h1>
             {loading && (
                 <div>
                     <img src="src/assets/loading.gif" alt="Loading..." style={{ height: '100px', width: '100px' }} />
@@ -56,6 +84,7 @@ const SearchResultPage = () => {
                     ))}
                 </div>
             )}
+            <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled}  />
         </div>
     );
 };

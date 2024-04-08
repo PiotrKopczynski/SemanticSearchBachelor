@@ -193,9 +193,10 @@ const testresponse = [
 ];
 
 // Search Endpoint
-export const searchDocuments = async (searchString, fromDate, toDate, retries = 5) => {
+export const searchDocuments = async (searchString, fromDate, toDate, pageNumber, retries = 5) => {
     try {
         // Create the request body object
+        console.log(pageNumber)
         const requestBody = {};
 
         if (fromDate !== '') {
@@ -205,8 +206,14 @@ export const searchDocuments = async (searchString, fromDate, toDate, retries = 
             requestBody.toDate = toDate;
         }
 
+        // Construct the URL with searchString and optionally pageNumber
+        let url = `/api/Document/SearchDocuments?searchString=${searchString}`;
+        if (pageNumber !== undefined) {
+            url += `&pageNumber=${pageNumber}`;
+        }
+
         // Send the request with the request body
-        const response = await axiosInstance.post(`/api/Document/SearchDocuments?searchString=${searchString}`, requestBody);
+        const response = await axiosInstance.post(url, requestBody);
 
         // Check if the response status is 200
         if (response.status !== 200) {
@@ -220,9 +227,9 @@ export const searchDocuments = async (searchString, fromDate, toDate, retries = 
         // This catch is only because error code 415 is a thing
         if (error.response && error.response.status === 415 && retries > 0) {
             console.log('Error code 415 occurred, retries left:', retries);
-            return searchDocuments(searchString, fromDate, toDate, retries - 1);
+            return searchDocuments(searchString, fromDate, toDate, pageNumber , retries - 1);
         } else {
-            handleError(error)
+            handleError(error);
         }
     }
 };
