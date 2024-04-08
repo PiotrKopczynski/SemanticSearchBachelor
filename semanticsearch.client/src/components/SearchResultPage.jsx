@@ -42,8 +42,6 @@ const SearchResultPage = () => {
     };
 
     const handlePageChange = async (page) => {
-        // Update the current page state
-        setCurrentPage(page);
 
         const fromDate = new URLSearchParams(location.search).get('fromDate');
         const toDate = new URLSearchParams(location.search).get('toDate');
@@ -51,7 +49,7 @@ const SearchResultPage = () => {
         try {
             // Call searchDocuments to fetch new results for the given page
             const newResults = await searchDocuments(query, fromDate, toDate, page);
-
+            setCurrentPage(page);
             if (newResults.length < 10) {
                 setPaginationDisabled(true);
             }
@@ -61,7 +59,7 @@ const SearchResultPage = () => {
         } catch (error) {
             // Handle errors here
             console.error('Error fetching search results:', error);
-            setErrorMessage(`Error: ${error}`);
+            setErrorMessage(`Error changing page: ${error}`);
         }
     };
 

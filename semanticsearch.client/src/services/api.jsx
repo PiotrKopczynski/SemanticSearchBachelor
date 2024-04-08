@@ -196,7 +196,6 @@ const testresponse = [
 export const searchDocuments = async (searchString, fromDate, toDate, pageNumber, retries = 5) => {
     try {
         // Create the request body object
-        console.log(pageNumber)
         const requestBody = {};
 
         if (fromDate !== '') {
@@ -218,7 +217,7 @@ export const searchDocuments = async (searchString, fromDate, toDate, pageNumber
         // Check if the response status is 200
         if (response.status !== 200) {
             // Handle non-successful response status here
-            return;
+            throw new Error(response.status);
         }
 
         // Return the response data
