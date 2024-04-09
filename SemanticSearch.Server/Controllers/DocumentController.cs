@@ -10,6 +10,8 @@ using Gremlin.Net.Driver;
 using SemanticSearch.Server.ExceptionHandling;
 using System;
 using iText.Kernel.Pdf;
+using System.IO.Compression;
+using Newtonsoft.Json;
 
 namespace SemanticSearch.Server.Controllers
 {
@@ -278,7 +280,82 @@ namespace SemanticSearch.Server.Controllers
         }
 
         /// <summary>
-        /// Endpoint for uploading a updated document file of exsisting document.
+        /// Endpoint for uploading several document files provided in a zip-file in parallel.
+        /// </summary>
+        /// <returns>
+        /// Returns the count of successfull document uploads, the count of failed document uploads, 
+        /// and the UploadDocumentDTO's of the documents that failed to upload.
+        /// </returns>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: Returns the upload results.
+        /// - 400: The provided zipFile and list of UploadDocumentDTO's did not have the same length.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
+        [HttpPost]
+        [Route("UploadDocuments")]
+        public async Task<IActionResult> UploadDocuments([FromForm] UploadDocumentsDTO dto)
+        {
+            List<UploadDocumentDTO>? uploadDocumentDTOs;
+            // Read the text file containing the UploadDocumentDTO's in JSON format.
+            using (var reader = new StreamReader(dto.DTOsFile.OpenReadStream()))
+            {
+                var json = await reader.ReadToEndAsync();
+                uploadDocumentDTOs = JsonConvert.DeserializeObject<List<UploadDocumentDTO>>(json);
+            }
+
+            // Extract files from the ZIP file and start a new task for each file
+            var tasks = new List<Task<(IActionResult Result, UploadDocumentDTO DTO)>>(); // Define the return variables of each upload task
+            using (var stream = new MemoryStream())
+            {
+                await dto.ZipFile.CopyToAsync(stream);
+                using (var archive = new ZipArchive(stream))
+                {
+                    if (archive.Entries.Count != uploadDocumentDTOs?.Count)
+                    {
+                        return BadRequest("The number of DTOs must be the same as the number of files in the ZIP file.");
+                    }
+                    int i = 0;
+                    foreach (var entry in archive.Entries)
+                    {
+                        using (var entryStream = entry.Open())
+                        {
+                            // Here the files are shortly stored in-memory. This can be a problem in the future for large files.
+                            var memoryStream = new MemoryStream();
+                            await entryStream.CopyToAsync(memoryStream);
+                            memoryStream.Position = 0;
+
+                            var file = new FormFile(memoryStream, 0, entry.Length, null, entry.Name)
+                            {
+                                Headers = new HeaderDictionary(),
+                                ContentType = GetContentType(entry.Name)
+                            };
+                            var uploadDocumentDTO = uploadDocumentDTOs[i++];
+                            tasks.Add(Task.Run(async () => (await UploadDocument(file, uploadDocumentDTO), uploadDocumentDTO)));
+                        }
+                    }
+                }
+            }
+            // Wait for all tasks to complete
+            var results = await Task.WhenAll(tasks);
+            // Count the number of failed uploads
+            int failedCount = results.Count(result => !(result.Result is OkObjectResult || result.Result is OkResult));
+            // Get the uploadDocumentDTO of the failed uploads for information
+            var failedUploadDTOList = results.Where(result => !(result.Result is OkObjectResult || result.Result is OkResult))
+                .Select(result => result.DTO).ToList();
+
+            return Ok(new UploadDocumentsResult
+            {
+                UploadedCount = results.Length - failedCount,
+                FailedUploadsCount = failedCount,
+                FailedUploadDocumentDTO = failedUploadDTOList
+            });
+        }
+
+        /// <summary>
+        /// Endpoint for uploading a updated document file of an exsisting document.
         /// Uploads the document as a new document to all databases.
         /// Sets the correct version control properties for the old and new document.
         /// </summary>
@@ -288,7 +365,7 @@ namespace SemanticSearch.Server.Controllers
         /// <remarks>
         /// This method can return the following HTTP status codes:
         /// - 200: Retrieval successful with the results in the body.
-        /// - 400: The provided <paramref name="previousId"/> were invalid.
+        /// - 400: The provided input was invalid.
         /// - 408: The request timed out.
         /// - 500: An unexpected server error occurred.
         /// - 503: A service was unavailable.
@@ -416,7 +493,7 @@ namespace SemanticSearch.Server.Controllers
         /// <remarks>
         /// This method can return the following HTTP status codes:
         /// - 200: All documents were successfully deleted.
-        /// - 207: Some documents were only partially deleted..
+        /// - 207: Some documents failed to delete or were only partially deleted.
         /// - 400: The provided <paramref name="versionId"/> is invalid.
         /// - 404: No documents were found for the provided <paramref name="versionId"/>.
         /// - 408: The request timed out.
@@ -453,7 +530,7 @@ namespace SemanticSearch.Server.Controllers
             {
                 return vertexIdListResult;
             }
-            // Retrieve the documentIds from the okObjectResult
+            // Retrieve the documentIds from the OkObjectResult
             documentIds = okObjectResult.Value as ResultSet<dynamic>;
 
             List<Task<bool>> versionDeletions = [];
@@ -469,9 +546,10 @@ namespace SemanticSearch.Server.Controllers
 
             if (results.Any(result => !result))
             {
-                //var failedIds = documentIds.Where((id, index) => !results[index]).Select(id => id.ToString());
+                var failedIds = documentIds.Where((id, index) => !results[index]).Select(id => id.ToString());
                 // Maybe consider returning the id's of failed deletions to the frontend.
-                return StatusCode(StatusCodes.Status207MultiStatus, "Some documents were only partially deleted.");
+                return StatusCode(StatusCodes.Status207MultiStatus, $"Some documents failef to delete or were partially deleted. " +
+                    $"The id's of documents that failed to delete or were partially deleted are: {failedIds}");
             }
 
             return Ok("All documents were successfully deleted.");
@@ -498,20 +576,13 @@ namespace SemanticSearch.Server.Controllers
         [Route("DeleteDocumentVersion")]
         public async Task<IActionResult> DeleteDocumentVersion(string documentId, string? previousVersionId, string? nextVersionId)
         {
-            // Validate the input
-            var validationResults = new[]
-            {
-                InputValidation.ValidateId(documentId),
-                //UserInputValidation.ValidateId(previousVersionId),
-                //UserInputValidation.ValidateId(nextVersionId)
-            };
 
-            foreach (var validationResult in validationResults)
+            // Validate the input
+            var idValidationResult = InputValidation.ValidateId(documentId);
+
+            if (!idValidationResult.IsValid)
             {
-                if (!validationResult.IsValid)
-                {
-                    return BadRequest(validationResult.ErrorMessage);
-                }
+                return BadRequest(idValidationResult.ErrorMessage);
             }
 
             string logMessage = "The DeleteController:DeleteDocumentVersion input given was documentId: {documentId}, " +
@@ -653,15 +724,16 @@ namespace SemanticSearch.Server.Controllers
                     }
                 }, logMessage, searchString, searchDTO);
             }
-            else // Perform search with filters
+            else // Perform search with filters 
+            // TODO: Look at only searching text in the Title
             {
                 // Validate input in searchDTO
                 var validationResults = new[]
                 {
-                InputValidation.ValidateDateString(searchDTO.FromDate),
-                InputValidation.ValidateDateString(searchDTO.ToDate),
-                InputValidation.ValidateIdList(searchDTO.TagIds),
-                InputValidation.ValidateDictionaryKeys(searchDTO.DocumentPropertyFilters)
+                    InputValidation.ValidateDateString(searchDTO.FromDate),
+                    InputValidation.ValidateDateString(searchDTO.ToDate),
+                    InputValidation.ValidateIdList(searchDTO.TagIds),
+                    InputValidation.ValidateDictionaryKeys(searchDTO.DocumentPropertyFilters)
                 };
 
                 foreach (var validationResult in validationResults)
@@ -750,6 +822,27 @@ namespace SemanticSearch.Server.Controllers
         }
 
         /// <summary>
+        /// Function for getting the content type of a file based on the <paramref name="fileName"/>.
+        /// </summary>
+        /// <returns>
+        /// A string value that is the content type of the input file.
+        /// </returns>
+        private static string GetContentType(string fileName)
+        {
+            var extension = Path.GetExtension(fileName).ToLowerInvariant();
+            return extension switch
+            {
+                ".png" => "image/png",
+                ".jpeg" => "image/jpeg",
+                ".pdf" => "application/pdf",
+                ".doc" => "application/msword",
+                ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".txt" => "text/plain",
+                _ => "application/octet-stream",
+            };
+        }
+
+        /// <summary>
         /// Endpoint for generating and returning a PDF text file from an image file with text
         /// </summary>
         /// <returns>
@@ -793,6 +886,83 @@ namespace SemanticSearch.Server.Controllers
                 // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
                 return File(pdf, "application/octet-stream");
             }, logMessage, id);
+        }
+
+        /// <summary>
+        /// Endpoint for deleting documents that were uploaded in a given time interval.
+        /// </summary>
+        /// <remarks>
+        /// This method can return the following HTTP status codes:
+        /// - 200: All documents were successfully deleted, or no documents were found within the interval.
+        /// - 207: Some documents failed to delete or only partially deleted.
+        /// - 400: The provided <paramref name="fromDate"/> or <paramref name="toDate"/> are invalid.
+        /// - 408: The request timed out.
+        /// - 500: An unexpected server error occurred.
+        /// - 503: A service was unavailable.
+        /// </remarks>
+        [HttpDelete]
+        [Route("DeleteDocumentsInTimeInterval")]
+        public async Task<IActionResult> DeleteDocumentsInTimeInterval(string fromDate, string toDate)
+        {
+            //Validation
+            var validationResults = new[]
+            {
+                InputValidation.ValidateDateString(fromDate),
+                InputValidation.ValidateDateString(toDate)
+            };
+
+            foreach (var validationResult in validationResults)
+            {
+                if (!validationResult.IsValid)
+                {
+                    return BadRequest(validationResult.ErrorMessage);
+                }
+            }
+
+            string logMessage = "The DocumentController:DeleteDocumentsInTimeInterval input given was fromDate: {fromDate}, toDate: {toDate}.";
+
+            ResultSet<dynamic>? documentIds;
+            // Get the id's of documents that will be deleted
+            var filterSearchResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                var documentIds = await _metadataRepository.FilterSearch("document", null, fromDate, toDate,
+                    null, null);
+                return Ok(documentIds); // Return empty Ok if the code ran successfully but does not return anything.
+            }, logMessage, fromDate, toDate);
+
+            // If the result is not a OkObjectResult, something went wrong.
+            if (filterSearchResult is not OkObjectResult okObjectResult)
+            {
+                return filterSearchResult;
+            }
+            // Retrieve the documentIds from the OkObjectResult
+            documentIds = okObjectResult.Value as ResultSet<dynamic>;
+
+            // Check if no documents match the filters
+            if (documentIds == null || documentIds.Count == 0)
+            {
+                return Ok("No documents were found that were created in the given time interval.");
+            }
+
+            List<Task<bool>> versionDeletions = [];
+
+            // Start the document deletions
+            foreach (var id in documentIds) // documentIds can not be null here
+            {
+                versionDeletions.Add(DeleteDocument(id));
+            }
+
+            // Wait for all deletions to complete
+            var results = await Task.WhenAll(versionDeletions);
+
+            if (results.Any(result => !result))
+            {
+                var failedIds = documentIds.Where((id, index) => !results[index]).Select(id => id.ToString());
+                return StatusCode(StatusCodes.Status207MultiStatus, $"Some documents failed to delete or were partially deleted. " +
+                    $"The id's of documents that failed to delete or were partially deleted are: {failedIds}");
+            }
+
+            return Ok("All documents were successfully deleted.");
         }
     }
 }

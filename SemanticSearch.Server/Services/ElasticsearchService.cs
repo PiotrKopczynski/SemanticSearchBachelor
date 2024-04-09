@@ -42,7 +42,7 @@ namespace SemanticSearch.Server.Services
             }
             catch (Exception e)
             {
-                throw new ElasticSearchServiceException("Failed to create an Elasticsearch index.", e);
+                throw new ElasticSearchServiceException("Failed to find and or create an Elasticsearch index.", e);
             }
         }
 
@@ -54,7 +54,7 @@ namespace SemanticSearch.Server.Services
         }
 
         /// <summary>
-        /// Method for creating an Elasticsearch index.
+        /// Method that checks whether the Elasticsearch index exists. If not, it will be created.
         /// </summary>
         private static async Task CreateIndex(IElasticClient client, string indexName, ILogger logger)
         {

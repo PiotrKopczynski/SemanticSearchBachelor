@@ -6,6 +6,7 @@ using SemanticSearch.Server.CustomExceptions;
 using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
 using System.Collections;
+using System.Reflection;
 using System.Text.Json;
 
 namespace SemanticSearch.Server.DAL
@@ -31,6 +32,10 @@ namespace SemanticSearch.Server.DAL
                 string propertyName = property.Name;
                 propertyName = Char.ToLowerInvariant(propertyName[0]) + propertyName[1..];
                 object? propertyValue = property.GetValue(properties);
+                if (propertyValue is string stringValue)
+                {
+                    propertyValue = stringValue.Replace("'", "\\'"); // Apostrophes are used in the gremlin syntax.
+                }
                 // Choose how to insert the value based on datatype
                 var propertyValueString = propertyValue switch
                 {
@@ -72,7 +77,7 @@ namespace SemanticSearch.Server.DAL
         {
             var query = $"g.V().hasLabel('{label}').has('id', '{id}').valueMap(true)";
             var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
-            if (result != null)
+            if (result != null && result.Count != 0)
             {
                 var vertexProperties = result.First();
                 var flattenedProperties = new Dictionary<string, object>();
@@ -156,7 +161,15 @@ namespace SemanticSearch.Server.DAL
             {
                 foreach (var documentPropertyFilter in documentPropertyFilters)
                 {
-                    propertyFilters += $".has('{documentPropertyFilter.Key}', '{documentPropertyFilter.Value}')"; // Add property filters
+                    if (documentPropertyFilter.Key == "title")
+                    {
+                        // This property string, does not need an exact match to a value in the database. Instead a property value in the database needs to contain it.
+                        propertyFilters += $".has('{documentPropertyFilter.Key}', containing('{documentPropertyFilter.Value}'))"; 
+                    }
+                    else
+                    {
+                        propertyFilters += $".has('{documentPropertyFilter.Key}', '{documentPropertyFilter.Value}')"; // Add property filters
+                    }
                 }
             }
             if (tagIds?.Count > 0)
