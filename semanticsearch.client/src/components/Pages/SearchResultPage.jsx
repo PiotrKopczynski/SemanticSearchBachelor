@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { searchDocuments } from '../services/api';
-import SearchResultCard from './SearchResultCard';
-import SearchBar from './SearchBar';
-import Pagination from './Modules/Pagination';
+import { searchDocuments } from '@api';
+import SearchResultCard from '@modules/SearchResultCard';
+import SearchBar from '@modules/SearchBar';
+import Pagination from '@modules/Pagination';
 
 const SearchResultPage = () => {
     const [errorMessage, setErrorMessage] = useState('');
@@ -13,6 +13,7 @@ const SearchResultPage = () => {
     const [paginationDisabled, setPaginationDisabled] = useState(false);
     const location = useLocation();
     const query = new URLSearchParams(location.search).get('query');
+    const [pageSize, setPageSize] = useState(10);
 
     useEffect(() => {
         if (query != null) {
@@ -33,6 +34,10 @@ const SearchResultPage = () => {
             // Call the searchDocuments function from API
             const data = await searchDocuments(searchTerm, fromDate, toDate);
 
+            if (data.length < pageSize) {
+                setPaginationDisabled(true);
+            }
+
             setSearchResults(data);
         } catch (error) {
             setErrorMessage(`Error: ${error}`);
@@ -50,7 +55,7 @@ const SearchResultPage = () => {
             // Call searchDocuments to fetch new results for the given page
             const newResults = await searchDocuments(query, fromDate, toDate, page);
             setCurrentPage(page);
-            if (newResults.length < 10) {
+            if (newResults.length < pageSize) {
                 setPaginationDisabled(true);
             }
 

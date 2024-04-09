@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getLabels, createMetadataEntity } from '../services/api';
+import { getLabels, createMetadataEntity } from '@api';
 
 const CreateMetadataEntity = () => {
     const [errorMessage, setErrorMessage] = useState('');

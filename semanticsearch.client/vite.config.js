@@ -41,7 +41,10 @@ export default defineConfig({
     plugins: [plugin()],
     resolve: {
         alias: {
-            '@': fileURLToPath(new URL('./src', import.meta.url))
+            '@': fileURLToPath(new URL('./src', import.meta.url)),
+            '@pages': '/src/components/Pages',
+            '@modules': '/src/components/Modules',
+            '@api': '/src/services/api.jsx'
         }
     },
     server: {

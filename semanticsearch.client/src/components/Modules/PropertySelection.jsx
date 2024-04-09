@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getLabels, getTags } from '../../services/api';
+import { getLabels, getTags } from '@api';
 
 const PropertySelection = ({ label, value, onChange }) => {
     const [labels, setLabels] = useState([]);

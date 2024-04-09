@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { uploadDocument } from '../services/api';
-import PropertySelection from './Upload/PropertySelection';
+import { uploadDocument } from '@api';
+import PropertySelection from '@modules/PropertySelection';
 import { useNavigate } from 'react-router-dom';
 
 const UploadPage = () => {

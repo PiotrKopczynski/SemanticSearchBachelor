@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import NavBar from './NavBar';
-import SearchBar from './SearchBar';
+import NavBar from '@modules/NavBar';
+import SearchBar from '@modules/SearchBar';
 
 const SplashPage = () => {
 

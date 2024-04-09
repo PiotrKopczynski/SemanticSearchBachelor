@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getTags, getLabels } from '../services/api';
-import CreateMetadataEntity from './CreateMetadataEntity';
+import { getTags, getLabels } from '@api';
+import CreateMetadataEntity from '@modules/CreateMetadataEntity';
 
 const TagsPage = () => {
     const [tags, setTags] = useState([]);

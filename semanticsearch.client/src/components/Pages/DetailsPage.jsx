@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getDocument, getDocumentFile, deleteDocument, generatePDF } from '../services/api';
-import DeleteCard from './Modules/DeleteCard';
+import { getDocument, getDocumentFile, deleteDocument, generatePDF } from '@api';
+import DeleteCard from '@modules/DeleteCard';
 import { useParams, useNavigate } from 'react-router-dom';
 
 const DetailsPage = () => {

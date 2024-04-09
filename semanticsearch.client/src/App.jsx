@@ -1,12 +1,12 @@
 import './App.css';
 import React from 'react';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
-import SplashPage from './components/SplashPage';
-import NavBar from './components/NavBar';
-import UploadPage from './components/UploadPage';
-import DetailsPage from './components/DetailsPage';
-import TagsPage from './components/TagsPage';
-import SearchResultPage from './components/SearchResultPage'
+import NavBar from '@modules/NavBar';
+import SplashPage from '@pages/SplashPage';
+import UploadPage from '@pages/UploadPage';
+import DetailsPage from '@pages/DetailsPage';
+import TagsPage from '@pages/TagsPage';
+import SearchResultPage from '@pages/SearchResultPage'
 
 function App() {
     return (
