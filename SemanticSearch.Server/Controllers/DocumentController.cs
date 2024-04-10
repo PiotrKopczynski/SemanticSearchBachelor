@@ -884,7 +884,7 @@ namespace SemanticSearch.Server.Controllers
                 var pdf = await _documentService.generatePDF(documentFile);
 
                 // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
-                return File(pdf, "application/octet-stream");
+                return File(pdf, "application/pdf");
             }, logMessage, id);
         }
 

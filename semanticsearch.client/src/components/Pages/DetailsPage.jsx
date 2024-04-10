@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { getDocument, getDocumentFile, deleteDocument, generatePDF } from '@api';
 import DeleteCard from '@modules/DeleteCard';
 import { useParams, useNavigate } from 'react-router-dom';
+import DownloadButton from '@modules/DownloadButton';
 
 const DetailsPage = () => {
     const navigate = useNavigate();
     const [documentData, setDocumentData] = useState(null);
+    const [fileSrcs, setfileSrcs] = useState(null);
+    const [contentType, setContentType] = useState(null);
     const id = new URLSearchParams(location.search).get('id');
     const [errorMessage, setErrorMessage] = useState('');
     const [previewContent, setPreviewContent] = useState('');
@@ -18,15 +21,25 @@ const DetailsPage = () => {
                 const data = await getDocument(id);
                 setDocumentData(data);
                 if (data) {
-                    const fileSrc = await getDocumentFile(id); // Fetch file data
-                    if (data.documentProperties.isTextDocument === 'True') {
-                        // If it's a text document, set the preview content
-                        const response = await fetch(fileSrc);
-                        const textContent = await response.text();
-                        setPreviewContent(textContent);
-                    } else {
-                        // If it's not a text document, set the preview image
-                        setPreviewImage(fileSrc);
+                    try {
+                        // Fetch the document file data using getDocumentFile function
+                        const { blob, contentType } = await getDocumentFile(id);
+                        setfileSrcs(blob);
+                        setContentType(contentType);
+                        console.log("hii", fileSrcs);
+                        // Check if it's a text document based on the content type
+                        if (data.documentProperties.isTextDocument === 'True') {
+                            // If it's a text document, set the preview content
+                            const textContent = await blob.text();
+                            setPreviewContent(textContent);
+                        } else {
+                            // If it's not a text document, set the preview image
+                            const url = URL.createObjectURL(blob);
+                            setPreviewImage(url);
+                        }
+                    } catch (error) {
+                        console.error('Error fetching document file:', error);
+                        setErrorMessage(`Failed to fetch document file: ${error.message}`);
                     }
                 }
             } catch (error) {
@@ -41,23 +54,9 @@ const DetailsPage = () => {
     const handlePDFButtonClick = async () => {
         try {
 
-            // Generate the PDF
-            const url = await generatePDF(id);
 
-            // Create an anchor element
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'document.pdf';
-
-            // Append the anchor element to the body
-            document.body.appendChild(a);
-            a.click();
-
-            // Remove the anchor element from the body
-            document.body.removeChild(a);
-            // Revoke the temporary URL to release browser resources
-            URL.revokeObjectURL(url);
-
+            // Navigate to the PDF page for the specified id.
+            navigate(`/PDFPage?id=${encodeURIComponent(id)}&title=${encodeURIComponent(documentData.documentProperties.title)}`);
         } catch (error) {
             console.error("Error:", error);
             setErrorMessage(`Failed to Generate PDF from document with id '${id}': ${error.message}`);
@@ -117,10 +116,13 @@ const DetailsPage = () => {
                 {previewContent && <pre>{previewContent}</pre>}
                 {previewImage && (
                     <>
-                        <img src={previewImage} alt="Preview" style={{ maxWidth: '100%' }} />
-                        <button onClick={handlePDFButtonClick}>Get PDF</button>
+                        <img src={previewImage} alt="Preview" style={{ maxWidth: '100%', border: '1px solid black' }} />
                     </>
                 )}
+                <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
+                    <button type="button" class="btn btn-secondary" onClick={handlePDFButtonClick}>View PDF</button>
+                    <DownloadButton data={fileSrcs} mimeType={contentType} filename={documentData && documentData.documentProperties.title || "document"} />
+                </div>
             </div>
 
             <br />

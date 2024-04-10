@@ -72,12 +72,22 @@ export const getDocumentTest = async () => {
 export const getDocumentFile = async (id) => {
     try {
         const response = await axiosInstance.get(`/api/Document/GetDocumentFile?id=${id}`, { responseType: 'blob' });
-        const blob = new Blob([response.data], { type: response.headers['content-type'] });
-        return URL.createObjectURL(blob);
+
+        // Extract the content type from the response headers
+        const contentType = response.headers['content-type'];
+
+        // Create a Blob object from the response data
+        const blob = new Blob([response.data], { type: contentType });
+
+        // Return an object containing the blob and its content type
+        return { blob, contentType };
     } catch (error) {
+        // Handle errors
         handleError(error);
     }
 };
+
+
 
 export const uploadDocument = async (documentFile, title, edges = []) => {
     try {
@@ -137,18 +147,18 @@ export const deleteDocument = async (id) => {
 
 export const generatePDF = async (id) => {
     try {
+        // Make a GET request to fetch the PDF file, specifying responseType as 'blob'
         const response = await axiosInstance.get(`/api/Document/GeneratePDF?id=${id}`, {
-            responseType: 'blob' // Set responseType to 'blob' to receive binary data
+            responseType: 'blob'
         });
 
-        // Create a Blob from the octet-stream data
+        // Create a Blob from the octet-stream data received in the response
         const pdfBlob = new Blob([response.data], { type: 'application/pdf' });
 
-        // Generate URL for the Blob
-        const pdfUrl = URL.createObjectURL(pdfBlob);
-
-        return pdfUrl; // Return the URL of the PDF file
+        // Return the URL of the PDF file
+        return pdfBlob;
     } catch (error) {
+        // Handle errors using the handleError function
         handleError(error);
     }
 };

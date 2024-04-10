@@ -7,6 +7,7 @@ import UploadPage from '@pages/UploadPage';
 import DetailsPage from '@pages/DetailsPage';
 import TagsPage from '@pages/TagsPage';
 import SearchResultPage from '@pages/SearchResultPage'
+import PDFPage from '@pages/PDFPage'
 
 function App() {
     return (
@@ -18,6 +19,7 @@ function App() {
                 <Route path="/Details" element={<DetailsPage />} />
                 <Route path="/Properties" element={<TagsPage />} />
                 <Route path="/Search-results" element={<SearchResultPage />} />
+                <Route path="/PDFPage" element={<PDFPage />} />
             </Routes>
         </Router>
     );
