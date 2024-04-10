@@ -90,7 +90,7 @@ namespace SemanticSearch.Server.Validation
                 foreach (var property in edgeInformation.GetType().GetProperties())
                 {
                     object? value = property.GetValue(edgeInformation);
-                    if (value is string && string.IsNullOrEmpty((string?)value)) { return new ValidationResult(false, $"Invalid edge information for edge: {property}"); };
+                    if ((value is string && string.IsNullOrEmpty((string?)value)) || value is null) { return new ValidationResult(false, $"Invalid edge information for edge: {property}"); };
                 }
             }
             return ValidationResult.Success;
@@ -158,7 +158,7 @@ namespace SemanticSearch.Server.Validation
 
         public static ValidationResult ValidateVersion(int version)
         {
-            if (version >= 0)
+            if (version <= 0)
             {
                 return new ValidationResult(false, "The version can not be zero or negative");
             }

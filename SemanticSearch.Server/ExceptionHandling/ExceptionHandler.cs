@@ -116,14 +116,11 @@ namespace SemanticSearch.Server.ExceptionHandling
             }
         }
    
-        public async Task<bool> SafeDelete(Task deleteTask, string logMessage, string id, AsyncRetryPolicy retryPolicy)
+        public async Task<bool> SafeDelete(Func<Task> deleteTask, string logMessage, string id, AsyncRetryPolicy retryPolicy)
         {
             try
             {
-                await retryPolicy.ExecuteAsync(async () =>
-                {
-                    await deleteTask;
-                });
+                await retryPolicy.ExecuteAsync(deleteTask);
                 return true;
             }
             catch (Exception e)
@@ -134,7 +131,21 @@ namespace SemanticSearch.Server.ExceptionHandling
             }
         }
 
-        public async Task<bool> SafeUpdateDocumentVersion(Task updateTask, string logMessage, params object?[] logParameters)
+        public async Task<bool> SafeDelete(Func<Task<bool>> deleteTask, string logMessage, string id, AsyncRetryPolicy retryPolicy)
+        {
+            try
+            {
+                return await retryPolicy.ExecuteAsync(deleteTask);
+            }
+            catch (Exception e)
+            {
+                // TODO: Escalate to manual deletion if an exception was thrown here
+                _logger.LogError(e, logMessage, id);
+                return false;
+            }
+        }
+
+        public async Task<bool> SafeUpdateDocumentVersion(Func<Task> updateTask, string logMessage, params object?[] logParameters)
         {
             // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of
             // the retry attempt number in seconds.
@@ -144,10 +155,7 @@ namespace SemanticSearch.Server.ExceptionHandling
 
             try
             {
-                await retryPolicy.ExecuteAsync(async () =>
-                {
-                    await updateTask;
-                });
+                await retryPolicy.ExecuteAsync(updateTask);
                 return true;
             }
             catch (Exception e)

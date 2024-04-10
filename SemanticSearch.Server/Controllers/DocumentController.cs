@@ -457,7 +457,7 @@ namespace SemanticSearch.Server.Controllers
             // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of the retry attempt number in seconds.
             var retryPolicy = Policy.Handle<Exception>().WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
 
-            //Update the document file first
+            // Update the document file first
             var uploadBlobResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 await retryPolicy.ExecuteAsync(async () =>
@@ -533,7 +533,7 @@ namespace SemanticSearch.Server.Controllers
             // Retrieve the documentIds from the OkObjectResult
             documentIds = okObjectResult.Value as ResultSet<dynamic>;
 
-            List<Task<bool>> versionDeletions = [];
+            List<Task<bool?>> versionDeletions = [];
 
             // Start the version deletions
             foreach (var id in documentIds) // documentIds can not be null here
@@ -544,12 +544,12 @@ namespace SemanticSearch.Server.Controllers
             // Wait for all deletions to complete
             var results = await Task.WhenAll(versionDeletions);
 
-            if (results.Any(result => !result))
+            if (results.Any(result => result == null || !result.GetValueOrDefault()))
             {
-                var failedIds = documentIds.Where((id, index) => !results[index]).Select(id => id.ToString());
-                // Maybe consider returning the id's of failed deletions to the frontend.
-                return StatusCode(StatusCodes.Status207MultiStatus, $"Some documents failef to delete or were partially deleted. " +
-                    $"The id's of documents that failed to delete or were partially deleted are: {failedIds}");
+                var failedIds = documentIds.Where((id, index) => results[index] == null || !results[index].GetValueOrDefault()).Select(id => id.ToString()).ToList();
+                string failedIdsString = string.Join(", ", failedIds);
+                return StatusCode(StatusCodes.Status207MultiStatus, $"Some documents failed to delete or were partially deleted. " +
+                    $"The id's of documents that failed to delete or were partially deleted are: {failedIdsString}");
             }
 
             return Ok("All documents were successfully deleted.");
@@ -614,7 +614,7 @@ namespace SemanticSearch.Server.Controllers
             {
                 // Start the update of the previous version
                 properties["nextVersionId"] = nextVersionId;
-                var previousDocumentUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, properties),
+                var previousDocumentUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(() => _metadataRepository.SetEntityProperties("document", previousVersionId, properties),
                     logMessage, documentId, previousVersionId, nextVersionId);
                 if (!previousDocumentUpdated)
                 {
@@ -627,7 +627,7 @@ namespace SemanticSearch.Server.Controllers
                 {
                     { "previousVersionId", previousVersionId },
                 };
-                bothDocumentVersionsUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, properties),
+                bothDocumentVersionsUpdated = await _exceptionHandler.SafeUpdateDocumentVersion(() => _metadataRepository.SetEntityProperties("document", nextVersionId, properties),
                     logMessage, documentId, previousVersionId, nextVersionId);
 
             }
@@ -636,7 +636,7 @@ namespace SemanticSearch.Server.Controllers
                 properties["nextVersionId"] = "";
                 properties["isDepreciated"] = false;
                 properties["depreciationDate"] = "";
-                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", previousVersionId, properties),
+                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(() => _metadataRepository.SetEntityProperties("document", previousVersionId, properties),
                     logMessage, documentId, previousVersionId, nextVersionId);
                 if (!updated)
                 {
@@ -646,8 +646,8 @@ namespace SemanticSearch.Server.Controllers
             else if (!string.IsNullOrEmpty(nextVersionId))// The document is the oldest version
             {
                 properties["previousVersionId"] = "";
-                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(_metadataRepository.SetEntityProperties("document", nextVersionId, properties),
-                    logMessage, documentId, previousVersionId, nextVersionId);
+                bool updated = await _exceptionHandler.SafeUpdateDocumentVersion(() => _metadataRepository.SetEntityProperties("document", nextVersionId, properties),
+                logMessage, documentId, previousVersionId, nextVersionId);
                 if (!updated)
                 {
                     return StatusCode(StatusCodes.Status500InternalServerError, "The version control update failed. The document was not deleted.");
@@ -656,18 +656,30 @@ namespace SemanticSearch.Server.Controllers
 
             var result = await DeleteDocument(documentId);
 
-            if (result == false && !bothDocumentVersionsUpdated)
+            if (!bothDocumentVersionsUpdated)
             {
-                return StatusCode(StatusCodes.Status207MultiStatus, "The document was only partially deleted. " +
-                    "And the previous version of the document was not updated properly.");
+                if (result == false)
+                {
+                    return StatusCode(StatusCodes.Status207MultiStatus, "The document was only partially deleted, " +
+                    "and the newer version of the deleted document was not updated properly.");
+                }
+                if (result == null)
+                {
+                    return StatusCode(StatusCodes.Status207MultiStatus, "The document deletion failed, " +
+                                    "and the newer version of the deleted document was not updated properly.");
+                }
+                else
+                {
+                    return StatusCode(StatusCodes.Status207MultiStatus, "The newer version of the deleted document was not updated properly.");
+                }
             }
             if (result == false)
             {
                 return StatusCode(StatusCodes.Status207MultiStatus, "The document was only partially deleted.");
             }
-            if (!bothDocumentVersionsUpdated)
+            if (result == null)
             {
-                return StatusCode(StatusCodes.Status207MultiStatus, "The previous version of the document was not updated properly.");
+                return StatusCode(StatusCodes.Status500InternalServerError, "The document deletion failed.");
             }
 
             return Ok("Success!");
@@ -799,7 +811,7 @@ namespace SemanticSearch.Server.Controllers
         /// <returns>
         /// A boolean value that is true if the whole document deletion was successful, and false otherwise.
         /// </returns>
-        private async Task<bool> DeleteDocument(string id)
+        private async Task<bool?> DeleteDocument(string id)
         {
             string logMessage = "One of the deletion tasks in DeleteController:DeleteDocument has failed." +
                 " Escalation needed. The input given was id: {id}.";
@@ -811,12 +823,18 @@ namespace SemanticSearch.Server.Controllers
                 .WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
 
             // Start the deletion tasks
-            var blobDeletion = _exceptionHandler.SafeDelete(_azureStorageService.DeleteBlob(id), logMessage, id, retryPolicy);
-            var metadataDeletion = _exceptionHandler.SafeDelete(_metadataRepository.DeleteVertex(id, "document"), logMessage, id, retryPolicy);
-            var searchTableDeletion = _exceptionHandler.SafeDelete(_searchTableRepository.DeleteSearchTable(id), logMessage, id, retryPolicy);
+            var blobDeletion = _exceptionHandler.SafeDelete(() => _azureStorageService.DeleteBlob(id), logMessage, id, retryPolicy);
+            var metadataDeletion = _exceptionHandler.SafeDelete(() => _metadataRepository.DeleteVertex(id, "document"), logMessage, id, retryPolicy);
+            var searchTableDeletion = _exceptionHandler.SafeDelete(() => _searchTableRepository.DeleteSearchTable(id), logMessage, id, retryPolicy);
 
             // Wait for all tasks to complete
             var results = await Task.WhenAll(blobDeletion, metadataDeletion, searchTableDeletion);
+
+            // Check whether all deletions failed
+            if (results.All(result => result == false))
+            {
+                return null;
+            }
 
             return results.All(result => result);
         }
@@ -944,7 +962,7 @@ namespace SemanticSearch.Server.Controllers
                 return Ok("No documents were found that were created in the given time interval.");
             }
 
-            List<Task<bool>> versionDeletions = [];
+            List<Task<bool?>> versionDeletions = [];
 
             // Start the document deletions
             foreach (var id in documentIds) // documentIds can not be null here
@@ -955,11 +973,12 @@ namespace SemanticSearch.Server.Controllers
             // Wait for all deletions to complete
             var results = await Task.WhenAll(versionDeletions);
 
-            if (results.Any(result => !result))
+            if (results.Any(result => result == null || !result.GetValueOrDefault()))
             {
-                var failedIds = documentIds.Where((id, index) => !results[index]).Select(id => id.ToString());
+                var failedIds = documentIds.Where((id, index) => results[index] == null || !results[index].GetValueOrDefault()).Select(id => id.ToString()).ToList();
+                string failedIdsString = string.Join(", ", failedIds);
                 return StatusCode(StatusCodes.Status207MultiStatus, $"Some documents failed to delete or were partially deleted. " +
-                    $"The id's of documents that failed to delete or were partially deleted are: {failedIds}");
+                    $"The id's of documents that failed to delete or were partially deleted are: {failedIdsString}");
             }
 
             return Ok("All documents were successfully deleted.");

@@ -9,7 +9,7 @@ namespace SemanticSearch.Server.DTO
     {
         // The ids and labels of the vertices that the document is supposed to have a direct or indirect connection to.
         public List<VertexIdentificator>? RelatedVertices { get; set; }
-        // The below dates need to be of a specific format. Example: 2024-03-23T00:38:15.8433673Z
+        // The below dates need to be of a specific format. Example: 2024-03-23T00:38:15Z
         public string? FromDate { get; set; }
         public string? ToDate { get; set; }
         // Dictionary of property names and values that the document is supposed to have.

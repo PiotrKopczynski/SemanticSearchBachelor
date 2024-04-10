@@ -18,13 +18,14 @@ namespace SemanticSearch.Server.ExceptionHandling
         /// <returns>
         /// A boolean value that is true if the whole document deletion was successful, and false otherwise.
         /// </returns>
-        Task<bool> SafeDelete(Task deleteTask, string logMessage, string id, AsyncRetryPolicy retryPolicy);
+        Task<bool> SafeDelete(Func<Task> deleteTask, string logMessage, string id, AsyncRetryPolicy retryPolicy);
+        Task<bool> SafeDelete(Func<Task<bool>> deleteTask, string logMessage, string id, AsyncRetryPolicy retryPolicy);
         /// <summary>
         /// Function for updating a documents version control properties. This method includes retries of the update.
         /// </summary>
         /// <returns>
         /// A boolean value that is true if the update was successful, and false otherwise.
         /// </returns>
-        Task<bool> SafeUpdateDocumentVersion(Task updateTask, string logMessage, params object?[] logParameters);
+        Task<bool> SafeUpdateDocumentVersion(Func<Task> updateTask, string logMessage, params object?[] logParameters);
     }
 }
