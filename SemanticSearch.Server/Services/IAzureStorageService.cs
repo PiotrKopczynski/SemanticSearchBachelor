@@ -1,4 +1,6 @@
-﻿namespace SemanticSearch.Server.Services
+﻿using SemanticSearch.Server.Models;
+
+namespace SemanticSearch.Server.Services
 {
     public interface IAzureStorageService
     {
@@ -6,12 +8,13 @@
         /// Function for getting a blob file.
         /// </summary>
         /// <returns>
-        /// Stream that will download the blob as the stream is read from.
+        /// Stream that will download the blob as the stream is read from. If the given <paramref name="blobId"/> does not exist,
+        /// the method throws a <see cref="RequestFailedException"/> with a 404 status.
         /// </returns>
         /// <exception cref="RequestFailedException"></exception>
         /// <exception cref="ArgumentException"></exception>
         /// <exception cref="AuthenticationFailedException"></exception>
-        Task<Stream?> GetBlob(string blobId);
+        Task<GetBlobResult> GetBlob(string blobId);
         //Task<List<string>?> GetAllBlobs();
         /// <summary>
         /// Function for uploading a blob file. The method will check if the blob exists, if it does, 

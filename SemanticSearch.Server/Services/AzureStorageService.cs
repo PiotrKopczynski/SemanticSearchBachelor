@@ -3,6 +3,7 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using SemanticSearch.Server.CustomExceptions;
+using SemanticSearch.Server.Models;
 using System.Data.Common;
 
 namespace SemanticSearch.Server.Services
@@ -35,7 +36,7 @@ namespace SemanticSearch.Server.Services
             }
         }
 
-        public async Task<Stream?> GetBlob(string blobId)
+        public async Task<GetBlobResult> GetBlob(string blobId)
         {
             // Client that allows the access to the blob using the blob name.
             // Creating a BlobClient does not make any service calls so no exceptions will be thrown.
@@ -48,7 +49,14 @@ namespace SemanticSearch.Server.Services
                 // TODO: Choose to handle this here or further up the stack.
                 _logger.LogWarning("[AzureStorageService] The OpenReadAsync method inside GetBlob returned an empty blob for the blobID: {blobId}.", blobId);
             }
-            return result;
+            var properties = await blobClient.GetPropertiesAsync();
+            properties.Value.Metadata.TryGetValue("ContentType", out var contentType);
+
+            return new GetBlobResult
+            {
+                Stream = result,
+                ContentType = contentType ?? "application/octet-stream"
+            };
         }
        
         public async Task UploadBlob(string blobId, IFormFile document)
@@ -65,7 +73,16 @@ namespace SemanticSearch.Server.Services
                 await document.CopyToAsync(stream);
                 // Resetting the memory stream position to the beginning to ensure that the entire content of the stream is sent to the storage.
                 stream.Position = 0;
+
                 await blobClient.UploadAsync(stream, overwrite: true); // Set overwrite to true for idempotency
+
+                // Set the mime-type in the blob's metadata
+                var metadata = new Dictionary<string, string>
+                {
+                    { "ContentType", document.ContentType }
+                };
+
+                await blobClient.SetMetadataAsync(metadata);
             }
         }
 

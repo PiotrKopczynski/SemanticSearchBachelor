@@ -122,14 +122,14 @@ namespace SemanticSearch.Server.Controllers
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
                 var result = await _azureStorageService.GetBlob(id);
-                if (result == null || result.Length == 0)
+                if (result.Stream == null || result.Stream.Length == 0)
                 {
-                    _logger.LogWarning("The result of GetBlob returned an empty blob for the blobID: {id}.", id);
+                    _logger.LogWarning("The result of GetBlob returned a null or empty blob for the blobID: {id}.", id);
                     return NotFound("The document file for the given id was not found.");
                 }
-                // TODO: Maybe include the file extension.
+
                 // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
-                return File(result, "application/octet-stream");
+                return File(result.Stream, result.ContentType);
             }, logMessage, id);
         }
 
@@ -891,7 +891,9 @@ namespace SemanticSearch.Server.Controllers
 
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                var documentFile = await _azureStorageService.GetBlob(id);
+                var result = await _azureStorageService.GetBlob(id);
+
+                var documentFile = result.Stream;
 
                 if (documentFile == null || documentFile.Length == 0)
                 {

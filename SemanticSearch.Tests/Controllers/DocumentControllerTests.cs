@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using Azure;
 using Gremlin.Net.Driver;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -75,7 +76,14 @@ namespace SemanticSearch.Tests.Controllers
         private void SetUpValidGetDocument()
         {
             Stream validStream = new MemoryStream([1, 2, 3, 4, 5, 6]);
-            _azureStorageServiceMock.Setup(service => service.GetBlob(_exampleId)).ReturnsAsync(validStream);
+            string validContentType = "text/plain";
+            GetBlobResult validGetBlobResult = new()
+            {
+                Stream = validStream,
+                ContentType = validContentType
+            };
+            
+            _azureStorageServiceMock.Setup(service => service.GetBlob(_exampleId)).ReturnsAsync(validGetBlobResult);
         }
 
         private void SetUpValidUploadDocument() 
@@ -238,11 +246,16 @@ namespace SemanticSearch.Tests.Controllers
         [Fact]
         public async Task GetDocumentFile_NonExistentBlobId_ReturnsNotFound()
         {
+            // Arrange
+            // The GetBlob method returns a specific exception if the blob does not exist for the given id.
+            _azureStorageServiceMock.Setup(service => service.GetBlob(_exampleId)).Throws(new RequestFailedException(404, "Blob not found"));
+
             // Act
             IActionResult result = await _controller.GetDocumentFile(_exampleId);
 
             // Assert
-            Assert.IsType<NotFoundObjectResult>(result);
+            var objectResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(404, objectResult.StatusCode);
         }
 
         [Fact]
