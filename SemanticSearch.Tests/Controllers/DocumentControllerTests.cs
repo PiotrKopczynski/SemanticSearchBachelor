@@ -771,12 +771,14 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             SetUpValidGenereatePDF();
+            _azureStorageServiceMock.Setup(_ => _.GetBlob(_exampleId)).Throws(new RequestFailedException(404, "Blob not found"));
 
             // Act 
-            IActionResult result = await _controller.GeneratePdf("fsdf");
+            IActionResult result = await _controller.GeneratePdf(_exampleId);
 
             // Assert
-            Assert.IsType<NotFoundObjectResult>(result);
+            var objectResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(404, objectResult.StatusCode);
         }
 
         [Fact]
