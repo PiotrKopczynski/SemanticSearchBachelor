@@ -22,6 +22,11 @@ const UploadPage = () => {
             handleImageFile(file);
         } else if (file.type.startsWith('text/')) {
             handleTextFile(file);
+
+        } else if (file.type.startsWith('application/msword')) {
+            handleOtherFile(file)
+        } else if (file.type.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
+            handleOtherFile(file)
         } else {
             setErrorMessage('Unsupported file type.');
         }
@@ -70,6 +75,12 @@ const UploadPage = () => {
         reader.readAsText(file);
         setTitle(file.name);
     };
+
+    const handleOtherFile = (file) => {
+        setSelectedFile(file)
+        setPreviewText("There is no Preview for this document type, you may still upload it.");
+        setTitle(file.name);
+    }
 
     const handleMetadataChange = (e) => {
         setTitle(e.target.value);

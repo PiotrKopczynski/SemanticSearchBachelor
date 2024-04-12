@@ -1,47 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { getDocument, getDocumentFile, deleteDocument, generatePDF } from '@api';
+import { getDocument, deleteDocument } from '@api';
 import DeleteCard from '@modules/DeleteCard';
 import { useParams, useNavigate } from 'react-router-dom';
-import DownloadButton from '@modules/DownloadButton';
+import PreviewContent from '@modules/PreviewContent';
 
 const DetailsPage = () => {
     const navigate = useNavigate();
     const [documentData, setDocumentData] = useState(null);
-    const [fileSrcs, setfileSrcs] = useState(null);
-    const [contentType, setContentType] = useState(null);
     const id = new URLSearchParams(location.search).get('id');
     const [errorMessage, setErrorMessage] = useState('');
-    const [previewContent, setPreviewContent] = useState('');
-    const [previewImage, setPreviewImage] = useState(null);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [title, setTitle] = useState('');
 
     useEffect(() => {
         const fetchDocument = async () => {
             try {
                 const data = await getDocument(id);
                 setDocumentData(data);
-                if (data) {
-                    try {
-                        // Fetch the document file data using getDocumentFile function
-                        const { blob, contentType } = await getDocumentFile(id);
-                        setfileSrcs(blob);
-                        setContentType(contentType);
-                        console.log("hii", fileSrcs);
-                        // Check if it's a text document based on the content type
-                        if (data.documentProperties.isTextDocument === 'True') {
-                            // If it's a text document, set the preview content
-                            const textContent = await blob.text();
-                            setPreviewContent(textContent);
-                        } else {
-                            // If it's not a text document, set the preview image
-                            const url = URL.createObjectURL(blob);
-                            setPreviewImage(url);
-                        }
-                    } catch (error) {
-                        console.error('Error fetching document file:', error);
-                        setErrorMessage(`Failed to fetch document file: ${error.message}`);
-                    }
-                }
+                setTitle(data.documentProperties.title)
             } catch (error) {
                 console.error('Error fetching document:', error);
                 setErrorMessage(`Failed to get document with id '${id}': ${error.message}`);
@@ -50,18 +26,6 @@ const DetailsPage = () => {
 
         fetchDocument();
     }, [id]);
-
-    const handlePDFButtonClick = async () => {
-        try {
-
-
-            // Navigate to the PDF page for the specified id.
-            navigate(`/PDFPage?id=${encodeURIComponent(id)}&title=${encodeURIComponent(documentData.documentProperties.title)}`);
-        } catch (error) {
-            console.error("Error:", error);
-            setErrorMessage(`Failed to Generate PDF from document with id '${id}': ${error.message}`);
-        }
-    };
 
 
     const handleDelete = async () => {
@@ -109,22 +73,11 @@ const DetailsPage = () => {
     return (
         <div style={{ textAlign: 'left', paddingTop: '60px' }}>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-            {documentData && <h1>{documentData.documentProperties.title}</h1>}
-
-            <div>
-                <h3>Preview:</h3>
-                {previewContent && <pre>{previewContent}</pre>}
-                {previewImage && (
-                    <>
-                        <img src={previewImage} alt="Preview" style={{ maxWidth: '100%', border: '1px solid black' }} />
-                    </>
-                )}
-                <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
-                    <button type="button" class="btn btn-secondary" onClick={handlePDFButtonClick}>View PDF</button>
-                    <DownloadButton data={fileSrcs} mimeType={contentType} filename={documentData && documentData.documentProperties.title || "document"} />
-                </div>
-            </div>
-
+            {documentData && <h1>{title}</h1>}
+            {documentData && <PreviewContent
+                id={id}
+                title={title}
+            />}
             <br />
 
             <table className="details-table">

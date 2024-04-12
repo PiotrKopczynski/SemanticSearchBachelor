@@ -1,0 +1,71 @@
+import React, { useState } from 'react';
+import CustomField from '@modules/CustomField';
+import MetadataDropdown from '@modules/MetadataDropdown';
+
+const SearchDropdown = ({ enabled, onChange }) => {
+    const [searchCriteria, setSearchCriteria] = useState({
+        fromDate: '',
+        toDate: '',
+        textDocOnly: false,
+        imageDocOnly: false,
+        isDepreciated: false,
+        locations: [],
+        businesses: [],
+        documentTags: []
+    });
+
+    const handleSearchCriteriaChange = (updatedCriteria) => {
+        setSearchCriteria(prevState => ({
+            ...prevState,
+            ...updatedCriteria
+        }));
+        console.log(updatedCriteria);
+        onChange(updatedCriteria);    
+    };
+
+    const handleTimeRangeChange = (value) => {
+        if (value === '') {
+            handleSearchCriteriaChange({ fromDate: ''})
+            handleSearchCriteriaChange({ toDate: ''})
+        } else {
+            const currentTime = new Date().toISOString(); // Get current time in ISO format
+            value = parseInt(value);
+            const selectedRange = timeRanges.find(range => range.value === value);
+            if (selectedRange) {
+                const fromDateValue = new Date(Date.now() - value).toISOString(); // Calculate fromDate
+                const toDateValue = currentTime; // toDate is current time
+                handleSearchCriteriaChange({ fromDate: fromDateValue.slice(0, 19) + 'Z' })
+                handleSearchCriteriaChange({ toDate: toDateValue.slice(0, 19) + 'Z' })
+            }
+        }
+    };
+
+    const timeRanges = [
+        { label: 'Any', value: '' },
+        { label: 'Last hour', value: 3600000 }, // 1 hour in milliseconds
+        { label: 'Last 12 hours', value: 43200000 }, // 12 hours in milliseconds
+        { label: 'Last 24 hours', value: 86400000 }, // 24 hours in milliseconds
+        { label: 'Last week', value: 604800000 }, // 7 days in milliseconds
+        { label: 'Last month', value: 2592000000 }, // 30 days in milliseconds (approx)
+        { label: 'Last year', value: 31536000000 } // 365 days in milliseconds (approx)
+    ];
+
+    return enabled ? (
+        <div className="searchcard">
+            <label htmlFor="timeRangeSelect">Select Time Range:</label>
+            <select id="timeRangeSelect" onChange={(e) => handleTimeRangeChange(e.target.value)}>
+                {timeRanges.map((range, index) => (
+                    <option key={index} value={range.value}>{range.label}</option>
+                ))}
+            </select>
+            <CustomField label="Text Document Only" type="checkbox" value={searchCriteria.textDocOnly} onChange={(value) => handleSearchCriteriaChange({ textDocOnly: value })} />
+            <CustomField label="Image Document Only" type="checkbox" value={searchCriteria.imageDocOnly} onChange={(value) => handleSearchCriteriaChange({imageDocOnly: value })} />
+            <CustomField label="Deprecated" type="checkbox" value={searchCriteria.isDepreciated} onChange={(value) => handleSearchCriteriaChange({isDepreciated: value })} />
+            <MetadataDropdown label="location" onChange={(value) => handleSearchCriteriaChange({ locations: value })} />
+            <MetadataDropdown label="business" onChange={(value) => handleSearchCriteriaChange({ businesses: value })} />
+            <MetadataDropdown label="documentTag" onChange={(value) => handleSearchCriteriaChange({ documentTags: value })} />
+        </div>
+    ) : null;
+};
+
+export default SearchDropdown;

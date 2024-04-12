@@ -66,7 +66,7 @@ const DownloadButton = ({ data, mimeType, filename }) => {
     return (
         <div>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-            <button type="button" class="btn btn-light" onClick={handleDownload}>Download {filename} as {getFileExtension(mimeType)}</button>
+            <button type="button" className="btn btn-light" onClick={handleDownload}>Download {filename} as {getFileExtension(mimeType)}</button>
         </div>
     );
 };

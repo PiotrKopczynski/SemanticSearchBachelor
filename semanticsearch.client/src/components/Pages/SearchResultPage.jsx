@@ -4,6 +4,7 @@ import { searchDocuments } from '@api';
 import SearchResultCard from '@modules/SearchResultCard';
 import SearchBar from '@modules/SearchBar';
 import Pagination from '@modules/Pagination';
+import SearchDropdown from '@modules/SearchDropdown';
 
 const SearchResultPage = () => {
     const [errorMessage, setErrorMessage] = useState('');
@@ -14,6 +15,7 @@ const SearchResultPage = () => {
     const location = useLocation();
     const query = new URLSearchParams(location.search).get('query');
     const [pageSize, setPageSize] = useState(10);
+    const [searchCriteria, setSearchCriteria] = useState([]);
 
     useEffect(() => {
         if (query != null) {
@@ -24,15 +26,14 @@ const SearchResultPage = () => {
     const handleSearch = async (searchTerm) => {
         try {
             setErrorMessage("");
-            const fromDate = new URLSearchParams(location.search).get('fromDate');
-            const toDate = new URLSearchParams(location.search).get('toDate');
             setSearchResults([]);
             setLoading(true);
             setCurrentPage(1);
             setPaginationDisabled(false);
 
             // Call the searchDocuments function from API
-            const data = await searchDocuments(searchTerm, fromDate, toDate);
+            console.log("About to search with:" ,searchCriteria);
+            const data = await searchDocuments(searchTerm, searchCriteria);
 
             if (data.length < pageSize) {
                 setPaginationDisabled(true);
@@ -45,6 +46,40 @@ const SearchResultPage = () => {
             setLoading(false);
         }
     };
+
+    const handleSearchCriteriaChange = (updatedCriteria) => {
+        setSearchCriteria(prevState => {
+            // Check if the updatedCriteria already exists in the array
+            const index = prevState.findIndex(criteria =>
+                JSON.stringify(criteria) === JSON.stringify(updatedCriteria)
+            );
+
+            // If the updatedCriteria already exists, remove it from the array
+            if (index !== -1) {
+                return prevState.filter((_, i) => i !== index);
+            } else {
+                // If the updatedCriteria does not exist, add it to the array
+
+                // Define the keys that should be considered for uniqueness
+                const uniqueKeys = ['imageDocOnly', 'textDocOnly', 'fromDate', 'toDate', 'isDepreciated'];
+
+                // Filter out existing criteria that have the same keys as updatedCriteria
+                const filteredState = prevState.filter(criteria => {
+                    for (const key of uniqueKeys) {
+                        if (updatedCriteria.hasOwnProperty(key) && criteria.hasOwnProperty(key)) {
+                            return false; // Remove duplicates if the same key exists
+                        }
+                    }
+                    return true; // Keep criteria that do not have the same keys
+                });
+
+                return [...filteredState, updatedCriteria];
+            }
+        });
+    };
+
+
+
 
     const handlePageChange = async (page) => {
 
@@ -70,26 +105,32 @@ const SearchResultPage = () => {
 
 
     return (
-        <div style={{ textAlign: 'left', paddingTop: '60px' }}>
-            <h2>Search</h2>
-            {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-            <SearchBar defaultSearchTerm={query} />
-            <br></br>
-            <h1>{searchResults.length === 1 ? '1 Result' : `${searchResults.length}${paginationDisabled ? '' : '+' } Results`} for search "{query}"</h1>
-            {loading && (
-                <div>
-                    <img src="src/assets/loading.gif" alt="Loading..." style={{ height: '100px', width: '100px' }} />
-                </div>
-            )}
-            {!loading && searchResults.length === 0 && <p>No results found.</p>}
-            {!loading && searchResults.length > 0 && (
-                <div>
-                    {searchResults.map((result, index) => (
-                        <SearchResultCard key={index} result={result} />
-                    ))}
-                </div>
-            )}
-            <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled}  />
+        <div style={{ display: 'grid', gridTemplateColumns: '25% 1fr 25%', textAlign: 'left', paddingTop: '60px' }}>
+            <div style={{ gridColumn: '1', padding: '0 20px' }}>
+                <SearchDropdown enabled={true} onChange={handleSearchCriteriaChange} />
+            </div>
+            <div style={{ gridColumn: '2', padding: '0 20px' }}>
+                <h2>Search</h2>
+                <SearchBar defaultSearchTerm={query} />
+                <h1>{searchResults.length === 1 ? '1 Result' : `${searchResults.length}${paginationDisabled ? '' : '+'} Results`} for search "{query}"</h1>
+                {loading && (
+                    <div>
+                        <img src="src/assets/loading.gif" alt="Loading..." style={{ height: '100px', width: '100px' }} />
+                    </div>
+                )}
+                {!loading && searchResults.length === 0 && <p>No results found.</p>}
+                {!loading && searchResults.length > 0 && (
+                    <div>
+                        {searchResults.map((result, index) => (
+                            <SearchResultCard key={index} result={result} />
+                        ))}
+                    </div>
+                )}
+                <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
+            </div>
+            <div style={{ gridColumn: '3', padding: '0 20px' }}>
+                {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
+            </div>
         </div>
     );
 };

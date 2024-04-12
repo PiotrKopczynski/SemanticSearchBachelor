@@ -203,25 +203,19 @@ const testresponse = [
 ];
 
 // Search Endpoint
-export const searchDocuments = async (searchString, fromDate, toDate, pageNumber, retries = 5) => {
+export const searchDocuments = async (searchString, searchCriteria, pageNumber) => {
     try {
-        // Create the request body object
-        const requestBody = {};
-
-        if (fromDate !== '') {
-            requestBody.fromDate = fromDate;
-        }
-        if (toDate !== '') {
-            requestBody.toDate = toDate;
-        }
-
         // Construct the URL with searchString and optionally pageNumber
         let url = `/api/Document/SearchDocuments?searchString=${searchString}`;
         if (pageNumber !== undefined) {
             url += `&pageNumber=${pageNumber}`;
         }
 
-        // Send the request with the request body
+        // Create the request body object
+        const requestBody = convertSearchCriteria(searchCriteria);
+
+        // Send the request with or without the request body
+        console.log("Searched with this:", requestBody);
         const response = await axiosInstance.post(url, requestBody);
 
         // Check if the response status is 200
@@ -233,12 +227,79 @@ export const searchDocuments = async (searchString, fromDate, toDate, pageNumber
         // Return the response data
         return response.data;
     } catch (error) {
-        // This catch is only because error code 415 is a thing
-        if (error.response && error.response.status === 415 && retries > 0) {
-            console.log('Error code 415 occurred, retries left:', retries);
-            return searchDocuments(searchString, fromDate, toDate, pageNumber , retries - 1);
-        } else {
-            handleError(error);
-        }
+        handleError(error);
     }
 };
+
+const convertSearchCriteria = (criteriaArray) => {
+    const requestBody = {
+        relatedVertices: [],
+        documentPropertyFilters: {},
+        tagIds: []
+    };
+
+    console.log("converting array:", criteriaArray);
+
+    criteriaArray.forEach(criteria => {
+        for (const key in criteria) {
+            switch (key) {
+                case 'locations':
+                    const locations = Array.isArray(criteria.locations) ? criteria.locations : [criteria.locations];
+                    locations.forEach(location => {
+                        requestBody.relatedVertices.push({ label: 'location', id: location });
+                    });
+                    break;
+                case 'businesses':
+                    const businesses = Array.isArray(criteria.businesses) ? criteria.businesses : [criteria.businesses];
+                    businesses.forEach(business => {
+                        requestBody.relatedVertices.push({ label: 'business', id: business });
+                    });
+                    break;
+                case 'documentTags':
+                    const documentTags = Array.isArray(criteria.documentTags) ? criteria.documentTags : [criteria.documentTags];
+                    documentTags.forEach(tag => {
+                        requestBody.tagIds.push(tag);
+                    });
+                    break;
+                case 'imageDocOnly':
+                    if (requestBody.documentPropertyFilters.isTextDocument === undefined) {
+                        if (criteria.imageDocOnly) { requestBody.documentPropertyFilters.isTextDocument = false }
+                    } else {
+                        requestBody.documentPropertyFilters.isTextDocument = undefined;
+                    }
+                    break;
+                case 'textDocOnly':
+                    if (requestBody.documentPropertyFilters.isTextDocument === undefined) {
+                        if (criteria.textDocOnly) { requestBody.documentPropertyFilters.isTextDocument = true }
+                    } else {
+                        requestBody.documentPropertyFilters.isTextDocument = undefined;
+                    }
+                    break;
+                case 'isDepreciated':
+                    if (criteria.isDepreciated == true) {
+                        requestBody.documentPropertyFilters.isDepreciated = true;
+                    }
+                    break;
+                case 'fromDate':
+                    if (criteria.fromDate !== '') {
+                        requestBody.fromDate = criteria.fromDate;
+                    }
+                    break;
+                case 'toDate':
+                    if (criteria.toDate !== '') {
+                        requestBody.toDate = criteria.toDate;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+    });
+
+    return requestBody;
+};
+
+
+
+
+

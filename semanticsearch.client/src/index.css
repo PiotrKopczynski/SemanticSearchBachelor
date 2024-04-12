@@ -71,6 +71,9 @@ nav {
     background-color: rgba(0, 0, 0, 0.4);
 }
 
+.dropdown {
+    background-color: rgba(0, 0, 0, 0.4);
+}
 
 h1 {
   font-size: 3.2em;
@@ -94,19 +97,6 @@ button:hover {
 button:focus,
 button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
 }
 
 input[type="search"] {
