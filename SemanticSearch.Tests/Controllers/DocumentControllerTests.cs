@@ -1,4 +1,6 @@
-﻿using System.Collections.ObjectModel;
+﻿#pragma warning disable CS8625 // Cannot convert null literal to non-nullable reference type.
+
+using System.Collections.ObjectModel;
 using Azure;
 using Gremlin.Net.Driver;
 using Microsoft.AspNetCore.Http;

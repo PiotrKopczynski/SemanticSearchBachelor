@@ -155,9 +155,9 @@ namespace SemanticSearch.Server.Controllers
                 // Check that the provided label is valid
                 InputValidation.ValidateEntityLabel(metadataEntityDTO.EntityLabel),
                 // Validate the ParentEdges
-                InputValidation.ValidateEdgeInformation(metadataEntityDTO.ParentEdges),
+                InputValidation.ValidateEdgeList(metadataEntityDTO.ParentEdges),
                 // Validate the ChildEdges
-                InputValidation.ValidateEdgeInformation(metadataEntityDTO.ChildEdges),
+                InputValidation.ValidateEdgeList(metadataEntityDTO.ChildEdges),
                 // Validate that the name is valid
                 InputValidation.ValidateEntityName(metadataEntityDTO.EntityName)
             };
@@ -173,7 +173,7 @@ namespace SemanticSearch.Server.Controllers
             // Check that no one tries to create a document using this endpoint
             if (metadataEntityDTO.EntityLabel == "document")
             {
-                BadRequest("The entity label can not be document!");
+                return BadRequest("The entity label can not be document!");
             }
 
             string? logMessage = "The MetadataEntityController:CreateMetadataEntity input given was metadataEntityDTO: {metadataEntityDTO}";
@@ -300,7 +300,7 @@ namespace SemanticSearch.Server.Controllers
             // Check that no one tries to delete documents using this endpoint
             if (label == "document")
             {
-                BadRequest("The entity label can not be document!");
+                return BadRequest("The entity label can not be document!");
             }
 
             foreach (var validationResult in validationResults)
@@ -369,10 +369,16 @@ namespace SemanticSearch.Server.Controllers
                 }
             }
 
+            // Check that there are properties to update
+            if (properties.Count == 0) 
+            {
+                return BadRequest("No properties to update was provided.");
+            }
+
             // Check that no one tries to update documents using this endpoint
             if (label == "document")
             {
-                BadRequest("The entity label can not be document!");
+                return BadRequest("The entity label can not be document!");
             }
 
             string? logMessage = "The MetadataEntityController:UpdateMetadataEntityProperties input given was label: {label}, id: {id}," +
