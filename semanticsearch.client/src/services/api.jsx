@@ -239,6 +239,9 @@ const convertSearchCriteria = (criteriaArray) => {
     };
 
     console.log("converting array:", criteriaArray);
+    if (!criteriaArray) {
+        return undefined;
+    }
 
     criteriaArray.forEach(criteria => {
         for (const key in criteria) {

@@ -16,6 +16,7 @@ const SearchResultPage = () => {
     const query = new URLSearchParams(location.search).get('query');
     const [pageSize, setPageSize] = useState(10);
     const [searchCriteria, setSearchCriteria] = useState([]);
+    const [lastSearch, setLastsearch] = useState(null);
 
     useEffect(() => {
         if (query != null) {
@@ -34,6 +35,7 @@ const SearchResultPage = () => {
             // Call the searchDocuments function from API
             console.log("About to search with:" ,searchCriteria);
             const data = await searchDocuments(searchTerm, searchCriteria);
+            setLastsearch({ searchTerm: searchTerm, searchCriteria: searchCriteria });
 
             if (data.length < pageSize) {
                 setPaginationDisabled(true);
@@ -81,15 +83,15 @@ const SearchResultPage = () => {
 
 
 
-    const handlePageChange = async (page) => {
+    const handlePageChange = async () => {
 
         const fromDate = new URLSearchParams(location.search).get('fromDate');
         const toDate = new URLSearchParams(location.search).get('toDate');
 
         try {
             // Call searchDocuments to fetch new results for the given page
-            const newResults = await searchDocuments(query, fromDate, toDate, page);
-            setCurrentPage(page);
+            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, currentPage+1);
+            setCurrentPage(currentPage + 1);
             if (newResults.length < pageSize) {
                 setPaginationDisabled(true);
             }
@@ -126,7 +128,7 @@ const SearchResultPage = () => {
                         ))}
                     </div>
                 )}
-                <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
+                <Pagination onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
             </div>
             <div style={{ gridColumn: '3', padding: '0 20px' }}>
                 {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
