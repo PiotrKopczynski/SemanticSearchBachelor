@@ -14,7 +14,7 @@
         /// <exception cref="FileNotFoundException"></exception>
         /// <exception cref="IOException"></exception>
         /// <exception cref="PdfException"></exception>
-        Task<(string, bool)> textFromDocument(IFormFile document);
+        Task<(string, bool)> TextFromDocument(IFormFile document);
         string FilterStopWords(string inputText);
         /// <summary>
         /// Function for generating a PDF file from an image file stream.
@@ -27,6 +27,6 @@
         /// <exception cref="NotSupportedException"></exception>
         /// <exception cref="FileNotFoundException"></exception>
         /// <exception cref="IOException"></exception>
-        Task<Stream> generatePDF(Stream documentStream);
+        Task<Stream> GeneratePDF(Stream documentStream, string contentType);
     }
 }

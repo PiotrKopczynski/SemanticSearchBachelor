@@ -91,7 +91,7 @@ namespace SemanticSearch.Tests.Controllers
         private void SetUpValidUploadDocument() 
         {
             _azureStorageServiceMock.Setup(_ => _.UploadBlob(It.IsAny<string>(), _documentFileMock.Object));
-            _documentServiceMock.Setup(_ => _.textFromDocument(It.IsAny<IFormFile>())).ReturnsAsync(("Example of extracted text", true));
+            _documentServiceMock.Setup(_ => _.TextFromDocument(It.IsAny<IFormFile>())).ReturnsAsync(("Example of extracted text", true));
             _documentServiceMock.Setup(_ => _.FilterStopWords(It.IsAny<string>())).Returns("Example extracted text");
         }
 
@@ -149,7 +149,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             Stream streamPDF = new MemoryStream([1, 2, 3, 4, 5, 6]);
             SetUpValidGetDocument();
-            _documentServiceMock.Setup(_ => _.generatePDF(It.IsAny<Stream>())).ReturnsAsync(streamPDF);
+            _documentServiceMock.Setup(_ => _.GeneratePDF(It.IsAny<Stream>(), It.IsAny<string>())).ReturnsAsync(streamPDF);
         }
 
         [Fact]

@@ -184,7 +184,7 @@ namespace SemanticSearch.Server.Controllers
             // Extract text from the document
             var textFromDocumentResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                (text, isTextDocument) = await _documentService.textFromDocument(document);
+                (text, isTextDocument) = await _documentService.TextFromDocument(document);
 
                 if (string.IsNullOrWhiteSpace(text))
                 {
@@ -403,7 +403,7 @@ namespace SemanticSearch.Server.Controllers
             // Extract text from the document
             var textFromDocumentResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                (text, isTextDocument) = await _documentService.textFromDocument(document);
+                (text, isTextDocument) = await _documentService.TextFromDocument(document);
 
                 if (string.IsNullOrWhiteSpace(text))
                 {
@@ -893,15 +893,15 @@ namespace SemanticSearch.Server.Controllers
             {
                 var result = await _azureStorageService.GetBlob(id);
 
-                var documentFile = result.Stream;
+                var documentStream = result.Stream;
 
-                if (documentFile == null || documentFile.Length == 0)
+                if (documentStream == null || documentStream.Length == 0)
                 {
                     _logger.LogWarning("The result of GetBlob returned an empty blob for the blobID: {id}.", id);
                     return NotFound("The document file for the given id was not found.");
                 }
 
-                var pdf = await _documentService.generatePDF(documentFile);
+                var pdf = await _documentService.GeneratePDF(documentStream, result.ContentType);
 
                 // TODO: Check whether it will be a problem to send the file in whole and not in chunks.
                 return File(pdf, "application/pdf");

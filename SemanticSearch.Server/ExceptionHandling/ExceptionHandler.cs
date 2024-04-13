@@ -27,7 +27,15 @@ namespace SemanticSearch.Server.ExceptionHandling
             {
                 return await operation();
             }
-            catch (Exception e) when (e is UnsupportedDocumentException || e is NotSupportedException)
+            catch (UnsupportedDocumentException e)
+            {
+                _logger.LogError(e, logMessage, logParameters);
+                return new ObjectResult(e.Message)
+                {
+                    StatusCode = StatusCodes.Status400BadRequest
+                };
+            }
+            catch (NotSupportedException e)
             {
                 _logger.LogError(e, logMessage, logParameters);
                 return new ObjectResult("The uploaded document is invalid")
