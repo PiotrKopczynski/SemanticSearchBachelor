@@ -16,5 +16,10 @@ namespace SemanticSearch.Server.DTO
         public Dictionary<string, object?>? DocumentPropertyFilters { get; set; }
         // List containing the ids of tag vertices that the document is supposed to have an edge to.
         public List<string>? TagIds { get; set; }
+
+        public bool IsEmpty()
+        {
+            return RelatedVertices == null && FromDate == null && ToDate == null && DocumentPropertyFilters == null && TagIds == null;
+        }
     }
 }
