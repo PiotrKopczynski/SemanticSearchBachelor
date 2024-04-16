@@ -39,7 +39,7 @@ const SearchResultPage = () => {
             const data = await searchDocuments(searchTerm, searchCriteria);
             setLastsearch({ searchTerm: searchTerm, searchCriteria: searchCriteria });
 
-            if (data.length < pageSize) {
+            if (data.documentList.length < pageSize) {
                 setPaginationDisabled(true);
             }
 
@@ -88,23 +88,21 @@ const SearchResultPage = () => {
 
     const handlePageChange = async () => {
 
-        const fromDate = new URLSearchParams(location.search).get('fromDate');
-        const toDate = new URLSearchParams(location.search).get('toDate');
-
         try {
             // Call searchDocuments to fetch new results for the given page
-            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, currentPage+1);
+            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, currentPage + 1);
             setCurrentPage(currentPage + 1);
-            if (newResults.length < pageSize) {
-                setPaginationDisabled(true);
-            }
 
             // Update searchResults state by appending newResults
-            setSearchResults(prevResults => [...prevResults, ...newResults]);
+            setSearchResults(prevResults => [...prevResults, ...newResults.documentList]);
         } catch (error) {
             // Handle errors here
             console.error('Error fetching search results:', error);
             setErrorMessage(`Error changing page: ${error}`);
+        } finally {
+            if (searchResults.length >= searchCount) {
+                setPaginationDisabled(true);
+            }
         }
     };
 
@@ -134,13 +132,13 @@ const SearchResultPage = () => {
                         ))}
                     </div>
                 )}
+                {!loading && (
+                    <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
+                )}
             </div>
             <div style={{ gridColumn: '3', padding: '0 20px' }}>
                 {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             </div>
-            {!loading && (
-                <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
-            )}
         </div>
     );
 };
