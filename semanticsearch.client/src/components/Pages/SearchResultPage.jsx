@@ -39,14 +39,21 @@ const SearchResultPage = () => {
             const data = await searchDocuments(searchTerm, searchCriteria);
             setLastsearch({ searchTerm: searchTerm, searchCriteria: searchCriteria });
 
-            if (data.documentList.length < pageSize) {
-                setPaginationDisabled(true);
-            }
 
-            setSearchResults(data.documentList);
-            setSearchCount(data.searchResultCount);
+            if (data != null && data.documentList != null) {
+                if (data.documentList.length < pageSize) {
+                    setPaginationDisabled(true);
+                }
+                setSearchResults(data.documentList);
+                setSearchCount(data.searchResultCount);
+            } else {
+                setPaginationDisabled(true);
+                setSearchResults([]);
+                setSearchCount(0);
+            }
         } catch (error) {
             setErrorMessage(`Error: ${error}`);
+            console.error(error);
         } finally {
             setLoading(false);
         }
@@ -100,8 +107,10 @@ const SearchResultPage = () => {
             console.error('Error fetching search results:', error);
             setErrorMessage(`Error changing page: ${error}`);
         } finally {
-            if (searchResults.length >= searchCount) {
-                setPaginationDisabled(true);
+            if (searchResults) {
+                if (searchResults.length >= searchCount) {
+                    setPaginationDisabled(true);
+                }
             }
         }
     };
