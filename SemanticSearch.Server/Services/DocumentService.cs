@@ -59,7 +59,7 @@ namespace SemanticSearch.Server.Services
                         using var pdf = new PdfDocument(new PdfReader(stream));
                         var strat = new LocationTextExtractionStrategy();
 
-                        for (int i = 0; i < pdf.GetNumberOfPages(); i++)
+                        for (int i = 1; i < pdf.GetNumberOfPages(); i++)
                         {
                             textResult += PdfTextExtractor.GetTextFromPage(pdf.GetPage(i), strat);
                         }

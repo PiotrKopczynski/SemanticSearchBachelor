@@ -17,6 +17,7 @@ const SearchResultPage = () => {
     const [pageSize, setPageSize] = useState(10);
     const [searchCriteria, setSearchCriteria] = useState([]);
     const [lastSearch, setLastsearch] = useState(null);
+    const [searchCount, setSearchCount] = useState(0);
 
     useEffect(() => {
         if (query != null) {
@@ -26,6 +27,7 @@ const SearchResultPage = () => {
 
     const handleSearch = async (searchTerm) => {
         try {
+            setSearchCount(0);
             setErrorMessage("");
             setSearchResults([]);
             setLoading(true);
@@ -41,7 +43,8 @@ const SearchResultPage = () => {
                 setPaginationDisabled(true);
             }
 
-            setSearchResults(data);
+            setSearchResults(data.documentList);
+            setSearchCount(data.searchResultCount);
         } catch (error) {
             setErrorMessage(`Error: ${error}`);
         } finally {
@@ -114,7 +117,10 @@ const SearchResultPage = () => {
             <div style={{ gridColumn: '2', padding: '0 20px' }}>
                 <h2>Search</h2>
                 <SearchBar defaultSearchTerm={query} />
-                <h1>{searchResults.length === 1 ? '1 Result' : `${searchResults.length}${paginationDisabled ? '' : '+'} Results`} for search "{query}"</h1>
+            <br></br>
+            {!loading && (
+                <h1>{searchCount === 1 ? '1 Result' : `${searchCount}${paginationDisabled ? '' : ''} Results`} for search "{query}"</h1>
+            )}
                 {loading && (
                     <div>
                         <img src="src/assets/loading.gif" alt="Loading..." style={{ height: '100px', width: '100px' }} />
@@ -128,11 +134,13 @@ const SearchResultPage = () => {
                         ))}
                     </div>
                 )}
-                <Pagination onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
             </div>
             <div style={{ gridColumn: '3', padding: '0 20px' }}>
                 {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             </div>
+            {!loading && (
+                <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
+            )}
         </div>
     );
 };

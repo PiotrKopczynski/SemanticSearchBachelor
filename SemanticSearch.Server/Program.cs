@@ -1,8 +1,9 @@
+using Microsoft.AspNetCore.Http.Features;
 using NServiceBus.Extensions.Logging;
 using NServiceBus.Logging;
 using SemanticSearch.Server.DAL;
-using SemanticSearch.Server.ExceptionHandlers;
 using SemanticSearch.Server.ExceptionHandling;
+using SemanticSearch.Server.Middlewares;
 using SemanticSearch.Server.Services;
 using Serilog;
 using Serilog.Events;
@@ -39,7 +40,12 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Add repositories
+// Configure the file size limit for upload to the endpoints
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 5_000_000_000;
+    options.ValueCountLimit = 10_000;
+});
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()

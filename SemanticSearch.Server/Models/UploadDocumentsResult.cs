@@ -10,5 +10,6 @@ namespace SemanticSearch.Server.Models
         public int UploadedCount { get; set; }
         public int FailedUploadsCount { get; set; }
         public List<UploadDocumentDTO>? FailedUploadDocumentDTO { get; set; }
+        public double TotalDelay { get; set; }
     }
 }

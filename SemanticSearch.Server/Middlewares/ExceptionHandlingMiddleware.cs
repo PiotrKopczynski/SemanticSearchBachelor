@@ -1,9 +1,7 @@
-﻿using Gremlin.Net.Driver.Exceptions;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.CustomExceptions;
-using System.ComponentModel.DataAnnotations;
 
-namespace SemanticSearch.Server.ExceptionHandlers
+namespace SemanticSearch.Server.Middlewares
 {
     public class ExceptionHandlingMiddleware 
     {

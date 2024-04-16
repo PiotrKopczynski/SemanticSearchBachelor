@@ -12,6 +12,9 @@ using System;
 using iText.Kernel.Pdf;
 using System.IO.Compression;
 using Newtonsoft.Json;
+using System.Diagnostics;
+using static System.Net.Mime.MediaTypeNames;
+using iText.StyledXmlParser.Jsoup.Nodes;
 
 namespace SemanticSearch.Server.Controllers
 {
@@ -296,6 +299,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPost]
         [Route("UploadDocuments")]
+        [RequestSizeLimit(5_000_000_000)]
         public async Task<IActionResult> UploadDocuments([FromForm] UploadDocumentsDTO dto)
         {
             List<UploadDocumentDTO>? uploadDocumentDTOs;
@@ -306,38 +310,46 @@ namespace SemanticSearch.Server.Controllers
                 uploadDocumentDTOs = JsonConvert.DeserializeObject<List<UploadDocumentDTO>>(json);
             }
 
+            double totalDelay = 0;
+
             // Extract files from the ZIP file and start a new task for each file
             var tasks = new List<Task<(IActionResult Result, UploadDocumentDTO DTO)>>(); // Define the return variables of each upload task
-            using (var stream = new MemoryStream())
-            {
-                await dto.ZipFile.CopyToAsync(stream);
-                using (var archive = new ZipArchive(stream))
-                {
-                    if (archive.Entries.Count != uploadDocumentDTOs?.Count)
-                    {
-                        return BadRequest("The number of DTOs must be the same as the number of files in the ZIP file.");
-                    }
-                    int i = 0;
-                    foreach (var entry in archive.Entries)
-                    {
-                        using (var entryStream = entry.Open())
-                        {
-                            // Here the files are shortly stored in-memory. This can be a problem in the future for large files.
-                            var memoryStream = new MemoryStream();
-                            await entryStream.CopyToAsync(memoryStream);
-                            memoryStream.Position = 0;
 
-                            var file = new FormFile(memoryStream, 0, entry.Length, null, entry.Name)
-                            {
-                                Headers = new HeaderDictionary(),
-                                ContentType = GetContentType(entry.Name)
-                            };
-                            var uploadDocumentDTO = uploadDocumentDTOs[i++];
-                            tasks.Add(Task.Run(async () => (await UploadDocument(file, uploadDocumentDTO), uploadDocumentDTO)));
-                        }
-                    }
-                }
+            int fileCount = dto.DocumentFiles.Count;
+            int DTOCount = uploadDocumentDTOs != null ? uploadDocumentDTOs.Count : 0;
+            if (fileCount != DTOCount)
+            {
+                return BadRequest($"The number of DTOs must be the same as the number of files. " +
+                    $"The number of files was:{fileCount}. The number of DTO's was: {DTOCount}");
             }
+
+            int i = 0;
+            var stopwatch = Stopwatch.StartNew();
+            int counter = 0;
+
+            foreach (var file in dto.DocumentFiles)
+            {
+
+                var uploadDocumentDTO = uploadDocumentDTOs[i++];
+
+                tasks.Add(Task.Run(async () => (await UploadDocument(file, uploadDocumentDTO), uploadDocumentDTO)));
+
+                counter++;
+                if (counter >= 80) // Have a limiter on number of units each second just in case
+                {
+                    counter = 0;
+                    var elapsedSeconds = stopwatch.Elapsed.TotalSeconds;
+                    if (elapsedSeconds < 1)
+                    {
+                        var delay = 1 - elapsedSeconds;
+                        totalDelay += delay;
+                        await Task.Delay(TimeSpan.FromSeconds(delay));
+                    }
+                    stopwatch = Stopwatch.StartNew();
+                }
+                await Task.Delay(3);
+            }
+
             // Wait for all tasks to complete
             var results = await Task.WhenAll(tasks);
             // Count the number of failed uploads
@@ -350,7 +362,8 @@ namespace SemanticSearch.Server.Controllers
             {
                 UploadedCount = results.Length - failedCount,
                 FailedUploadsCount = failedCount,
-                FailedUploadDocumentDTO = failedUploadDTOList
+                FailedUploadDocumentDTO = failedUploadDTOList,
+                TotalDelay = totalDelay
             });
         }
 
@@ -689,6 +702,10 @@ namespace SemanticSearch.Server.Controllers
         /// Endpoint for searching documents. If the <paramref name="pageNumber"/> and <paramref name="pageSize"/> parameters go out of the
         /// scope of the search results, an empty array will be returned.
         /// </summary>
+        /// <returns>
+        /// An object contaning a <see cref="SearchTableResult"/> which comprises of the Id, Title and InitialText of the document, in addition to the total cound
+        /// of document that matched the search.
+        /// </returns>
         /// <remarks>
         /// This method can return the following HTTP status codes:
         /// - 200: No errors occured and the search results were returned..
@@ -732,12 +749,15 @@ namespace SemanticSearch.Server.Controllers
                     }
                     else
                     {
-                        return Ok(result.Documents.ToList());
+                        return Ok(new SearchDocumentsResult
+                        {
+                            DocumentList = result.Documents.ToList(),
+                            SearchResultCount = result.Total
+                        });
                     }
                 }, logMessage, searchString, searchDTO);
             }
             else // Perform search with filters 
-            // TODO: Look at only searching text in the Title
             {
                 // Validate input in searchDTO
                 var validationResults = new[]
@@ -799,7 +819,11 @@ namespace SemanticSearch.Server.Controllers
                     }
                     else
                     {
-                        return Ok(result.Documents.ToList());
+                        return Ok(new SearchDocumentsResult 
+                        { 
+                            DocumentList = result.Documents.ToList(),
+                            SearchResultCount = result.Total
+                        });
                     }
                 }, logMessage, searchString, searchDTO);
             }
@@ -966,10 +990,27 @@ namespace SemanticSearch.Server.Controllers
 
             List<Task<bool?>> versionDeletions = [];
 
+            var stopwatch = Stopwatch.StartNew();
+            int counter = 0;
+            double totalDelay = 0;
             // Start the document deletions
             foreach (var id in documentIds) // documentIds can not be null here
             {
                 versionDeletions.Add(DeleteDocument(id));
+                counter++;
+                if (counter >= 100)
+                {
+                    counter = 0;
+                    var elapsedSeconds = stopwatch.Elapsed.TotalSeconds;
+                    if (elapsedSeconds < 1)
+                    {
+                        var delay = 1 - elapsedSeconds;
+                        totalDelay += delay;
+                        await Task.Delay(TimeSpan.FromSeconds(delay));
+                    }
+                    stopwatch = Stopwatch.StartNew();
+                }
+                await Task.Delay(25);
             }
 
             // Wait for all deletions to complete
@@ -980,10 +1021,10 @@ namespace SemanticSearch.Server.Controllers
                 var failedIds = documentIds.Where((id, index) => results[index] == null || !results[index].GetValueOrDefault()).Select(id => id.ToString()).ToList();
                 string failedIdsString = string.Join(", ", failedIds);
                 return StatusCode(StatusCodes.Status207MultiStatus, $"Some documents failed to delete or were partially deleted. " +
-                    $"The id's of documents that failed to delete or were partially deleted are: {failedIdsString}");
+                    $"The id's of documents that failed to delete or were partially deleted are: {failedIdsString}. The total delay was: {totalDelay}");
             }
 
-            return Ok("All documents were successfully deleted.");
+            return Ok($"All documents were successfully deleted. The total delay was: {totalDelay}");
         }
     }
 }
