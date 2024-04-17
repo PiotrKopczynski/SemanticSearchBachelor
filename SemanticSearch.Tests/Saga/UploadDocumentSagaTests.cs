@@ -2,7 +2,7 @@
 using SemanticSearch.Server.Messages;
 using SemanticSearch.Server.Sagas;
 
-namespace SemanticSearch.Tests
+namespace SemanticSearch.Tests.Saga
 {
     public class UploadDocumentSagaTests
     {
@@ -20,9 +20,10 @@ namespace SemanticSearch.Tests
         private readonly RollbackedBlob _rollbackedBlobMessage;
         private readonly UploadedToGremlin _uploadedToGremlinMessage;
 
-        public UploadDocumentSagaTests() {
+        public UploadDocumentSagaTests()
+        {
             // Arrange
-            _saga = new UploadDocumentPolicy{Data = new UploadDocumentPolicy.SagaData() };
+            _saga = new UploadDocumentPolicy { Data = new UploadDocumentPolicy.SagaData() };
             _context = new TestableMessageHandlerContext();
             _id = "12345678";
             _initialText = "Det var en gang et eventyr";
@@ -75,11 +76,13 @@ namespace SemanticSearch.Tests
                 DocumentProperties = _properties,
                 IsUpdate = false
             };
-            var expectedUploadToElasticMessage = new UploadToElastic { 
-                DocumentId = _id, 
+            var expectedUploadToElasticMessage = new UploadToElastic
+            {
+                DocumentId = _id,
                 DocumentInitialText = _initialText,
-                DocumentText = _text, 
-                Title = _title };
+                DocumentText = _text,
+                Title = _title
+            };
             var expectedSagaData = _defaultSagaData;
 
             // Act

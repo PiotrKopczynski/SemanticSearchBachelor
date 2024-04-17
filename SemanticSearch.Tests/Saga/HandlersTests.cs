@@ -6,7 +6,7 @@ using SemanticSearch.Server.Messages;
 using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Services;
 
-namespace SemanticSearch.Tests
+namespace SemanticSearch.Tests.Saga
 {
     public class HandlersTests
     {
@@ -69,7 +69,7 @@ namespace SemanticSearch.Tests
             var sentMessage = _context.SentMessages[0].Message;
 
             // Assert
-            Assert.IsType<UploadedToElastic>(sentMessage); 
+            Assert.IsType<UploadedToElastic>(sentMessage);
         }
 
         [Fact]
@@ -157,10 +157,12 @@ namespace SemanticSearch.Tests
         {
             // Arrange
             var handler = new UpdateInGremlinHandler(_metadataRepositoryMock.Object);
-            var updateInGremlinMessage = new UpdateInGremlin { 
-                DocumentId = _id, 
-                CreationTimeStamp = "2023-10-25T10:10:45Z", 
-                PreviousVersionId = "1234567"};
+            var updateInGremlinMessage = new UpdateInGremlin
+            {
+                DocumentId = _id,
+                CreationTimeStamp = "2023-10-25T10:10:45Z",
+                PreviousVersionId = "1234567"
+            };
 
             // Act
             await handler.Handle(updateInGremlinMessage, _context);

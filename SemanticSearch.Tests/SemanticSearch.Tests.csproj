@@ -35,4 +35,19 @@
     <ProjectReference Include="..\SemanticSearch.Server\SemanticSearch.Server.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Services\Resources\testFilter.txt">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Services\Resources\test.docx">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Services\Resources\test.pdf">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Services\Resources\test.txt">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

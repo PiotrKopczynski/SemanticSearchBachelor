@@ -57,9 +57,9 @@ namespace SemanticSearch.Server.Services
                     using (Stream stream = document.OpenReadStream())
                     {
                         using var pdf = new PdfDocument(new PdfReader(stream));
-                        var strat = new LocationTextExtractionStrategy();
+                        ITextExtractionStrategy strat = new LocationTextExtractionStrategy();
 
-                        for (int i = 1; i < pdf.GetNumberOfPages(); i++)
+                        for (int i = 1; i <= pdf.GetNumberOfPages(); i++)
                         {
                             textResult += PdfTextExtractor.GetTextFromPage(pdf.GetPage(i), strat);
                         }
@@ -71,7 +71,11 @@ namespace SemanticSearch.Server.Services
                     using (Stream stream = document.OpenReadStream())
                     {
                         var doc = new Aspose.Words.Document(stream);
-                        textResult += doc.ToString(SaveFormat.Text);
+                        string text = doc.ToString(SaveFormat.Text);
+                        
+                        // TODO: Maybe find a better way to extract the text and maybe we need to add more replaces here
+                        // Remove "Newline", "Carriage return", "Tab" and "Backspace" from the text 
+                        textResult += text.Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ").Replace("\t", " ").Replace("\b", " ");
                     }
                     break;
 
@@ -224,6 +228,9 @@ namespace SemanticSearch.Server.Services
 
                     // Create a word document from the stream
                     var wordDocument = new Aspose.Words.Document(documentStream);
+
+                    documentStream.Close();
+
                     var wordToPdfStream = new MemoryStream();
 
                     // Save the word document as PDF to a new stream
@@ -248,6 +255,8 @@ namespace SemanticSearch.Server.Services
                     {
                         text = reader.ReadToEnd();
                     }
+
+                    documentStream.Close();
 
                     plainTextPdfDocument.Add(new iText.Layout.Element.Paragraph(text)); 
                     
