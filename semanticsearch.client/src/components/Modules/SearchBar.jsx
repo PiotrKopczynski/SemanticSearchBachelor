@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import loadingGif from '../../assets/loading.gif';
 
 const SearchBar = ({ defaultSearchTerm }) => {
     const [errorMessage, setErrorMessage] = useState('');
@@ -41,7 +42,7 @@ const SearchBar = ({ defaultSearchTerm }) => {
             </button>
             {loading && (
                 <div>
-                    <img src="src/assets/loading.gif" alt="Loading..." style={{ height: '100px', width: '100px' }} />
+                    <img src={loadingGif} alt="Loading..." style={{ height: '100px', width: '100px' }} />
                 </div>
             )}
 

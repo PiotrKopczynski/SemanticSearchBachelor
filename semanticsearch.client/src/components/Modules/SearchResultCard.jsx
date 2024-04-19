@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import fileicon from '../../assets/fileicon.svg';
 
 const SearchResultCard = ({ result }) => {
     const navigate = useNavigate();
@@ -13,7 +14,7 @@ const SearchResultCard = ({ result }) => {
         <div className="card mb-3 searchcard text-white" style={{ minHeight: '200px', maxWidth: '700px', position: 'relative'}}>
             <div className="row no-gutters">
                 <div className="col-md-4">
-                    <img src="src/assets/fileicon.svg" className="card-img" alt="Card image" style={{ imageRendering: 'pixelated', maxHeight: '200px', padding: '1rem' }} />
+                    <img src={fileicon} className="card-img" alt="Card image" style={{ imageRendering: 'pixelated', maxHeight: '200px', padding: '1rem' }} />
                 </div>
                 <div className="col-md-8">
                     <div className="card-body">

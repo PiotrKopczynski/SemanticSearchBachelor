@@ -5,6 +5,7 @@ import SearchResultCard from '@modules/SearchResultCard';
 import SearchBar from '@modules/SearchBar';
 import Pagination from '@modules/Pagination';
 import SearchDropdown from '@modules/SearchDropdown';
+import loadingGif from '../../assets/loading.gif';
 
 const SearchResultPage = () => {
     const [errorMessage, setErrorMessage] = useState('');
@@ -130,7 +131,7 @@ const SearchResultPage = () => {
             )}
                 {loading && (
                     <div>
-                        <img src="src/assets/loading.gif" alt="Loading..." style={{ height: '100px', width: '100px' }} />
+                        <img src={loadingGif} alt="Loading..." style={{ height: '100px', width: '100px' }} />
                     </div>
                 )}
                 {!loading && searchResults.length === 0 && <p>No results found.</p>}

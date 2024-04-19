@@ -24,6 +24,9 @@ stages:
       inputs:
         version: '$(dotnetSdkVersion)'
 
+    - script: echo "VITE_APP_BASE_URL=https://bachelor-group-7-semantic-search.azurewebsites.net/" > semanticsearch.client/.env
+      displayName: 'Update base url in .env file'
+
     - task: Npm@1
       displayName: 'Run npm install'
       inputs:
@@ -33,20 +36,20 @@ stages:
       displayName: 'Restore project dependencies'
       inputs:
         command: 'restore'
-        projects: '**/*.csproj'
+        projects: '**/SemanticSearch.Server.csproj'
 
     - task: DotNetCoreCLI@2
       displayName: 'Build the project - $(buildConfiguration)'
       inputs:
         command: 'build'
         arguments: '--no-restore --configuration $(buildConfiguration)'
-        projects: '**/*.csproj'
+        projects: '**/SemanticSearch.Server.csproj'
 
     - task: DotNetCoreCLI@2
       displayName: 'Publish the project - $(buildConfiguration)'
       inputs:
         command: 'publish'
-        projects: '**/*.csproj'
+        projects: '**/SemanticSearch.Server.csproj'
         publishWebProjects: false
         arguments: '--no-build --configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/$(buildConfiguration)'
         zipAfterPublish: true
