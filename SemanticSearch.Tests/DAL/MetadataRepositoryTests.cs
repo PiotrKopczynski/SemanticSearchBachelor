@@ -119,7 +119,7 @@ namespace SemanticSearch.Tests.DAL
             // Arrange
             string expectedQuery = "g.V().hasLabel('testLabel').has('test', 'someFilter').has('differentTest', 'differentFilter')" +
                 ".has('creationTimestamp', between('2024-03-21T12:39:51', '2024-03-23T12:39:51')).where(out().or(hasLabel('testLabelTag')" +
-                ".has('id', '1')hasLabel('testLabelTag').has('id', '2')hasLabel('testLabelTag').has('id', '3'))).values('id')";
+                ".has('id', '1')hasLabel('testLabelTag').has('id', '2')hasLabel('testLabelTag').has('id', '3'))).values('id').range(0, 1000)";
             _gremlinServiceMock.Setup(_ => _.ExecuteGremlinQueryAsync(expectedQuery)).ReturnsAsync(_gremlinResult);
 
             // Act

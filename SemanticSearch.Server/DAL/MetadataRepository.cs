@@ -145,7 +145,6 @@ namespace SemanticSearch.Server.DAL
             await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
-        //g.V().hasLabel('vertexLabel').has('date', between('2024-03-21T12:39:51Z', '2024-03-22T12:39:51Z'))
         public async Task<ResultSet<dynamic>?> FilterSearch(string label, List<VertexIdentificator>? relatedVertices, string? fromDate, string? toDate, 
             Dictionary<string, object?>? documentPropertyFilters, List<string>? tagIds)
         {
@@ -199,10 +198,8 @@ namespace SemanticSearch.Server.DAL
             else
             {
                 if (!string.IsNullOrEmpty(tagFilters)) { tagFilters = ".where(" + tagFilters + ")"; }
-                query = $"g.V().hasLabel('{label}'){propertyFilters}{dateFilter}{tagFilters}.values('id')";
+                query = $"g.V().hasLabel('{label}'){propertyFilters}{dateFilter}{tagFilters}.values('id').range(0, 1000)";
             }
-            //string relatedTags = $".out().or(hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759'))";
-            //string query = $"g.V().or({relatedNodeInfo}).repeat(out()).until(hasLabel('document').has({documentProperties}){dateFilter}{relatedTags}).values('id')";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 

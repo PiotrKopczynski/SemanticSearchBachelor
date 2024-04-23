@@ -19,7 +19,7 @@ namespace SemanticSearch.Server.DTO
 
         public bool IsEmpty()
         {
-            return RelatedVertices == null && FromDate == null && ToDate == null && DocumentPropertyFilters == null && TagIds == null;
+            return (RelatedVertices == null || RelatedVertices.Count == 0) && string.IsNullOrEmpty(FromDate) && string.IsNullOrEmpty(ToDate) && (DocumentPropertyFilters == null || DocumentPropertyFilters.Count == 0) && (TagIds == null || TagIds.Count == 0);
         }
     }
 }

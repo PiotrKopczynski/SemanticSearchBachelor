@@ -16,7 +16,6 @@ using System.Diagnostics;
 using static System.Net.Mime.MediaTypeNames;
 using iText.StyledXmlParser.Jsoup.Nodes;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using SemanticSearch.Server.ModelBinder;
 
 namespace SemanticSearch.Server.Controllers
 {
@@ -717,7 +716,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPost]
         [Route("SearchDocuments")]
-        public async Task<IActionResult> SearchDocuments(string? searchString, [ModelBinder(BinderType = typeof(EmptyBodyModelBinder))] SearchDTO? searchDTO = null, int pageNumber = 1, int pageSize = 10)
+        public async Task<IActionResult> SearchDocuments(string? searchString, [FromBody] SearchDTO? searchDTO = null, int pageNumber = 1, int pageSize = 10)
         {
             // Validate the pagination variables
             var paginationValidationResult = InputValidation.ValidatePagination(pageNumber, pageSize);
