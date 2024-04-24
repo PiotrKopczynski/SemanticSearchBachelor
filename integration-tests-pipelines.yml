@@ -1,5 +1,5 @@
 trigger:
-- '*'
+- integration_tests
 
 pool:
   vmImage: 'windows-latest'
