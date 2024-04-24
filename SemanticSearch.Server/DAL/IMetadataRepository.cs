@@ -63,20 +63,21 @@ namespace SemanticSearch.Server.DAL
         /// <exception cref="TimeoutException"></exception>
         Task<Dictionary<string, object>?> GetEntityProperties(string id, string label);
         /// <summary>
-        /// Function for getting the label and id of all vertexes that have a connection to the given vertex.
+        /// Function for getting the label and id and name of all vertexes that have a connection to the given vertex.
         /// This method assumes that the input has been validated.
         /// Note that the below list is not a complete list of exceptions and that they are exceptions that could potentially
         /// be thrown in the <see cref="Services.GremlinService.ExecuteGremlinQueryAsync"/> method.
         /// </summary>
         /// <returns>
         /// A gremlin ResultSet that is a JSON where each element contains the <paramref name="label"/> and <paramref name="id"/> as key and value pairs in the format:
-        /// [{"label": "labelValue1","id": "id1"},{"label": "labelValue2","id": "id2"}]
+        /// [{"ChildEdgesProperties": [{"label": "childLabel1","id": "childId1","name": "childName1"}, ...],
+        /// "ParentEdgesProperties": [{"label": "parentLabel1","id": "parentId1","name": "parentName1"}, ...]}]
         /// </returns>
         /// <exception cref="ResponseException"></exception>
         /// <exception cref="GremlinQueryExecutionException"></exception>
         /// <exception cref="AuthenticationException"></exception>
         /// <exception cref="TimeoutException"></exception>
-        Task<ResultSet<dynamic>?> GetAdjacentVertexLabelAndId(string id, string label);
+        Task<ResultSet<dynamic>?> GetAdjacentVertexProperties(string id, string label);
         /// <summary>
         /// Function for checking the existence of a vertex with a <paramref name="label"/> and <paramref name="propertyName"/> 
         /// that has a value of <paramref name="propertyValue"/>.

@@ -98,7 +98,7 @@ namespace SemanticSearch.Tests.Controllers
         private void SetUpValidGetDocumentMetadata()
         {
             _metadataRepositoryMock.Setup(repo => repo.GetEntityProperties(_exampleId, "document")).ReturnsAsync(_documentMetaProperties);
-            _metadataRepositoryMock.Setup(repo => repo.GetAdjacentVertexLabelAndId(_exampleId, "document")).ReturnsAsync(_documentMetaRelations);
+            _metadataRepositoryMock.Setup(repo => repo.GetAdjacentVertexProperties(_exampleId, "document")).ReturnsAsync(_documentMetaRelations);
         }
 
         private void SetUpValidDeleteAllDocumentVersions()
@@ -172,7 +172,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(repo => repo.GetEntityProperties(_exampleId, "document")).ReturnsAsync((Dictionary<string, object>?)null);
-            _metadataRepositoryMock.Setup(repo => repo.GetAdjacentVertexLabelAndId(_exampleId, "document")).ReturnsAsync(_documentMetaRelations);
+            _metadataRepositoryMock.Setup(repo => repo.GetAdjacentVertexProperties(_exampleId, "document")).ReturnsAsync(_documentMetaRelations);
 
             // Act
             IActionResult result = await _controller.GetDocumentMetadata(_exampleId);
@@ -186,7 +186,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(repo => repo.GetEntityProperties(_exampleId, "document")).ReturnsAsync(new Dictionary<string, object>());
-            _metadataRepositoryMock.Setup(repo => repo.GetAdjacentVertexLabelAndId(_exampleId, "document")).ReturnsAsync(_documentMetaRelations);
+            _metadataRepositoryMock.Setup(repo => repo.GetAdjacentVertexProperties(_exampleId, "document")).ReturnsAsync(_documentMetaRelations);
 
             // Act
             IActionResult result = await _controller.GetDocumentMetadata(_exampleId);
@@ -349,7 +349,7 @@ namespace SemanticSearch.Tests.Controllers
         public async Task UpdateDocumentFile_EmptyDocument_ReturnsBadRequest()
         {
             // Arrange
-            UpdateDocumentDTO validDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO validDTO = new() { DocumentProperties = _documentProperties };
 
             // Act
             IActionResult result = await _controller.UpdateDocumentFile(_documentFileMock.Object, validDTO);
@@ -363,9 +363,9 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _documentProperties.Title = null;
-            UpdateDocumentDTO nullTitleDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO nullTitleDTO = new() { DocumentProperties = _documentProperties };
             _documentProperties.Title = "";
-            UpdateDocumentDTO emptyTitleDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO emptyTitleDTO = new() { DocumentProperties = _documentProperties };
             SetUpValidUploadDocument(); 
 
             // Act
@@ -383,13 +383,13 @@ namespace SemanticSearch.Tests.Controllers
             // Arrange
             UpdateDocumentDTO nullEdgePropertiesDTO = new()
             {
-                PreviousDocumentProperties = _documentProperties,
+                DocumentProperties = _documentProperties,
                 ChildEdges = [new ChildEdge { ChildId = null, ChildLabel = null }],
                 ParentEdges = [new ParentEdge { ParentId = null, ParentLabel = null }]
             };
             UpdateDocumentDTO emptyEdgePropertiesDTO = new()
             {
-                PreviousDocumentProperties = _documentProperties,
+                DocumentProperties = _documentProperties,
                 ChildEdges = [new ChildEdge { ChildId = "", ChildLabel = "" }],
                 ParentEdges = [new ParentEdge { ParentId = "", ParentLabel = "" }]
             };
@@ -409,9 +409,9 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _documentProperties.Version = -2;
-            UpdateDocumentDTO negativeVersionDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO negativeVersionDTO = new() { DocumentProperties = _documentProperties };
             _documentProperties.Version = 0;
-            UpdateDocumentDTO zeroVersionDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO zeroVersionDTO = new() { DocumentProperties = _documentProperties };
             SetUpValidUploadDocument(); 
 
             // Act
@@ -428,9 +428,9 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange 
             _documentProperties.Id = null;
-            UpdateDocumentDTO nullIdDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO nullIdDTO = new() { DocumentProperties = _documentProperties };
             _documentProperties.Id = "";
-            UpdateDocumentDTO emptyIdDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO emptyIdDTO = new() { DocumentProperties = _documentProperties };
             SetUpValidUploadDocument();
 
             // Act 
@@ -447,9 +447,9 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange 
             _documentProperties.VersionId = null;
-            UpdateDocumentDTO nullVersionIdDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO nullVersionIdDTO = new() { DocumentProperties = _documentProperties };
             _documentProperties.VersionId = "";
-            UpdateDocumentDTO emptyVersionIdDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO emptyVersionIdDTO = new() { DocumentProperties = _documentProperties };
             SetUpValidUploadDocument();
 
             // Act 
@@ -465,7 +465,7 @@ namespace SemanticSearch.Tests.Controllers
         public async Task UpdateDocumentFile_ValidDocument_ReturnsOk()
         {
             // Arrange
-            UpdateDocumentDTO validDTO = new() { PreviousDocumentProperties = _documentProperties };
+            UpdateDocumentDTO validDTO = new() { DocumentProperties = _documentProperties };
             SetUpValidUploadDocument();
 
             // Act 

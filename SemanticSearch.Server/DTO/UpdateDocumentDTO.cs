@@ -7,7 +7,7 @@ namespace SemanticSearch.Server.DTO
     /// </summary>
     public class UpdateDocumentDTO
     {
-        public required DocumentProperties PreviousDocumentProperties {  get; set; }
+        public required DocumentProperties DocumentProperties {  get; set; }
         public List<ChildEdge>? ChildEdges { get; set; }
         public List<ParentEdge>? ParentEdges { get; set; }
     }

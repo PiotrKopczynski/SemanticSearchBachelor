@@ -85,7 +85,8 @@ namespace SemanticSearch.Server.Controllers
                 {
                     return NotFound("The document metadata for the given id was not found.");
                 }
-                var documentRelations = await _metadataRepository.GetAdjacentVertexLabelAndId(id, "document"); // This can be empty
+                var documentRelations = await _metadataRepository.GetAdjacentVertexProperties(id, "document"); // This can be empty
+
                 return Ok(new DocumentMetadataResult
                 {
                     DocumentProperties = documentProperties,
@@ -391,10 +392,10 @@ namespace SemanticSearch.Server.Controllers
 
             var validationResults = new[]
             {
-                InputValidation.ValidateId(updateDocumentDTO.PreviousDocumentProperties.Id),
-                InputValidation.ValidateId(updateDocumentDTO.PreviousDocumentProperties.VersionId),
-                InputValidation.ValidateVersion(updateDocumentDTO.PreviousDocumentProperties.Version),
-                InputValidation.ValidateDocumentTitle(updateDocumentDTO.PreviousDocumentProperties.Title),
+                InputValidation.ValidateId(updateDocumentDTO.DocumentProperties.Id),
+                InputValidation.ValidateId(updateDocumentDTO.DocumentProperties.VersionId),
+                InputValidation.ValidateVersion(updateDocumentDTO.DocumentProperties.Version),
+                InputValidation.ValidateDocumentTitle(updateDocumentDTO.DocumentProperties.Title),
                 InputValidation.ValidateDocumentFile(document),
                 InputValidation.ValidateEdgeList(updateDocumentDTO.ParentEdges),
                 InputValidation.ValidateEdgeList(updateDocumentDTO.ChildEdges)
@@ -449,11 +450,11 @@ namespace SemanticSearch.Server.Controllers
             string uuid = Guid.NewGuid().ToString();
 
             // Modify and use the previous documents properties as properties for updated document
-            updateDocumentDTO.PreviousDocumentProperties.PreviousVersionId = updateDocumentDTO.PreviousDocumentProperties.Id;
-            updateDocumentDTO.PreviousDocumentProperties.Id = uuid;
-            updateDocumentDTO.PreviousDocumentProperties.IsTextDocument = isTextDocument;
-            updateDocumentDTO.PreviousDocumentProperties.Version++;
-            updateDocumentDTO.PreviousDocumentProperties.CreationTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+            updateDocumentDTO.DocumentProperties.PreviousVersionId = updateDocumentDTO.DocumentProperties.Id;
+            updateDocumentDTO.DocumentProperties.Id = uuid;
+            updateDocumentDTO.DocumentProperties.IsTextDocument = isTextDocument;
+            updateDocumentDTO.DocumentProperties.Version++;
+            updateDocumentDTO.DocumentProperties.CreationTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
 
             // Extract the start of the text for displaying with the search results
             string initialText;
@@ -492,7 +493,7 @@ namespace SemanticSearch.Server.Controllers
                 DocumentId = uuid,
                 DocumentInitialText = initialText,
                 DocumentText = filteredText,
-                DocumentProperties = updateDocumentDTO.PreviousDocumentProperties,
+                DocumentProperties = updateDocumentDTO.DocumentProperties,
                 ParentEdges = updateDocumentDTO.ParentEdges,
                 ChildEdges = updateDocumentDTO.ChildEdges,
                 IsUpdate = true

@@ -95,10 +95,12 @@ namespace SemanticSearch.Server.DAL
             return null;
         }
 
-        public async Task<ResultSet<dynamic>?> GetAdjacentVertexLabelAndId(string id, string label)
+        public async Task<ResultSet<dynamic>?> GetAdjacentVertexProperties(string id, string label)
         {
-            string query = $"g.V().hasLabel('{label}').has('id', '{id}').bothE().otherV().project('label', 'id', 'name')" +
-                $".by(label()).by(id()).by(coalesce(values('name'), constant('N/A')))";
+            string query = $"g.V().hasLabel('{label}').has('id', '{id}')" +
+            $".project('ChildEdgesProperties', 'ParentEdgesProperties')" +
+            $".by(outE().otherV().project('label', 'id', 'name').by(label()).by(id()).by(coalesce(values('name'), constant('N/A'))).fold())" +
+            $".by(inE().otherV().project('label', 'id', 'name').by(label()).by(id()).by(coalesce(values('name'), constant('N/A'))).fold())";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
       
