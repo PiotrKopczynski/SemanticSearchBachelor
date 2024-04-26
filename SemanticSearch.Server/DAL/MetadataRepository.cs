@@ -84,12 +84,14 @@ namespace SemanticSearch.Server.DAL
                 foreach (var property in vertexProperties) // Flatten properties such that they are not returned in the form of an array.
                 {
                     var value = property.Value;
+                    if (value == "document") { continue; } // Do not include the label for documents
                     if (value is IEnumerable enumerableValue && value is not string) // Check that the property value is IEnumerable and that it is not a normal string.
                     {
                         value = enumerableValue.Cast<object>().FirstOrDefault();
                     }
                     flattenedProperties[property.Key] = value;
                 }
+
                 return flattenedProperties;
             }  
             return null;
