@@ -375,12 +375,6 @@ namespace SemanticSearch.Server.Controllers
                 return BadRequest("No properties to update was provided.");
             }
 
-            // Check that no one tries to update documents using this endpoint
-            if (label == "document")
-            {
-                return BadRequest("The entity label can not be document!");
-            }
-
             string? logMessage = "The MetadataEntityController:UpdateMetadataEntityProperties input given was label: {label}, id: {id}," +
                 "properties: {properties}.";
 

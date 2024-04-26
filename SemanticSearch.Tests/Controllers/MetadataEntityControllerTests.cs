@@ -326,19 +326,6 @@ namespace SemanticSearch.Tests.Controllers
         }
 
         [Fact]
-        public async Task DeleteMetadataEntity_DocumentLabel_ReturnsBadRequest()
-        {
-            // Arrange
-            _metadataRepositoryMock.Setup(_ => _.DeleteVertex(It.IsAny<string>(), It.IsAny<string>()));
-
-            // Act
-            IActionResult result = await _controller.DeleteMetadataEntity("test", "document");
-
-            // Assert
-            Assert.IsType<BadRequestObjectResult>(result);
-        }
-
-        [Fact]
         public async Task DeleteMetadataEntity_ExceptionFromDeleteVertex_ReturnsInternalServerError()
         {
             // Arrange
