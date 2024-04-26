@@ -387,8 +387,11 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPatch]
         [Route("UpdateDocumentFile")]
-        public async Task<IActionResult> UpdateDocumentFile([FromForm] IFormFile document, UpdateDocumentDTO updateDocumentDTO)
+        public async Task<IActionResult> UpdateDocumentFile([FromForm] IFormFile document, [FromForm] UpdateDocumentDTO updateDocumentDTO)
         {
+
+            // Use this to deserialize a JSON in case we get problems with recieving an UploadDocumentDTO FromForm
+            //var updateDocumentDTO = JsonConvert.DeserializeObject<UpdateDocumentDTO>(dto);
 
             var validationResults = new[]
             {
