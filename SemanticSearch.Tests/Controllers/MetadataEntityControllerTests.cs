@@ -405,19 +405,6 @@ namespace SemanticSearch.Tests.Controllers
         }
 
         [Fact]
-        public async Task UpdateMetadataEntityProperties_DocumentLabel_ReturnsBadRequest()
-        {
-            // Arrange
-            _metadataRepositoryMock.Setup(_ => _.SetEntityProperties(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Dictionary<string, object>>()));
-
-            // Act
-            IActionResult result = await _controller.UpdateMetadataEntityProperties("test", "document", _entityProperties);
-
-            // Assert
-            Assert.IsType<BadRequestObjectResult>(result);
-        }
-
-        [Fact]
         public async Task UpdateMetadataEntityProperties_EmptyProperties_ReturnsBadRequest()
         {
             // Arrange

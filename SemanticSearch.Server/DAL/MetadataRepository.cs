@@ -26,6 +26,19 @@ namespace SemanticSearch.Server.DAL
             label = char.ToLowerInvariant(label[0]) + label[1..]; // Make sure the label starts with a lower case character
             string query = $"g.addV('{label}')";
 
+            // Set the types of vertices which are used for more efficient search on vertices other than documents.
+            if (label != "document")
+            {
+                if (label.Contains("Tag"))
+                {
+                    query += ".property('vertexType','tag')";
+                }
+                else
+                {
+                    query += ".property('vertexType','other')";
+                }
+            }
+
             // Add each property to the query string
             foreach (var property in properties.GetType().GetProperties())
             {
@@ -84,7 +97,7 @@ namespace SemanticSearch.Server.DAL
                 foreach (var property in vertexProperties) // Flatten properties such that they are not returned in the form of an array.
                 {
                     var value = property.Value;
-                    if (value == "document") { continue; } // Do not include the label for documents
+                    if (value is string && value == "document") { continue; } // Do not include the label for documents
                     if (value is IEnumerable enumerableValue && value is not string) // Check that the property value is IEnumerable and that it is not a normal string.
                     {
                         value = enumerableValue.Cast<object>().FirstOrDefault();
@@ -121,7 +134,7 @@ namespace SemanticSearch.Server.DAL
 
         public async Task<ResultSet<dynamic>?> SearchEntityLabels(string? searchString)
         {
-            string query = $"g.V().label().is(containing('{searchString}')).is(neq('document')).dedup()";
+            string query = $"g.V().has('vertexType').label().is(containing('{searchString}')).dedup()";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
