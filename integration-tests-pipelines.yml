@@ -3,8 +3,7 @@ trigger:
 
 jobs:
 - job: Integration_testing
-  strategy: 
-    maxParallel: 1
+  maxParallel: 1
 
   pool:
     vmImage: 'windows-latest'
