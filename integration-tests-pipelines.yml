@@ -3,10 +3,11 @@ trigger:
 
 jobs:
 - job: Integration testing
-  maxParallel: 1
+  strategy: 
+    maxParallel: 1
 
   pool:
-  vmImage: 'windows-latest'
+    vmImage: 'windows-latest'
 
   variables:
     solution: '**/*.sln'
