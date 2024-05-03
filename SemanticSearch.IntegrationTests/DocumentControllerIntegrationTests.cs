@@ -179,8 +179,8 @@ public class DocumentControllerIntegrationTests : IDisposable
                 throw new InvalidOperationException("One of the values in documentproperties were null");
             }
 
-            // Need to add each key value pair to the PreviousDocumentProperties dictionary for the update request
-            string inputName = $"PreviousDocumentProperties[{keyValuePair.Key}]";
+            // Need to add each key value pair to the DocumentProperties dictionary for the update request
+            string inputName = $"DocumentProperties[{keyValuePair.Key}]";
 
             // The value is not null here so we can disable warning
 #pragma warning disable CS8604 // Possible null reference argument.

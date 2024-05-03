@@ -890,7 +890,7 @@ namespace SemanticSearch.Server.Controllers
         }
 
         /// <summary>
-        /// Endpoint for generating and returning a PDF text file from an image file with text
+        /// Endpoint for generating and returning a PDF text file from a document
         /// </summary>
         /// <returns>
         /// Returns the PDF file as a FileStreamResult.
