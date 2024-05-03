@@ -9,6 +9,8 @@ Project("{54A90642-561A-4BB1-A94E-469ADEE60C69}") = "semanticsearch.client", "se
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SemanticSearch.Tests", "SemanticSearch.Tests\SemanticSearch.Tests.csproj", "{477A2F9D-27BF-42A4-8CA7-CE1756A7B940}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SemanticSearch.IntegrationTests", "SemanticSearch.IntegrationTests\SemanticSearch.IntegrationTests.csproj", "{05C8FC82-E68C-4C7E-8919-B34A99766F32}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,6 +31,10 @@ Global
 		{477A2F9D-27BF-42A4-8CA7-CE1756A7B940}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{477A2F9D-27BF-42A4-8CA7-CE1756A7B940}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{477A2F9D-27BF-42A4-8CA7-CE1756A7B940}.Release|Any CPU.Build.0 = Release|Any CPU
+		{05C8FC82-E68C-4C7E-8919-B34A99766F32}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{05C8FC82-E68C-4C7E-8919-B34A99766F32}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{05C8FC82-E68C-4C7E-8919-B34A99766F32}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{05C8FC82-E68C-4C7E-8919-B34A99766F32}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

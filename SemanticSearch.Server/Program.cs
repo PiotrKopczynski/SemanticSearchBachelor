@@ -66,24 +66,30 @@ var loggerFactory = LoggerFactory.Create(builder =>
 
 var serviceBusConnectionString = builder.Configuration["AzureServiceBus:ConnectionString"];
 var tableStorageConnectionString = builder.Configuration["AzureTableStorage:ConnectionString"];
+var tableStorageTableName = builder.Configuration["AzureTableStorage:TableName"];
 var nServiceBusLicense = builder.Configuration["NServiceBus:License"];
+var nServiceBusQueue = builder.Configuration["AzureServiceBus:Queue"];
+var nServiceBusTopic = builder.Configuration["AzureServiceBus:Topic"];
 
 if (!string.IsNullOrWhiteSpace(serviceBusConnectionString) && 
-    !string.IsNullOrWhiteSpace(tableStorageConnectionString) && 
-    !string.IsNullOrWhiteSpace(nServiceBusLicense))
+    !string.IsNullOrWhiteSpace(tableStorageConnectionString) &&
+    !string.IsNullOrWhiteSpace(tableStorageTableName) &&
+    !string.IsNullOrWhiteSpace(nServiceBusLicense) &&
+    !string.IsNullOrWhiteSpace(nServiceBusQueue) &&
+    !string.IsNullOrWhiteSpace(nServiceBusTopic))
 {
     LogManager.UseFactory(new ExtensionsLoggerFactory(loggerFactory));
     builder.Host.UseNServiceBus(context =>
     {
-        var endpointConfiguration = new EndpointConfiguration("SemanticServer");
+        var endpointConfiguration = new EndpointConfiguration(nServiceBusQueue);
 
         var transport = endpointConfiguration.UseTransport<AzureServiceBusTransport>();
         transport.ConnectionString(serviceBusConnectionString);
-        transport.TopicName("bundle-1");
+        transport.TopicName(nServiceBusTopic);
 
         var persistence = endpointConfiguration.UsePersistence<AzureTablePersistence>();
         persistence.UseTableServiceClient(new Azure.Data.Tables.TableServiceClient(tableStorageConnectionString));
-        persistence.DefaultTable("SemanticServer");
+        persistence.DefaultTable(tableStorageTableName);
 
         var recoverability = endpointConfiguration.Recoverability().OnConsecutiveFailures(10, new RateLimitSettings(
         timeToWaitBetweenThrottledAttempts: TimeSpan.FromSeconds(5),
@@ -105,10 +111,8 @@ if (!string.IsNullOrWhiteSpace(serviceBusConnectionString) &&
 }
 else
 {
-    logger.Error("Failed to get the connectionstring for Azure Table Storage or Azure Service Bus. " +
-        "Therefore, NServiceBus could not be configured");
-    throw new InvalidOperationException("Failed to get the connectionstring for Azure Table Storage or Azure Service Bus. " +
-        "Therefore, NServiceBus could not be configured");
+    logger.Error("Failed to get necessary configuration for NServiceBus");
+    throw new InvalidOperationException("Failed to get necessary configuration for NServiceBus");
 }
 
 // Add the Elasticsearch service
@@ -138,3 +142,6 @@ app.MapControllers();
 app.MapFallbackToFile("/index.html");
 
 app.Run();
+
+// Create a public class of the top-level statement for integration testing
+public partial class Program { }

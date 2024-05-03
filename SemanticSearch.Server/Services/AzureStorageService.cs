@@ -15,11 +15,11 @@ namespace SemanticSearch.Server.Services
     /// </summary>
     public class AzureStorageService : IAzureStorageService
     {
-        private readonly ILogger<ImageAnalysisService> _logger;
+        private readonly ILogger<AzureStorageService> _logger;
         // Client that contains the reference to a container within the Blob Storage.
         private readonly BlobContainerClient _containerClient;
         public AzureStorageService(IConfiguration configuration,
-            ILogger<ImageAnalysisService> logger)
+            ILogger<AzureStorageService> logger)
         {
             _logger = logger;
             try
@@ -27,7 +27,7 @@ namespace SemanticSearch.Server.Services
                 string connectionString = configuration["AzureBlobStorage:ConnectionString"] ??
                     throw new ApplicationConfigurationException("The connectionString configuretion was null.");
                 // Create an instance of the BlobServiceClient to retrieve the containerClient
-                var blobServiceClient = new BlobServiceClient(configuration["AzureBlobStorage:ConnectionString"]);
+                var blobServiceClient = new BlobServiceClient(connectionString);
                 _containerClient = blobServiceClient.GetBlobContainerClient(configuration["AzureBlobStorage:ContainerName"]);
             }
             catch (Exception e)
