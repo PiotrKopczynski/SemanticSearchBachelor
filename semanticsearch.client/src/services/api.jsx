@@ -13,21 +13,29 @@ const axiosInstance = axios.create({
 // Error handler function
 const handleError = (error) => {
     if (error.response && error.response.data) {
-        console.error('API Error Q1:', error.response.data || error.message);
+        console.error('API Error:', error.response.data || error.message);
         throw error.response.data;
-    } else if (error.response && error.response.data.message) {
-        console.error('API Error Q2:', error.response.data.message || error.message);
+    } else if (error.response && error.response.data && error.response.data.message) {
+        console.error('API Error:', error.response.data.message || error.message);
         throw error.response.data.message;
+    } else if (error.request) {
+        console.error('Network Error:', error.request);
+        throw 'Network Error: Unable to connect to the server';
+    } else if (error.message) {
+        console.error('Error:', error.message);
+        throw error.message;
     } else {
-        console.error('API Error Q3:', error.message || 'Unknown error occurred');
-        throw error;
+        console.error('Unknown Error Occurred');
+        throw 'Unknown Error Occurred';
     }
 };
+
 
 
 // Document Endpoints
 export const getDocument = async (id) => {
     try {
+        console.log("fetching Document");
         const response = await axiosInstance.get(`/api/Document/GetDocumentMetadata?id=${id}`);
         return response.data;
     } catch (error) {
@@ -127,13 +135,136 @@ export const uploadDocument = async (documentFile, title, edges = []) => {
     }
 };
 
-export const updateDocument = async (id, updatedData) => {
+export const updateDocument = async (newTitle, newFileData, oldData, edges = []) => {
     try {
-        const response = await axiosInstance.patch(`/api/Document/UpdateDocumentFile?id=${id}`, updatedData);
-        return response.data;
+
+        // Check if newTitle, newFileData, and edges are not set
+        if (!newTitle && !newFileData && (!edges || edges.length === 0)) {
+            throw new Error('No changes provided. Please provide newTitle, newFileData, or edges to update the document.');
+        }
+
+        // Check if oldData is not set
+        if (!oldData) {
+            throw new Error('No existing data found. Please provide oldData to update the document.');
+        }
+
+        // Check if newTitle is provided and is different from the existing title
+        if (newTitle && newTitle === oldData.documentProperties.title) {
+            throw new Error('New title is the same as the existing title. No changes made.');
+        }
+
+
+        // If newFileData is null and newTitle is set, make the API call to update the title
+        if (!newFileData) {
+            if (newTitle) {
+                const url = `/api/MetadataEntity/UpdateMetadataEntityProperties?id=${oldData.documentProperties.id}&label=document`;
+                const body = {
+                    title: newTitle
+                };
+                response = await axiosInstance.patch(url, body);
+            }
+            if (edges && edges.length > 0) {
+                edges.forEach(async (edge) => {
+                    await handleEdgeCreation(edge, oldData.documentProperties.id);
+                });
+            }
+            return "Success!";
+        }
+        if (newFileData) {
+            const formData = new FormData();
+            transformData(oldData, newTitle, formData, edges);
+            formData.append('document', newFileData);
+
+            // Send the request
+            console.log(formData);
+            const response = await axiosInstance.patch('/api/Document/UpdateDocumentFile', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data',
+                },
+            });
+            return response.data;
+        }
     } catch (error) {
         handleError(error);
     }
+};
+
+const handleEdgeCreation = async (edge, docId) => {
+    try {
+        console.log("edge:", edge);
+        const { label, value } = edge;
+        const isChild = label.toLowerCase().includes('tag');
+        const fromLabel = isChild ? 'document' : label;
+        const fromId = isChild ? docId : value;
+        const toLabel = isChild ? label : 'document';
+        const toId = isChild ? value : docId;
+
+        // Construct the URL with query parameters
+        const url = `/api/MetadataEntity/CreateRelationship?fromLabel=${fromLabel}&fromId=${fromId}&toLabel=${toLabel}&toId=${toId}`;
+
+        // Make API call to create relationship
+        const createRelationshipResponse = await axiosInstance.patch(url);
+        console.log("Creating relationship:", createRelationshipResponse);
+    } catch (error) {
+        handleError(error);
+    }
+}
+
+export const removeEdge = async (fromLabel, fromId, toLabel, toId) => {
+    console.log(fromLabel, fromId, toLabel, toId);
+    // Construct the URL with query parameters
+    const url = `/api/MetadataEntity/DeleteRelationship?label1=${fromLabel}&id1=${fromId}&label2=${toLabel}&id2=${toId}`;
+
+    // Make API call to create relationship
+    const response = await axiosInstance.patch(url);
+    return response.data;
+}
+
+
+const transformData = (oldData, newTitle, formData, edges) => {
+    console.log("oldData:", oldData);
+    const documentProperties = oldData.documentProperties;
+    Object.entries(documentProperties).forEach(([key, value]) => {
+        if (key === 'title' && newTitle) {
+            formData.append(`updateDocumentDTO.documentProperties.${key}`, newTitle);
+        } else {
+            formData.append(`updateDocumentDTO.documentProperties.${key}`, value);
+        }
+    });
+    // Append other properties of documentProperties as needed
+    let childindex = 0;
+    let parentindex = 0;
+    // Iterate over childEdges and append them
+    if (oldData.documentRelations[0].ChildEdgesProperties && oldData.documentRelations[0].ChildEdgesProperties.length > 0) {
+        oldData.documentRelations[0].ChildEdgesProperties.forEach(edge => {
+            formData.append(`updateDocumentDTO.childEdges[${childindex}].ChildLabel`, edge.label);
+            formData.append(`updateDocumentDTO.childEdges[${childindex}].ChildId`, edge.id); 
+            childindex = childindex + 1;
+        });
+    }
+
+    // Iterate over parentEdges and append them
+    if (oldData.documentRelations[0].ParentEdgesProperties && oldData.documentRelations[0].ParentEdgesProperties.length > 0) {
+        oldData.documentRelations[0].ParentEdgesProperties.forEach(edge => {
+            formData.append(`updateDocumentDTO.parentEdges[${parentindex}].ParentLabel`, edge.label);
+            formData.append(`updateDocumentDTO.parentEdges[${parentindex}].ParentId`, edge.id);
+            parentindex = parentindex + 1;
+        });
+    }
+
+    // Now add the additional edges
+    edges.forEach((edge, index) => {
+        console.log(edge);
+        if (edge.label.toLowerCase().includes('tag')) {
+            formData.append(`updateDocumentDTO.childEdges[${childindex}].ChildLabel`, edge.label);
+            formData.append(`updateDocumentDTO.childEdges[${childindex}].ChildId`, edge.value);
+            childindex = childindex + 1;
+        } else {
+            formData.append(`updateDocumentDTO.parentEdges[${parentindex}].ParentLabel`, edge.label);
+            formData.append(`updateDocumentDTO.parentEdges[${parentindex}].ParentId`, edge.value);
+            parentindex = parentindex + 1;
+        }
+    });
 };
 
 export const deleteDocument = async (id) => {
@@ -230,6 +361,8 @@ export const searchDocuments = async (searchString, searchCriteria, pageNumber) 
         handleError(error);
     }
 };
+
+
 
 const convertSearchCriteria = (criteriaArray) => {
     const requestBody = {

@@ -8,6 +8,7 @@ import DetailsPage from '@pages/DetailsPage';
 import TagsPage from '@pages/TagsPage';
 import SearchResultPage from '@pages/SearchResultPage'
 import PDFPage from '@pages/PDFPage'
+import EditPage from '@pages/EditPage'
 
 function App() {
     return (
@@ -20,6 +21,7 @@ function App() {
                 <Route path="/Properties" element={<TagsPage />} />
                 <Route path="/Search-results" element={<SearchResultPage />} />
                 <Route path="/PDFPage" element={<PDFPage />} />
+                <Route path="/Edit" element={<EditPage />} />
             </Routes>
         </Router>
     );
