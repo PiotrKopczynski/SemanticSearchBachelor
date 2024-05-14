@@ -29,6 +29,11 @@ namespace SemanticSearch.Server.Middlewares
             {
                 throw; // Crash the application if these errors are encountered on startup.
             }
+            catch (UserDatabaseException e)
+            {
+                _logger.LogError(e.Message, e.StackTrace, e.InnerException);
+                throw; // Crash the application if this error occurs.
+            }
             catch (Exception e)
             {
                 await HandleExceptionAsync(context, e);

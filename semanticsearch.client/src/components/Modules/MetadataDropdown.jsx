@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import CustomField from '@modules/CustomField';
 import { getTags } from '@api';
+import { useMsal } from "@azure/msal-react";
 
 const MetadataDropdown = ({ label, onChange }) => {
     const [tags, setTags] = useState([]);
     const [tagsFetched, setTagsFetched] = useState(false);
     const [enabled, setEnabled] = useState(false);
     const [checked, setChecked] = useState([]);
+    const { accounts, instance } = useMsal();
 
     const handleLabelClick = async () => {
         try {
             if (!enabled) {
                 setEnabled(true);
                 if (!tagsFetched) {
-                    const data = await getTags(label);
+                    const data = await getTags(accounts, instance, label);
                     setTags(data);
                     setTagsFetched(true);
                 }

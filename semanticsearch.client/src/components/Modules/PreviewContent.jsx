@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getDocumentFile } from '@api';
 import { useParams, useNavigate } from 'react-router-dom';
 import DownloadButton from '@modules/DownloadButton';
+import { useMsal } from "@azure/msal-react";
 
 const PreviewContent = ({ id, title }) => {
     const navigate = useNavigate();
@@ -12,12 +13,13 @@ const PreviewContent = ({ id, title }) => {
     const [fullContent, setFullContent] = useState('');
     const [previewImage, setPreviewImage] = useState(null);
     const [isTruncated, setIsTruncated] = useState(false); // Add isTruncated state
+    const { accounts, instance } = useMsal();
 
     useEffect(() => {
         const fetchDocument = async () => {
             try {
                 // Fetch the document file data using getDocumentFile function
-                const { blob, contentType } = await getDocumentFile(id);
+                const { blob, contentType } = await getDocumentFile(id, accounts, instance);
                 setfileSrcs(blob);
                 setContentType(contentType);
 

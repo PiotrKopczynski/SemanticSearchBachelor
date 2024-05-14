@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { InteractionRequiredAuthError, BrowserAuthError } from "@azure/msal-browser";
 
 const BASE_URL = import.meta.env.VITE_APP_BASE_URL;
 
@@ -9,6 +10,38 @@ const axiosInstance = axios.create({
         'Content-Type': 'application/json'
     }
 });
+
+// Method for getting the bearer token and attaching it to the axios request. apiCall is a function that makes the actual API call.
+const apiCallWithToken = async (apiCall, account, instance) => {
+    const request = {
+        scopes: ["https://semanticsearch.onmicrosoft.com/semanticsearch-api/semanticsearch.ReadWrite"],
+        account: account
+    };
+
+    try {
+        const response = await instance.acquireTokenSilent(request).then(tokenResponse => {
+            const token = tokenResponse.accessToken;
+
+            // Set the Authorization header request
+            axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
+            // Make the API call
+            return apiCall();
+        });
+
+        return response;
+    } catch (error) {
+        if (error instanceof InteractionRequiredAuthError) {
+            // This error occurs when the user needs to interact with Azure AD B2C, 
+            //meaning that the user's session has likely expired.
+            instance.logout(); // Log the user out
+        } else if (error instanceof BrowserAuthError && error.errorCode === 'no_account_error') {
+            // This error occurs when no account object is provided to acquireTokenSilent
+            // and no active account has been set. Redirect the user to the login.
+            instance.loginRedirect();
+        }
+    }
+};
 
 // Error handler function
 const handleError = (error) => {
@@ -33,15 +66,17 @@ const handleError = (error) => {
 
 
 // Document Endpoints
-export const getDocument = async (id) => {
+export const getDocument = async (id, accounts, instance) => {
     try {
-        console.log("fetching Document");
-        const response = await axiosInstance.get(`/api/Document/GetDocumentMetadata?id=${id}`);
-        return response.data;
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.get(`/api/Document/GetDocumentMetadata?id=${id}`);
+            return response.data;
+        }, accounts[0], instance);
     } catch (error) {
-        handleError(error);
+        handleError(error)
     }
 };
+
 
 export const getDocumentTest = async () => {
     return {
@@ -77,147 +112,159 @@ export const getDocumentTest = async () => {
     };
 };
 
-export const getDocumentFile = async (id) => {
+export const getDocumentFile = async (id, accounts, instance) => {
     try {
-        const response = await axiosInstance.get(`/api/Document/GetDocumentFile?id=${id}`, { responseType: 'blob' });
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.get(`/api/Document/GetDocumentFile?id=${id}`, { responseType: 'blob' });
 
-        // Extract the content type from the response headers
-        const contentType = response.headers['content-type'];
+            // Extract the content type from the response headers
+            const contentType = response.headers['content-type'];
 
-        // Create a Blob object from the response data
-        const blob = new Blob([response.data], { type: contentType });
+            // Create a Blob object from the response data
+            const blob = new Blob([response.data], { type: contentType });
 
-        // Return an object containing the blob and its content type
-        return { blob, contentType };
+            // Return an object containing the blob and its content type
+            return { blob, contentType };
+        }, accounts[0], instance);
     } catch (error) {
-        // Handle errors
-        handleError(error);
+        handleError(error)
     }
 };
 
 
 
-export const uploadDocument = async (documentFile, title, edges = []) => {
+export const uploadDocument = async (accounts, instance, documentFile, title, edges = []) => {
     try {
-        const formData = new FormData();
-        formData.append('document', documentFile);
-        formData.append('uploadDocumentDTO.title', title);
-        let childindex = 0;
-        let parentindex = 0;
-
-        // Append Edges
-        edges.forEach((edge, index) => {
-            if (edge.label.toLowerCase().includes('tag')) {
-                formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildLabel`, edge.label);
-                formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildId`, edge.value);
-                childindex = childindex + 1;
-            } else {
-                formData.append(`uploadDocumentDTO.parentEdges[${parentindex}].ParentLabel`, edge.label);
-                formData.append(`uploadDocumentDTO.parentEdges[${parentindex}].ParentId`, edge.value);
-                parentindex= parentindex + 1;
-            }
-        });
-
-        const response = await axiosInstance.post('/api/Document/UploadDocument', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data'
-            }
-        });
-
-        if (response.status === 200) {
-            const uuid = response.data;
-            return uuid;
-        } else {
-            throw new Error('Upload failed');
-        }
-    } catch (error) {
-        handleError(error);
-    }
-};
-
-export const updateDocument = async (newTitle, newFileData, oldData, edges = []) => {
-    try {
-
-        // Check if newTitle, newFileData, and edges are not set
-        if (!newTitle && !newFileData && (!edges || edges.length === 0)) {
-            throw new Error('No changes provided. Please provide newTitle, newFileData, or edges to update the document.');
-        }
-
-        // Check if oldData is not set
-        if (!oldData) {
-            throw new Error('No existing data found. Please provide oldData to update the document.');
-        }
-
-        // Check if newTitle is provided and is different from the existing title
-        if (newTitle && newTitle === oldData.documentProperties.title) {
-            throw new Error('New title is the same as the existing title. No changes made.');
-        }
-
-
-        // If newFileData is null and newTitle is set, make the API call to update the title
-        if (!newFileData) {
-            if (newTitle) {
-                const url = `/api/MetadataEntity/UpdateMetadataEntityProperties?id=${oldData.documentProperties.id}&label=document`;
-                const body = {
-                    title: newTitle
-                };
-                response = await axiosInstance.patch(url, body);
-            }
-            if (edges && edges.length > 0) {
-                edges.forEach(async (edge) => {
-                    await handleEdgeCreation(edge, oldData.documentProperties.id);
-                });
-            }
-            return "Success!";
-        }
-        if (newFileData) {
+        return apiCallWithToken(async () => {
             const formData = new FormData();
-            transformData(oldData, newTitle, formData, edges);
-            formData.append('document', newFileData);
+            formData.append('document', documentFile);
+            formData.append('uploadDocumentDTO.title', title);
+            let childindex = 0;
+            let parentindex = 0;
 
-            // Send the request
-            console.log(formData);
-            const response = await axiosInstance.patch('/api/Document/UpdateDocumentFile', formData, {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
+            // Append Edges
+            edges.forEach((edge, index) => {
+                if (edge.label.toLowerCase().includes('tag')) {
+                    formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildLabel`, edge.label);
+                    formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildId`, edge.value);
+                    childindex = childindex + 1;
+                } else {
+                    formData.append(`uploadDocumentDTO.parentEdges[${parentindex}].ParentLabel`, edge.label);
+                    formData.append(`uploadDocumentDTO.parentEdges[${parentindex}].ParentId`, edge.value);
+                    parentindex = parentindex + 1;
+                }
             });
-            return response.data;
-        }
+
+            const response = await axiosInstance.post('/api/Document/UploadDocument', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            });
+
+            if (response.status === 200) {
+                const uuid = response.data;
+                return uuid;
+            } else {
+                throw new Error('Upload failed');
+            }
+        }, accounts[0], instance);
     } catch (error) {
-        handleError(error);
+        handleError(error)
     }
 };
 
-const handleEdgeCreation = async (edge, docId) => {
+export const updateDocument = async (newTitle, newFileData, oldData, accounts, instance, edges = []) => {
     try {
-        console.log("edge:", edge);
-        const { label, value } = edge;
-        const isChild = label.toLowerCase().includes('tag');
-        const fromLabel = isChild ? 'document' : label;
-        const fromId = isChild ? docId : value;
-        const toLabel = isChild ? label : 'document';
-        const toId = isChild ? value : docId;
+        return apiCallWithToken(async () => {
+            // Check if newTitle, newFileData, and edges are not set
+            if (!newTitle && !newFileData && (!edges || edges.length === 0)) {
+                throw new Error('No changes provided. Please provide newTitle, newFileData, or edges to update the document.');
+            }
 
-        // Construct the URL with query parameters
-        const url = `/api/MetadataEntity/CreateRelationship?fromLabel=${fromLabel}&fromId=${fromId}&toLabel=${toLabel}&toId=${toId}`;
+            // Check if oldData is not set
+            if (!oldData) {
+                throw new Error('No existing data found. Please provide oldData to update the document.');
+            }
 
-        // Make API call to create relationship
-        const createRelationshipResponse = await axiosInstance.patch(url);
-        console.log("Creating relationship:", createRelationshipResponse);
+            // Check if newTitle is provided and is different from the existing title
+            if (newTitle && newTitle === oldData.documentProperties.title) {
+                throw new Error('New title is the same as the existing title. No changes made.');
+            }
+
+
+            // If newFileData is null and newTitle is set, make the API call to update the title
+            if (!newFileData) {
+                if (newTitle) {
+                    const url = `/api/MetadataEntity/UpdateMetadataEntityProperties?id=${oldData.documentProperties.id}&label=document`;
+                    const body = {
+                        title: newTitle
+                    };
+                    response = await axiosInstance.patch(url, body);
+                }
+                if (edges && edges.length > 0) {
+                    edges.forEach(async (edge) => {
+                        await handleEdgeCreation(edge, oldData.documentProperties.id, accounts, instance);
+                    });
+                }
+                return "Success!";
+            }
+            if (newFileData) {
+                const formData = new FormData();
+                transformData(oldData, newTitle, formData, edges);
+                formData.append('document', newFileData);
+
+                // Send the request
+                console.log(formData);
+                const response = await axiosInstance.patch('/api/Document/UpdateDocumentFile', formData, {
+                    headers: {
+                        'Content-Type': 'multipart/form-data',
+                    },
+                });
+                return response.data;
+            }
+        }, accounts[0], instance);
+    }catch (error) {
+        handleError(error)
+    }   
+};
+
+const handleEdgeCreation = async (edge, docId, accounts, instance) => {
+    try {
+        return apiCallWithToken(async () => {
+            console.log("edge:", edge);
+            const { label, value } = edge;
+            const isChild = label.toLowerCase().includes('tag');
+            const fromLabel = isChild ? 'document' : label;
+            const fromId = isChild ? docId : value;
+            const toLabel = isChild ? label : 'document';
+            const toId = isChild ? value : docId;
+
+            // Construct the URL with query parameters
+            const url = `/api/MetadataEntity/CreateRelationship?fromLabel=${fromLabel}&fromId=${fromId}&toLabel=${toLabel}&toId=${toId}`;
+
+            // Make API call to create relationship
+            const createRelationshipResponse = await axiosInstance.patch(url);
+            console.log("Creating relationship:", createRelationshipResponse);
+        }, accounts[0], instance);
     } catch (error) {
         handleError(error);
     }
 }
 
-export const removeEdge = async (fromLabel, fromId, toLabel, toId) => {
-    console.log(fromLabel, fromId, toLabel, toId);
-    // Construct the URL with query parameters
-    const url = `/api/MetadataEntity/DeleteRelationship?label1=${fromLabel}&id1=${fromId}&label2=${toLabel}&id2=${toId}`;
+export const removeEdge = async (fromLabel, fromId, toLabel, toId, accounts, instance) => {
+    try {
+        return apiCallWithToken(async () => {
+            console.log(fromLabel, fromId, toLabel, toId);
+            // Construct the URL with query parameters
+            const url = `/api/MetadataEntity/DeleteRelationship?label1=${fromLabel}&id1=${fromId}&label2=${toLabel}&id2=${toId}`;
 
-    // Make API call to create relationship
-    const response = await axiosInstance.patch(url);
-    return response.data;
+            // Make API call to create relationship
+            const response = await axiosInstance.patch(url);
+            return response.data;
+        }, accounts[0], instance);
+    } catch (error) {
+        handleError(error);
+    }
 }
 
 
@@ -267,62 +314,75 @@ const transformData = (oldData, newTitle, formData, edges) => {
     });
 };
 
-export const deleteDocument = async (id) => {
+export const deleteDocument = async (id, previousVersionId, nextVersionId, ownerId, accounts, instance) => {
     try {
-        const response = await axiosInstance.delete(`/api/Document/DeleteDocumentVersion?documentId=${id}`);
-        return response;
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.delete(`/api/Document/DeleteDocumentVersion?documentId=${id}&
+previousVersionId=${previousVersionId}&nextVersionId=${nextVersionId}&ownerId=${ownerId}`);
+            return response;
+        }, accounts[0], instance);
     } catch (error) {
-        handleError(error);
+        handleError(error)
     }
+    
 };
 
-export const generatePDF = async (id) => {
+export const generatePDF = async (id, accounts, instance) => {
     try {
-        // Make a GET request to fetch the PDF file, specifying responseType as 'blob'
-        const response = await axiosInstance.get(`/api/Document/GeneratePDF?id=${id}`, {
-            responseType: 'blob'
-        });
+        return apiCallWithToken(async () => {
+            // Make a GET request to fetch the PDF file, specifying responseType as 'blob'
+            const response = await axiosInstance.get(`/api/Document/GeneratePDF?id=${id}`, {
+                responseType: 'blob'
+            });
 
-        // Create a Blob from the octet-stream data received in the response
-        const pdfBlob = new Blob([response.data], { type: 'application/pdf' });
+            // Create a Blob from the octet-stream data received in the response
+            const pdfBlob = new Blob([response.data], { type: 'application/pdf' });
 
-        // Return the URL of the PDF file
-        return pdfBlob;
+            // Return the URL of the PDF file
+            return pdfBlob;
+        }, accounts[0], instance);
     } catch (error) {
-        // Handle errors using the handleError function
-        handleError(error);
+        handleError(error)
     }
+    
 };
 
-//MetadataEntity Endpoints
+/////////////////////////////////////////////////////////////MetadataEntity Endpoints/////////////////////////////////////////////////////////////////////////////////////////////////
 
-export const getTags = async (label) => {
+export const getTags = async (accounts, instance, label) => {
     try {
-        const response = await axiosInstance.get(`/api/MetadataEntity/SearchMetadataEntityByName?label=${label}`);
-        return response.data;
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.get(`/api/MetadataEntity/SearchMetadataEntityByName?label=${label}`);
+            return response.data;
+        }, accounts[0], instance);
     } catch (error) {
-        handleError(error);
+        handleError(error)
     }
+    
 };
 
-export const getLabels = async (label = '') => {
-
+export const getLabels = async (accounts, instance, label = '') => {
     try {
-        const response = await axiosInstance.get(`/api/MetadataEntity/SearchEntityLabels`, label);
-        return response.data;
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.get(`/api/MetadataEntity/SearchEntityLabels`, label);
+            return response.data;
+        }, accounts[0], instance);
     } catch (error) {
-        handleError(error);
+        handleError(error)
     }
+    
+};
 
-}
-
-export const createMetadataEntity = async (metadata) => {
+export const createMetadataEntity = async (metadata, accounts, instance) => {
     try {
-        const response = await axiosInstance.post('/api/MetadataEntity/CreateMetadataEntity', metadata);
-        return response.data;
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.post('/api/MetadataEntity/CreateMetadataEntity', metadata);
+            return response.data;
+        }, accounts[0], instance);
     } catch (error) {
-        handleError(error);
+        handleError(error)
     }
+    
 };
 
 const testresponse = [
@@ -334,31 +394,34 @@ const testresponse = [
 ];
 
 // Search Endpoint
-export const searchDocuments = async (searchString, searchCriteria, pageNumber) => {
+export const searchDocuments = async (searchString, searchCriteria, accounts, instance, pageNumber) => {
+
     try {
-        // Construct the URL with searchString and optionally pageNumber
-        let url = `/api/Document/SearchDocuments?searchString=${searchString}`;
-        if (pageNumber !== undefined) {
-            url += `&pageNumber=${pageNumber}`;
-        }
+        return apiCallWithToken(async () => {
+            // Construct the URL with searchString and optionally pageNumber
+            let url = `/api/Document/SearchDocuments?searchString=${searchString}`;
+            if (pageNumber !== undefined) {
+                url += `&pageNumber=${pageNumber}`;
+            }
 
-        // Create the request body object
-        const requestBody = convertSearchCriteria(searchCriteria);
+            // Create the request body object
+            const requestBody = convertSearchCriteria(searchCriteria);
 
-        // Send the request with or without the request body
-        console.log("Searched with this:", requestBody);
-        const response = await axiosInstance.post(url, requestBody);
+            // Send the request with or without the request body
+            console.log("Searched with this:", requestBody);
+            const response = await axiosInstance.post(url, requestBody);
 
-        // Check if the response status is 200
-        if (response.status !== 200) {
-            // Handle non-successful response status here
-            throw new Error(response.status);
-        }
+            // Check if the response status is 200
+            if (response.status !== 200) {
+                // Handle non-successful response status here
+                throw new Error(response.status);
+            }
 
-        // Return the response data
-        return response.data;
+            // Return the response data
+            return response.data;
+        }, accounts[0], instance);
     } catch (error) {
-        handleError(error);
+        handleError(error)
     }
 };
 

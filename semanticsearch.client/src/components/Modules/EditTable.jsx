@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { removeEdge } from '@api';
-
+import { useMsal } from "@azure/msal-react";
 
 
 const EditTable = ({ documentData, onDelete}) => {
     const [isDeleting, setIsDeleting] = useState(false);
+    const { accounts, instance } = useMsal();
 
 
     const handleDeleteClick = async (fromLabel, fromId, toLabel, toId) => {
         setIsDeleting(true);
-        await removeEdge(fromLabel, fromId, toLabel, toId);
+        await removeEdge(fromLabel, fromId, toLabel, toId, accounts, instance);
         onDelete();
         setIsDeleting(false);
     };

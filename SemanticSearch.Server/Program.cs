@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Identity.Web;
 using NServiceBus.Extensions.Logging;
 using NServiceBus.Logging;
 using SemanticSearch.Server.DAL;
@@ -18,6 +20,8 @@ builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
 builder.Services.AddSingleton<IGremlinService, GremlinService>();
 
 builder.Services.AddSingleton<IDocumentService, DocumentService>();
+
+builder.Services.AddScoped<IUserPermissionsService, UserPermissionsService>();
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -46,6 +50,19 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 5_000_000_000;
     options.ValueCountLimit = 10_000;
 });
+
+// Set up authentication
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("Entra"));
+
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("Admin", policy =>
+    policy.RequireAssertion(context =>
+        context.User.HasClaim(c =>
+            //c.Type == "groups" && c.Value == "5ba2e72f-db99-473e-9fac-67fadd4bec17")));
+            // The groups claim can be an array if the user is part of multiple groups.
+            c.Type == "groups" && c.Value.Split(' ').Any(e => e == builder.Configuration["AzureADGroupId:AdminGroup"]))));
 
 // Add logging
 var loggerConfiguration = new LoggerConfiguration()
@@ -120,6 +137,8 @@ await builder.Services.AddElasticSearch(builder.Configuration, loggerFactory.Cre
 
 var app = builder.Build();
 
+//app.MapIdentityApi<AppUser>();
+
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseDefaultFiles();
@@ -135,7 +154,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseCors();
 
-//app.UseAuthorization();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

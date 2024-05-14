@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import DownloadButton from '@modules/DownloadButton';
 import { generatePDF } from '@api';
+import { useMsal } from "@azure/msal-react";
 
 //Styling here needs to be done outside in a different css document at some point
 
@@ -12,30 +13,36 @@ const PDFViewer = () => {
     const [pdfData, setPDFData] = useState(null);
     const [pdfUrl, setPDFUrl] = useState(null);
     const [errorMessage, setErrorMessage] = useState('');
+    const { accounts, instance, inProgress } = useMsal();
 
     useEffect(() => {
-        const fetchPDF = async () => {
-            try {
-                // Generate the PDF
-                const pdfBlob = await generatePDF(id);
-                const url = URL.createObjectURL(pdfBlob);
-                setPDFData(pdfBlob);
-                setPDFUrl(url);
-            } catch (error) {
-                console.error('Error fetching PDF:', error);
-                setErrorMessage(`Failed to get PDF: ${error.message}`);
-            }
-        };
+        if (inProgress === "none") { // Check here whether a change to the msal instance is in progress
+            const fetchPDF = async () => {
+                try {
+                    // Generate the PDF
+                    const pdfBlob = await generatePDF(id, accounts, instance);
+                    const url = URL.createObjectURL(pdfBlob);
+                    setPDFData(pdfBlob);
+                    setPDFUrl(url);
+                } catch (error) {
+                    console.error('Error fetching PDF:', error);
+                    setErrorMessage(`Failed to get PDF: ${error.message}`);
+                }
+            };
 
-        fetchPDF();
-    }, [id]);
+            fetchPDF();
+        }
+    }, [id, inProgress]);
+
+    if (inProgress !== "none") {
+        // The authentication process is in progress
+        return <div>Loading...</div>;
+    }
 
     const handleCancel = () => {
         console.log('Returning to Details');
         navigate(`/Details?id=${encodeURIComponent(id)}`);
     }
-
-
 
     return (
         <div>

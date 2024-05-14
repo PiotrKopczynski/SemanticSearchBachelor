@@ -41,7 +41,10 @@ namespace SemanticSearch.Tests.Saga
                 PreviousVersionId = "1234567",
                 Title = "Bukkene bruse",
                 Version = 1,
-                VersionId = _id
+                VersionId = _id,
+                OwnerId = "examlpe",
+                OwnerEmail = "example",
+                OwnerName = "example"
             };
             _defaultSagaData = new UploadDocumentPolicy.SagaData
             {

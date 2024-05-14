@@ -23,7 +23,7 @@ const DocumentPropertyDropdown = () => {
     const handleSearch = async (query) => {
         setSearchQuery(query);
         try {
-            const properties = await getLabels(query);
+            const properties = await getLabels(accounts, instance, query);
             setDocumentProperties(properties);
         } catch (error) {
             console.error('Error searching document properties:', error);

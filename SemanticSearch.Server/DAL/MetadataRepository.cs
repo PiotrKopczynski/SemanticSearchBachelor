@@ -71,7 +71,21 @@ namespace SemanticSearch.Server.DAL
                 $".V().hasLabel('{toVertexLabel}').has('id', '{toVertexId}').as('target')" +
                 $".select('source').addE('{edgeLabel}').to(select('target'))";
 
-            var result = await _gremlinService.ExecuteGremlinQueryAsync(query);
+            await _gremlinService.ExecuteGremlinQueryAsync(query);
+        }
+
+        public async Task CreateUserGroup(string groupId, string groupName, List<string> businessIds)
+        {
+            // Here we create the roles with the same partition key as they will likely be queried upon together.
+            string query = $"g.addV('userGroup').property('id','{groupId}').property('name','{groupName}').property('creationDate','00-00')";
+
+            // Add each property to the query string
+            foreach (string business in businessIds)
+            {
+                query += $".property('businessIds', '{business}')";
+            }
+
+            await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
         public async Task DeleteVertex(string id, string label)
@@ -110,6 +124,24 @@ namespace SemanticSearch.Server.DAL
             return null;
         }
 
+        public async Task<ResultSet<dynamic>?> GetUserGroupPermissions(string groupId)
+        {
+            string query = $"g.V().hasLabel('userGroup').has('id', '{groupId}').values('businessIds')";
+            return await _gremlinService.ExecuteGremlinQueryAsync(query);
+        }
+
+        public async Task<ResultSet<dynamic>?> GetLocationsRelatedToBusinessIds(string businessId)
+        {
+            string query = $"g.V().hasLabel('business').has('id', '{businessId}').out().hasLabel('location').values('id')";
+            return await _gremlinService.ExecuteGremlinQueryAsync(query);
+        }
+
+        public async Task<ResultSet<dynamic>?> GetLocationsRelatedToBusinessIdsAndNames(string businessId)
+        {
+            string query = $"g.V().hasLabel('business').has('id', '{businessId}').out().hasLabel('location').project('id', 'name').by('id').by('name')";
+            return await _gremlinService.ExecuteGremlinQueryAsync(query);
+        }
+
         public async Task<ResultSet<dynamic>?> GetAdjacentVertexProperties(string id, string label)
         {
             string query = $"g.V().hasLabel('{label}').has('id', '{id}')" +
@@ -129,6 +161,12 @@ namespace SemanticSearch.Server.DAL
         public async Task<ResultSet<dynamic>?> SearchEntityNames(string label, string? searchString)
         {
             string query = $"g.V().hasLabel('{label}').has('name', containing('{searchString}')).project('id', 'name').by('id').by('name')";
+            return await _gremlinService.ExecuteGremlinQueryAsync(query);
+        }
+
+        public async Task<ResultSet<dynamic>?> GetEntityNameAndId(string label, string id)
+        {
+            string query = $"g.V().hasLabel('{label}').has('id', '{id}').project('id', 'name').by('id').by('name')";
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
 
@@ -164,8 +202,50 @@ namespace SemanticSearch.Server.DAL
 
         public async Task<ResultSet<dynamic>?> FilterSearch(string label, List<VertexIdentificator>? relatedVertices, string? fromDate, string? toDate, 
             Dictionary<string, object?>? documentPropertyFilters, List<string>? tagIds)
+            /* TODO: this method filters wrong on related vertices. Instead of having to have a relationship to each of the vertices,
+             a document is included if it has a relation to at least one. In addition have to check in related vertices and remove
+            a business if one of the location filters is already related to that business.
+             Use this structure to fix this: g.V().hasLabel('location').has('id', '13e792c4-17b0-4a75-bc66-9027b74360d1').out().hasLabel('document').has('property', 'value').dedup().store('a').
+            V().hasLabel('business').has('id', '0e399535-c640-41e3-86da-a8bf9984b24f').out().hasLabel('document').has('property', 'value').dedup().where(within('a')).values('id')*/
         {
+            /*g.V().hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759').in().hasLabel('document').dedup().store('a').
+  V().hasLabel('documentTag').has('id', '32047837-87d9-43cb-a10e-6211550479b6').in().hasLabel('document').dedup().where(within('a')).values('id')*/
             string query;
+            // First handle the case where tagIds is the only filter. This should be done in a more efficient query
+            if ((relatedVertices == null || relatedVertices.Count == 0) && string.IsNullOrEmpty(fromDate) 
+                && string.IsNullOrEmpty(toDate) && (documentPropertyFilters == null || documentPropertyFilters.Count == 0)
+                && tagIds != null && tagIds.Count > 0)
+            {
+                // Check if there's only one tagId
+                if (tagIds.Count == 1)
+                {
+                    query = $"g.V().has('vertexType', 'tag').has('id', '{tagIds[0]}').in().values('id')";
+                }
+                else
+                {
+                    string whereClause = "";
+                    query = "g";
+                    for (int i = 0; i < tagIds.Count; i++)
+                    {
+                        // Add to the query
+                        query += $".V().hasLabel('documentTag').has('id', '{tagIds[i]}').in().dedup()";
+
+
+
+                        // If it's not the last Id, add to the query
+                        if (i < tagIds.Count - 1)
+                        {
+                            query += $".store('{i}')";
+                            whereClause += $".where(within('{i}'))";
+                        }
+                        else
+                        {
+                            query += whereClause + ".values('id')";
+                        }
+                    }
+                }
+                return await _gremlinService.ExecuteGremlinQueryAsync(query);
+            }
             string dateFilter = "";
             string propertyFilters = "";
             string tagFilters = "";

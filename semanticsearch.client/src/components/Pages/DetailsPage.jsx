@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getDocument } from '@api';
 import { useParams, useNavigate } from 'react-router-dom';
 import PreviewContent from '@modules/PreviewContent';
+import { useMsal } from "@azure/msal-react";
 import DetailsTable from '@modules/DetailsTable';
 
 const DetailsPage = () => {
@@ -10,14 +11,17 @@ const DetailsPage = () => {
     const [errorMessage, setErrorMessage] = useState('');
     const [documentData, setDocumentData] = useState('');
     const [title, setTitle] = useState('');
+    const { accounts, instance, inProgress } = useMsal();
 
     useEffect(() => {
         const fetchDocument = async () => {
             try {
-                const data = await getDocument(id);
-                setDocumentData(data);
-                localStorage.setItem('documentData', JSON.stringify(data));
-                setTitle(data.documentProperties.title)
+                if (inProgress === "none") { // Check here whether a change to the msal instance is in progress
+                    const data = await getDocument(id, accounts, instance);
+                    setDocumentData(data);
+                    localStorage.setItem('documentData', JSON.stringify(data));
+                    setTitle(data.documentProperties.title)
+                };
             } catch (error) {
                 console.error('Error fetching document:', error);
                 setErrorMessage(`Failed to get document with id '${id}': ${error.message}`);

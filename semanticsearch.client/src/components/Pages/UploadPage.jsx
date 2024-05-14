@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { uploadDocument } from '@api';
 import PropertySelection from '@modules/PropertySelection';
 import { useNavigate } from 'react-router-dom';
+import { useMsal } from "@azure/msal-react";
 
 const UploadPage = () => {
     const [selectedFile, setSelectedFile] = useState(null);
@@ -13,6 +14,7 @@ const UploadPage = () => {
     const [uploadMessage, setUploadMessage] = useState('');
     const [edges, setEdges] = useState([]);
     const navigate = useNavigate();
+    const { accounts, instance } = useMsal();
 
     const handleFileChange = (event) => {
         const file = event.target.files[0];
@@ -94,7 +96,7 @@ const UploadPage = () => {
                 return;
             }
 
-            const response = await uploadDocument(selectedFile, title, edges);
+            const response = await uploadDocument(accounts, instance, selectedFile, title, edges);
             console.log('Upload response:', response);
 
             // Update upload message

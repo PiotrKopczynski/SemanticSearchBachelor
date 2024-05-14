@@ -44,7 +44,7 @@ const UploadImage = () => {
                 return;
             }
 
-            const response = await UploadDocument(selectedFile, metadata);
+            const response = await uploadDocument(accounts, instance, selectedFile, metadata);
             console.log('Upload response:', response);
 
             // Reset state after successful upload

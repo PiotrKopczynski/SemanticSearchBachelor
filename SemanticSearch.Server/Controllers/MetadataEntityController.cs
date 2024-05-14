@@ -5,8 +5,13 @@ using SemanticSearch.Server.Models;
 using SemanticSearch.Server.Validation;
 using Polly;
 using SemanticSearch.Server.ExceptionHandling;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
+using Gremlin.Net.Driver;
+using SemanticSearch.Server.Services;
 namespace SemanticSearch.Server.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class MetadataEntityController : ControllerBase
@@ -14,22 +19,25 @@ namespace SemanticSearch.Server.Controllers
         private readonly IMetadataRepository _metadataRepository;
         private readonly ILogger<MetadataEntityController> _logger;
         private readonly IExceptionHandler _exceptionHandler;
+        private readonly IUserPermissionsService _userPermissionsService;
 
         public MetadataEntityController(IMetadataRepository metadataRepository,
             ILogger<MetadataEntityController> logger,
-            IExceptionHandler exceptionHandler)
+            IExceptionHandler exceptionHandler,
+            IUserPermissionsService userPermissionsService)
         {
             _metadataRepository = metadataRepository;
             _logger = logger;
             _exceptionHandler = exceptionHandler;
+            _userPermissionsService = userPermissionsService;
         }
 
         /// <summary>
         /// Endpoint for searching through entities for a given label.
         /// </summary>
         /// <returns>
-        /// An array containing the entity id's. Example: 
-        /// searchString = "" -> ["KristiansandId","OsloId"]
+        /// An array containing the entity id's and names. Example: 
+        /// [{"id": "exampleId","name": "exampleName"}]
         /// The array can be empty.
         /// </returns>
         /// <remarks>
@@ -64,13 +72,71 @@ namespace SemanticSearch.Server.Controllers
                 searchString = searchString.ToLowerInvariant();
             }
 
-            string logMessage = "The MetadataEntityController:SearchMetadataEntityByName input given was label:{label}, searchString: {searchString}";
+            string logMessage = "The MetadataEntityController:SearchMetadataEntityByName retrieval of user permissions failed for the user with claims: {claims}.";
 
-            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            // Retrieve the permissions of the user
+            var userPermittedBusinessResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                var result = await _metadataRepository.SearchEntityNames(label, searchString);
-                return Ok(result);
-            }, logMessage, label, searchString);
+                var userGroupClaim = User.FindFirst("groups");
+                if (userGroupClaim != null)
+                {
+                    string userGroup = userGroupClaim.Value;
+                    var businessId = await _metadataRepository.GetUserGroupPermissions(userGroup);
+                    if (businessId != null && businessId.Count > 0)
+                    {
+                        return Ok(businessId);
+                    }
+                }
+                return BadRequest("Could not retrieve the permissions of the user. Contact an administrator for help.");
+            }, logMessage, User.Claims);
+
+            // If the result is not a OkObjectResult, something went wrong.
+            if (userPermittedBusinessResult is not OkObjectResult userPermittedBusinessOkObjectResult)
+            {
+                return userPermittedBusinessResult;
+            }
+            // Retrieve the businessId from the okObjectResult
+            ResultSet<dynamic>? businessIdResultSet = userPermittedBusinessOkObjectResult.Value as ResultSet<dynamic>;
+
+            string? businessId = businessIdResultSet?.FirstOrDefault();
+
+            if (businessId == null)
+            {
+                return new ObjectResult("Failed to retrieve user permissions.")
+                {
+                    StatusCode = StatusCodes.Status500InternalServerError
+                };
+            }
+
+            logMessage = "The MetadataEntityController:SearchMetadataEntityByName input given was label:{label}, searchString: {searchString}";
+
+            if (businessId == "all" || (label != "location" && label != "business")) // All users have the permission to view all document-tags
+            {
+                return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                {
+                    var result = await _metadataRepository.SearchEntityNames(label, searchString);
+                    return Ok(result);
+                }, logMessage, label, searchString);
+            }
+            else
+            {
+                if (label == "business")
+                {
+                    return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                    {
+                        var result = await _metadataRepository.GetEntityNameAndId("business", businessId);
+                        return Ok(result);
+                    }, logMessage, label, searchString);
+                }
+                else // The label is "location"
+                {
+                    return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                    {
+                        var result = await _metadataRepository.GetLocationsRelatedToBusinessIdsAndNames(businessId);
+                        return Ok(result);
+                    }, logMessage, label, searchString);
+                }
+            }
         }
 
         /// <summary>
@@ -288,6 +354,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpDelete]
         [Route("DeleteMetadataEntity")]
+        [Authorize(Policy = "Admin")] // Currently, only the admin can delete entities.
         public async Task<IActionResult> DeleteMetadataEntity(string id, string label)
         {
             // Validate the input
@@ -350,9 +417,8 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPatch]
         [Route("UpdateMetadataEntityProperties")]
-        public async Task<IActionResult> UpdateMetadataEntityProperties(string id, string label, [FromBody] Dictionary<string, object> properties)
+        public async Task<IActionResult> UpdateMetadataEntityProperties(string id, string label, [FromBody] Dictionary<string, object> properties, string? ownerId = null)
         {
-            //TODO: Maybe change this endpoint such that it only updates one property at a time
             var validationResults = new[]
             {
                 // Validate the label
@@ -372,10 +438,19 @@ namespace SemanticSearch.Server.Controllers
             // Check that there are properties to update
             if (properties.Count == 0) 
             {
-                return BadRequest("No properties to update was provided.");
+                return BadRequest("No properties to update were provided.");
             }
 
-            string? logMessage = "The MetadataEntityController:UpdateMetadataEntityProperties input given was label: {label}, id: {id}," +
+            // Check user permissions
+            var checkOwnershipResult = await _userPermissionsService.CheckOwnership(ownerId, "MetadataEntityController:UpdateMetadataEntityProperties", User, _metadataRepository);
+
+            // If the result is not an OkResult, something went wrong.
+            if (checkOwnershipResult is not OkResult)
+            {
+                return checkOwnershipResult;
+            }
+
+            string logMessage = "The MetadataEntityController:UpdateMetadataEntityProperties input given was label: {label}, id: {id}," +
                 "properties: {properties}.";
 
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
@@ -399,7 +474,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPatch]
         [Route("CreateRelationship")]
-        public async Task<IActionResult> CreateRelationship(string fromLabel, string fromId, string toLabel, string toId)
+        public async Task<IActionResult> CreateRelationship(string fromLabel, string fromId, string toLabel, string toId, string? ownerId = null)
         {
             var validationResults = new[]
             {
@@ -417,6 +492,15 @@ namespace SemanticSearch.Server.Controllers
                 {
                     return BadRequest(validationResult.ErrorMessage);
                 }
+            }
+
+            // Check user permissions
+            var checkOwnershipResult = await _userPermissionsService.CheckOwnership(ownerId, "MetadataEntityController:CreateRelationship", User, _metadataRepository);
+
+            // If the result is not an OkResult, something went wrong.
+            if (checkOwnershipResult is not OkResult)
+            {
+                return checkOwnershipResult;
             }
 
             string? logMessage = "The MetadataEntityController:CreateRelationship input given was fromLabel: {fromLabel}, fromId: {fromId}," +
@@ -443,7 +527,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPatch]
         [Route("DeleteRelationship")]
-        public async Task<IActionResult> DeleteRelationship(string label1, string id1, string label2, string id2)
+        public async Task<IActionResult> DeleteRelationship(string label1, string id1, string label2, string id2, string? ownerId = null)
         {
             var validationResults = new[]
             {
@@ -463,6 +547,15 @@ namespace SemanticSearch.Server.Controllers
                 }
             }
 
+            // Check user permissions
+            var checkOwnershipResult = await _userPermissionsService.CheckOwnership(ownerId, "MetadataEntityController:DeleteRelationship", User, _metadataRepository);
+
+            // If the result is not an OkResult, something went wrong.
+            if (checkOwnershipResult is not OkResult)
+            {
+                return checkOwnershipResult;
+            }
+
             string? logMessage = "The MetadataEntityController:DeleteRelationship input given was label1: {label1}, id1: {id1}," +
                 "label2: {label2}, id2: {id2}.";
 
@@ -472,6 +565,30 @@ namespace SemanticSearch.Server.Controllers
                 await _metadataRepository.DeleteEdges(label1, id1, label2, id2);
                 return Ok("Success!");
             }, logMessage, label1, id1, label2, id2);
+        }
+      
+        [HttpPost]
+        [Route("AddUserGroup")]
+        [Authorize(Policy = "Admin")]
+        public async Task<IActionResult> AddUserGroup(AddUserGroupDTO addUserGroupDTO)
+        {
+            // Validate the input
+            var idValidationResult = InputValidation.ValidateId(addUserGroupDTO.GroupId);
+            var idListValidationResult = InputValidation.ValidateIdList(addUserGroupDTO.BusinessIds);
+
+            if (!idValidationResult.IsValid && !idListValidationResult.IsValid)
+            {
+                return BadRequest(idValidationResult.ErrorMessage);
+            }
+
+
+            string logMessage = "The MetadataEntityController:AddUserGroup input given was addUserGroupDTO: {addUserGroupDTO}";
+
+            return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                await _metadataRepository.CreateUserGroup(addUserGroupDTO.GroupId, addUserGroupDTO.GroupName, addUserGroupDTO.BusinessIds);
+                return Ok($"Succesfully added the {addUserGroupDTO.GroupName} user group.");
+            }, logMessage, addUserGroupDTO);
         }
     }   
 }

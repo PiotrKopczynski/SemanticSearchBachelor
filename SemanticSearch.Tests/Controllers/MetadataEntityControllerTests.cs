@@ -2,6 +2,7 @@
 
 using Azure;
 using Gremlin.Net.Driver;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -10,8 +11,10 @@ using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.DTO;
 using SemanticSearch.Server.ExceptionHandling;
 using SemanticSearch.Server.Models;
+using SemanticSearch.Server.Services;
 using System.Collections.ObjectModel;
 using System.Security.Authentication;
+using System.Security.Claims;
 
 namespace SemanticSearch.Tests.Controllers
 {
@@ -22,6 +25,7 @@ namespace SemanticSearch.Tests.Controllers
         // Here we use the real IExceptionHandler since it is a utility function used simply to avoid
         // the repetition of code in our endpoints.
         private readonly IExceptionHandler _exceptionHandler;
+        private readonly IUserPermissionsService _userPermissionsService;
         private readonly MetadataEntityController _controller;
         // Arrange 
         private readonly ResultSet<dynamic> _gremlinResult = new(
@@ -34,13 +38,26 @@ namespace SemanticSearch.Tests.Controllers
             ChildEdges = [new() { ChildId = "test", ChildLabel = "test" }],
             ParentEdges = [new() { ParentId = "test", ParentLabel = "test" }] };
         private readonly Dictionary<string, object> _entityProperties = new() { { "test", "test"} };
+        private readonly ResultSet<dynamic> _gremlinUserPermissionsResult = new(
+                new ReadOnlyCollection<dynamic>(["all"]),
+                new ReadOnlyDictionary<string, object>(new Dictionary<string, object>()));
 
         public MetadataEntityControllerTests()
         {
             _loggerMock = new Mock<ILogger<MetadataEntityController>>();
             _metadataRepositoryMock = new Mock<IMetadataRepository>();
             _exceptionHandler = new ExceptionHandler(new Mock<ILogger<ExceptionHandler>>().Object);
-            _controller = new MetadataEntityController(_metadataRepositoryMock.Object, _loggerMock.Object, _exceptionHandler);
+            _userPermissionsService = new UserPermissionsService(_exceptionHandler);
+            _controller = new MetadataEntityController(_metadataRepositoryMock.Object, _loggerMock.Object, _exceptionHandler, _userPermissionsService);
+            var user = new ClaimsPrincipal(new ClaimsIdentity(new Claim[]
+            {
+                new Claim("groups", "groupId"),
+            }));
+
+            _controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = user }
+            };
         }
 
         private void SetUpValidCreateMetadataEntity()
@@ -71,6 +88,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.SearchEntityNames(It.IsAny<string>(), It.IsAny<string>())).Throws(new AuthenticationException());
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.SearchMetadataEntityByName("test", null);
@@ -87,6 +105,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.SearchEntityNames(It.IsAny<string>(), It.IsAny<string>())).Throws(new RequestFailedException("test"));
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.SearchMetadataEntityByName("test", null);
@@ -103,6 +122,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.SearchEntityNames(It.IsAny<string>(), It.IsAny<string>())).Throws(new TimeoutException());
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.SearchMetadataEntityByName("test", null);
@@ -119,6 +139,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.SearchEntityNames(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(_gremlinResult);
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act 
             IActionResult result = await _controller.SearchMetadataEntityByName("test", _searchString);
@@ -422,6 +443,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.SetEntityProperties(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Dictionary<string, object>>())).Throws(new Exception());
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.UpdateMetadataEntityProperties("test", "test", _entityProperties);
@@ -436,6 +458,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.SetEntityProperties(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Dictionary<string, object>>()));
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.UpdateMetadataEntityProperties("test", "test", _entityProperties);
@@ -509,6 +532,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.CreateEdge(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).Throws(new Exception());
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.CreateRelationship("test", "test", "test", "test");
@@ -523,6 +547,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.CreateEdge(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()));
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.CreateRelationship("test", "test", "test", "test");
@@ -596,6 +621,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.DeleteEdges(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).Throws(new Exception());
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteRelationship("test", "test", "test", "test");
@@ -610,6 +636,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.DeleteEdges(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()));
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteRelationship("test", "test", "test", "test");

@@ -1,4 +1,6 @@
-﻿using SemanticSearch.Server.DTO;
+﻿using Gremlin.Net.Driver;
+using SemanticSearch.Server.DTO;
+using SemanticSearch.Server.Models;
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
@@ -198,6 +200,42 @@ namespace SemanticSearch.Server.Validation
                     if (key == null)
                     {
                         return new ValidationResult(false, "One of the keys in the dictionary is null.");
+                    }
+                }
+            }
+            return ValidationResult.Success;
+        }
+
+        /// <summary>
+        /// Function for validating that a RelatedVertices object contains related vertices that the logged in user can filter upon.
+        /// Currently this means that if RelatedVertices contains any location-vertices, they are related to the permitted business,
+        /// and that if RelatedVertices contains a business, it matches the permittedBusiness. <paramref name="permittedBusiness"/> is 
+        /// the id of the permitted business for that user.
+        /// </summary>
+        public static ValidationResult ValidateRelatedVertices(string permittedBusiness, ResultSet<dynamic>? premittedLocationIdsResultSet, List<VertexIdentificator>? relatedVertices)
+        {
+            if (permittedBusiness != "all" && relatedVertices != null)
+            {
+                foreach (var vertexIdentificator in relatedVertices) 
+                {
+                    if (vertexIdentificator.Label == "location")
+                    {
+                        // Check that the location vertex is permitted
+                        if (premittedLocationIdsResultSet == null || premittedLocationIdsResultSet.Count == 0)
+                        {
+                            return new ValidationResult(false, $"You do not have the permission to filter on the location with the id; {vertexIdentificator.Id}.");
+                        }
+                        else if (!premittedLocationIdsResultSet.Any(id => id == vertexIdentificator.Id))
+                        {
+                            return new ValidationResult(false, $"You do not have the permission to filter on the location with the id; {vertexIdentificator.Id}.");
+                        }
+                    }
+                    else if (vertexIdentificator.Label == "business")
+                    {
+                        if (vertexIdentificator.Id != permittedBusiness)
+                        {
+                            return new ValidationResult(false, $"You do not have the permission to filter on the business with the id; {vertexIdentificator.Id}.");
+                        }
                     }
                 }
             }

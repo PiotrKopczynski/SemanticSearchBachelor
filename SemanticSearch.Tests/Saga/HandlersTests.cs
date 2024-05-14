@@ -52,7 +52,10 @@ namespace SemanticSearch.Tests.Saga
                     PreviousVersionId = "",
                     Title = _title,
                     Version = 1,
-                    VersionId = "fefs"
+                    VersionId = "fefs",
+                    OwnerId = "examlpe",
+                    OwnerEmail = "example",
+                    OwnerName = "example"
                 }
             };
         }

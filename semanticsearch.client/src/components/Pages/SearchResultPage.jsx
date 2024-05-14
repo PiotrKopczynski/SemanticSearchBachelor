@@ -6,6 +6,7 @@ import SearchBar from '@modules/SearchBar';
 import Pagination from '@modules/Pagination';
 import SearchDropdown from '@modules/SearchDropdown';
 import loadingGif from '../../assets/loading.gif';
+import { useMsal } from "@azure/msal-react";
 
 const SearchResultPage = () => {
     const [errorMessage, setErrorMessage] = useState('');
@@ -19,12 +20,20 @@ const SearchResultPage = () => {
     const [searchCriteria, setSearchCriteria] = useState([]);
     const [lastSearch, setLastsearch] = useState(null);
     const [searchCount, setSearchCount] = useState(0);
+    const { accounts, instance, inProgress } = useMsal();
 
     useEffect(() => {
-        if (query != null) {
-            handleSearch(query);
+        if (inProgress === "none") { // Check here whether a change to the msal instance is in progress
+            if (query != null) {
+                handleSearch(query);
+            }
         }
-    }, [location]);
+    }, [location, inProgress]);
+
+    if (inProgress !== "none") {
+        // The authentication process is in progress
+        return <div>Loading...</div>;
+    }
 
     const handleSearch = async (searchTerm) => {
         try {
@@ -37,7 +46,7 @@ const SearchResultPage = () => {
 
             // Call the searchDocuments function from API
             console.log("About to search with:" ,searchCriteria);
-            const data = await searchDocuments(searchTerm, searchCriteria);
+            const data = await searchDocuments(searchTerm, searchCriteria, accounts, instance);
             setLastsearch({ searchTerm: searchTerm, searchCriteria: searchCriteria });
 
 
@@ -98,7 +107,7 @@ const SearchResultPage = () => {
 
         try {
             // Call searchDocuments to fetch new results for the given page
-            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, currentPage + 1);
+            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, accounts, instance, currentPage + 1);
             setCurrentPage(currentPage + 1);
 
             // Update searchResults state by appending newResults

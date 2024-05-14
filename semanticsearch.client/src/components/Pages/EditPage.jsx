@@ -5,6 +5,7 @@ import DeleteCard from '@modules/DeleteCard';
 import PreviewContent from '@modules/PreviewContent';
 import PropertySelection from '@modules/PropertySelection';
 import EditTable from '@modules/EditTable';
+import { useMsal } from "@azure/msal-react";
 
 const EditPage = () => {
     const navigate = useNavigate();
@@ -16,9 +17,10 @@ const EditPage = () => {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [newTitle, setNewTitle] = useState('');
     const [edges, setEdges] = useState([]);
+    const { accounts, instance, inProgress } = useMsal();
 
     useEffect(() => {
-        if (!documentData) {
+        if (!documentData || inProgress === "none") {
             const fetchDocument = async () => {
                 try {
                     let data;
@@ -26,7 +28,7 @@ const EditPage = () => {
                     if (storedData && storedData.documentProperties.id === id) {
                         data = storedData;
                     } else {
-                        data = await getDocument(id);
+                        data = await getDocument(id, accounts, instance);
                     }
                     setDocumentData(data);
                     setTitle(data.documentProperties.title);
@@ -38,10 +40,12 @@ const EditPage = () => {
             fetchDocument();
             // Extract and set edges from oldData
         } else {
-            // Update the state based on existing documentData
-            setTitle(documentData.documentProperties.title);
+            if (!documentData.documentProperties) {
+                // Update the state based on existing documentData
+                setTitle(documentData.documentProperties.title);
+            }
         }
-    }, [id, documentData, setDocumentData]);
+    }, [id]);
 
     const onTableDelete = async () => {
         try {
@@ -54,7 +58,7 @@ const EditPage = () => {
 
     const fetchDataUntilChanged = async () => {
         try {
-            const newData = await getDocument(id);
+            const newData = await getDocument(id, accounts, instance);
             if (JSON.stringify(newData) !== JSON.stringify(documentData)) {
                 setDocumentData(newData);
                 localStorage.setItem('documentData', JSON.stringify(newData));
@@ -80,7 +84,7 @@ const EditPage = () => {
         e.preventDefault(); // Prevent default form submission behavior
         try {
             // Call the function to update the document
-            const response = await updateDocument( newTitle, newFileData, documentData, edges);
+            const response = await updateDocument( newTitle, newFileData, documentData, accounts, instance, edges);
             // Handle the response from the API function as needed
             console.log('Document updated:', response);
             if (response == "Success!") {
@@ -100,7 +104,16 @@ const EditPage = () => {
 
     const handleDelete = async () => {
         try {
-            const response = await deleteDocument(id);
+            var ownerId;
+            // Find the ownerId to attach to the DeleteDocumentVersion call. Some documents do not have this property.
+            if ('ownerId' in documentData.documentProperties) {
+                ownerId = documentData.documentProperties.ownerId;
+            }
+            else {
+                ownerId = '';
+            }
+            const response = await deleteDocument(id, documentData.documentProperties.previousVersionId,
+                documentData.documentProperties.nextVersionId, ownerId, accounts, instance);
             if (response.status === 200) {
                 setTimeout(() => {
                     navigate("/");

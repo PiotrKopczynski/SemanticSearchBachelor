@@ -8,17 +8,14 @@ using SemanticSearch.Server.Validation;
 using Polly;
 using Gremlin.Net.Driver;
 using SemanticSearch.Server.ExceptionHandling;
-using System;
-using iText.Kernel.Pdf;
-using System.IO.Compression;
 using Newtonsoft.Json;
 using System.Diagnostics;
-using static System.Net.Mime.MediaTypeNames;
-using iText.StyledXmlParser.Jsoup.Nodes;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace SemanticSearch.Server.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class DocumentController : ControllerBase
@@ -30,6 +27,7 @@ namespace SemanticSearch.Server.Controllers
         private readonly ISearchTableRepository _searchTableRepository;
         private readonly IMessageSession _messageSession;
         private readonly IExceptionHandler _exceptionHandler;
+        private readonly IUserPermissionsService _userPermissionsService;
 
         public DocumentController(ILogger<DocumentController> logger,
             IAzureStorageService azureStorageService,
@@ -37,7 +35,8 @@ namespace SemanticSearch.Server.Controllers
             IDocumentService documentService,
             ISearchTableRepository searchTableRepository,
             IMessageSession messageSession,
-            IExceptionHandler exceptionHandler)
+            IExceptionHandler exceptionHandler,
+            IUserPermissionsService userPermissionsService)
         {
             _logger = logger;
             _azureStorageService = azureStorageService;
@@ -46,6 +45,7 @@ namespace SemanticSearch.Server.Controllers
             _searchTableRepository = searchTableRepository;
             _messageSession = messageSession;
             _exceptionHandler = exceptionHandler;
+            _userPermissionsService = userPermissionsService;
         }
 
         /// <summary>
@@ -68,6 +68,7 @@ namespace SemanticSearch.Server.Controllers
         [Route("GetDocumentMetadata")]
         public async Task<IActionResult> GetDocumentMetadata(string id)
         {
+            // TODO: Check that the user has permissions to view the data in this document.
             // Validate the input
             var idValidationResult = InputValidation.ValidateId(id);
 
@@ -92,7 +93,7 @@ namespace SemanticSearch.Server.Controllers
                     DocumentProperties = documentProperties,
                     DocumentRelations = documentRelations
                 });
-            }, logMessage, id); 
+            }, logMessage, id);
         }
 
         /// <summary>
@@ -114,6 +115,7 @@ namespace SemanticSearch.Server.Controllers
         [Route("GetDocumentFile")]
         public async Task<IActionResult> GetDocumentFile(string id)
         {
+            // TODO: Check that the user has permissions to view the data in this document.
             // Validate the input
             var idValidationResult = InputValidation.ValidateId(id);
 
@@ -221,9 +223,24 @@ namespace SemanticSearch.Server.Controllers
             string uuid = Guid.NewGuid().ToString();
             // Generate the version id
             string versionId = Guid.NewGuid().ToString();
+            Claim? userIdClaim = User.FindFirst("http://schemas.microsoft.com/identity/claims/objectidentifier");
+            Claim? userEmailClaim = User.FindFirst("preferred_username");
+            Claim? userGivenNameClaim = User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname");
+            Claim? userSurnameClaim = User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname");
 
-            // Set the id, title and version control properties.
-            Models.DocumentProperties documentProperties = new()
+            if (userIdClaim == null || string.IsNullOrEmpty(userIdClaim.Value) ||
+                userEmailClaim == null || string.IsNullOrEmpty(userEmailClaim.Value) ||
+                userGivenNameClaim == null || string.IsNullOrEmpty(userGivenNameClaim.Value) ||
+                userSurnameClaim == null || string.IsNullOrEmpty(userSurnameClaim.Value))
+            {
+                return new ObjectResult("Failed to retrieve user information.")
+                {
+                    StatusCode = StatusCodes.Status500InternalServerError
+                };
+            }
+
+            // Set the id, title, owner information and version control properties.
+            DocumentProperties documentProperties = new()
             {
                 Id = uuid,
                 IsTextDocument = isTextDocument,
@@ -235,7 +252,10 @@ namespace SemanticSearch.Server.Controllers
                 IsDepreciated = false,
                 DepreciationDate = null,
                 CreationDate = DateTime.UtcNow.ToString("MM-dd"),
-                CreationTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+                CreationTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                OwnerId = userIdClaim.Value,
+                OwnerEmail = userEmailClaim.Value,
+                OwnerName = userGivenNameClaim.Value + " " + userSurnameClaim.Value
             };
 
             //Extract the start of the text for displaying with the search results
@@ -301,6 +321,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPost]
         [Route("UploadDocuments")]
+        [Authorize(Policy = "Admin")]
         [RequestSizeLimit(5_000_000_000)]
         public async Task<IActionResult> UploadDocuments([FromForm] UploadDocumentsDTO dto)
         {
@@ -412,6 +433,16 @@ namespace SemanticSearch.Server.Controllers
                 }
             }
 
+            // Check user permissions
+            var checkOwnershipResult = await _userPermissionsService.CheckOwnership(updateDocumentDTO.DocumentProperties.OwnerId, "DocumentController:UpdateDocumentFile", User, _metadataRepository);
+
+            // If the result is not an OkResult, something went wrong.
+            if (checkOwnershipResult is not OkResult)
+            {
+                return checkOwnershipResult;
+            }
+
+
             string logMessage = "The DocumentController:UpdateDocumentFile input given was DTO: {updateDocumentDTO}.";
 
             // TODO: Maybe check the uploaded file for embedded scripts?
@@ -520,6 +551,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpDelete]
         [Route("DeleteAllDocumentVersions")]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> DeleteAllDocumentVersions(string versionId)
         {
             // Validate the input
@@ -592,7 +624,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpDelete]
         [Route("DeleteDocumentVersion")]
-        public async Task<IActionResult> DeleteDocumentVersion(string documentId, string? previousVersionId, string? nextVersionId)
+        public async Task<IActionResult> DeleteDocumentVersion(string documentId, string? previousVersionId, string? nextVersionId, string? ownerId = null)
         {
 
             // Validate the input
@@ -601,6 +633,15 @@ namespace SemanticSearch.Server.Controllers
             if (!idValidationResult.IsValid)
             {
                 return BadRequest(idValidationResult.ErrorMessage);
+            }
+
+            // Check user permissions
+            var checkOwnershipResult = await _userPermissionsService.CheckOwnership(ownerId, "DeleteController:DeleteDocumentVersion", User, _metadataRepository);
+
+            // If the result is not an OkResult, something went wrong.
+            if (checkOwnershipResult is not OkResult)
+            {
+                return checkOwnershipResult;
             }
 
             string logMessage = "The DeleteController:DeleteDocumentVersion input given was documentId: {documentId}, " +
@@ -729,10 +770,89 @@ namespace SemanticSearch.Server.Controllers
             {
                 return BadRequest(paginationValidationResult.ErrorMessage);
             }
-            string logMessage = "The DocumentController:SearchDocuments input given was searchString: {searchString}, searchDTO: {searchDTO}.";
+
+            var claims = User.Claims;
+
+            string logMessage = "The DocumentController:SearchDocuments retrieval of user permissions failed for the user with claims: {claims}.";
+
+            // Retrieve the permissions of the user
+            var userPermittedBusinessResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+            {
+                var userGroupClaim = User.FindFirst("groups");
+                if (userGroupClaim != null)
+                {
+                    string userGroup = userGroupClaim.Value;
+                    var businessId = await _metadataRepository.GetUserGroupPermissions(userGroup);
+                    if (businessId != null && businessId.Count > 0)
+                    {
+                        return Ok(businessId);
+                    }
+                }
+                return BadRequest("Could not retrieve the permissions of the user. Contact an administrator for help.");
+            }, logMessage, User.Claims);
+
+            // If the result is not a OkObjectResult, something went wrong.
+            if (userPermittedBusinessResult is not OkObjectResult userPermittedBusinessOkObjectResult)
+            {
+                return userPermittedBusinessResult;
+            }
+            // Retrieve the businessId from the okObjectResult
+            ResultSet<dynamic>? businessIdResultSet = userPermittedBusinessOkObjectResult.Value as ResultSet<dynamic>;
+
+            string? businessId = businessIdResultSet?.FirstOrDefault();
+
+            if (businessId == null)
+            {
+                return new ObjectResult("Failed to retrieve user permissions.")
+                {
+                    StatusCode = StatusCodes.Status500InternalServerError
+                };
+            }
+
+            // Define the related vertex list representing the businesses that the user has access to
+            List<VertexIdentificator>? permittedBusinessIdentificators = [];
+            // Fill this list for non-admin users
+            if (businessId != "all")
+            {
+                permittedBusinessIdentificators.Add(new VertexIdentificator
+                {
+                    Id = businessId,
+                    Label = "business"
+                });
+            }
+
+            logMessage = "The DocumentController:SearchDocuments input given was searchString: {searchString}, searchDTO: {searchDTO}.";
             if (searchDTO == null || searchDTO.IsEmpty())  // Perform search without filters
             {
-                List<string> idList = [];   
+                List<string> idList = [];
+                if (businessId != "all")
+                {
+                    // Filter the documents first based on user permissions
+                    ResultSet<dynamic>? documentIds;
+                    var filterSearchResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                    {
+                        var documentIds = await _metadataRepository.FilterSearch("document", permittedBusinessIdentificators, null, null,
+                            null, null);
+                        return Ok(documentIds);
+                    }, logMessage, searchString, searchDTO);
+
+                    // If the result is not a OkObjectResult, something went wrong.
+                    if (filterSearchResult is not OkObjectResult result)
+                    {
+                        return filterSearchResult;
+                    }
+                    // Retrieve the documentIds from the okObjectResult
+                    documentIds = result.Value as ResultSet<dynamic>;
+
+                    // Check if no documents match the filters
+                    if (documentIds == null || documentIds.Count == 0)
+                    {
+                        return Ok(new List<SearchTableResult>());
+                    }
+
+                    idList = documentIds.ToList().Cast<string>().ToList();
+                }
+
                 // Perform the search
                 return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
                 {
@@ -773,6 +893,7 @@ namespace SemanticSearch.Server.Controllers
                     InputValidation.ValidateDictionaryKeys(searchDTO.DocumentPropertyFilters)
                 };
 
+                // Check the validation results
                 foreach (var validationResult in validationResults)
                 {
                     if (!validationResult.IsValid)
@@ -781,11 +902,46 @@ namespace SemanticSearch.Server.Controllers
                     }
                 }
 
-                ResultSet<dynamic>? documentIds;
+                if (businessId != "all" && searchDTO.RelatedVertices != null && searchDTO.RelatedVertices.Count > 0)
+                {
+                    // Retrieve the permitted location id's for the user.
+                    var userPermittedLocationsResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                    {
+                        var locationIds = await _metadataRepository.GetLocationsRelatedToBusinessIds(businessId);
+                        if (locationIds != null)
+                        {
+                            return Ok(locationIds);
+                        }
+                        return BadRequest("Could not retrieve the permissions of the user. Contact an administrator for help.");
+                    }, "", User.Claims);
+
+                    // If the result is not a OkObjectResult, something went wrong.
+                    if (userPermittedLocationsResult is not OkObjectResult userPermittedLocationsOkObjectResult)
+                    {
+                        return userPermittedLocationsResult;
+                    }
+                    // Retrieve the locationIds from the okObjectResult
+                    ResultSet<dynamic>? locationIdsResultSet = userPermittedLocationsOkObjectResult.Value as ResultSet<dynamic>;
+
+                    // Validate the related vertices
+                    var relatedVerticesValidationResult = InputValidation.ValidateRelatedVertices(businessId, locationIdsResultSet, searchDTO.RelatedVertices);
+
+                    if (!relatedVerticesValidationResult.IsValid)
+                    {
+                        return BadRequest(relatedVerticesValidationResult.ErrorMessage);
+                    }
+                }
+
+                // Replace the empty RelatedVertices attribute of a non admin user with vertices that the user has permissions to
+                if (businessId != "all" && (searchDTO.RelatedVertices == null || searchDTO.RelatedVertices.Count == 0))
+                {
+                    searchDTO.RelatedVertices = permittedBusinessIdentificators;
+                }
                 // Get the id's of documents that share the versionId
                 var filterSearchResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
                 {
-                    var documentIds = await _metadataRepository.FilterSearch("document", searchDTO.RelatedVertices, searchDTO.FromDate, searchDTO.ToDate,
+                    var documentIds = await _metadataRepository.FilterSearch("document", searchDTO.RelatedVertices,
+                        searchDTO.FromDate, searchDTO.ToDate,
                         searchDTO.DocumentPropertyFilters, searchDTO.TagIds);
                     return Ok(documentIds); // Return empty Ok if the code ran successfully but does not return anything.
                 }, logMessage, searchString, searchDTO);
@@ -796,7 +952,7 @@ namespace SemanticSearch.Server.Controllers
                     return filterSearchResult;
                 }
                 // Retrieve the documentIds from the okObjectResult
-                documentIds = okObjectResult.Value as ResultSet<dynamic>;
+                ResultSet<dynamic>? documentIds = okObjectResult.Value as ResultSet<dynamic>;
 
                 // Check if no documents match the filters
                 if (documentIds == null || documentIds.Count == 0)
@@ -824,8 +980,8 @@ namespace SemanticSearch.Server.Controllers
                     }
                     else
                     {
-                        return Ok(new SearchDocumentsResult 
-                        { 
+                        return Ok(new SearchDocumentsResult
+                        {
                             DocumentList = result.Documents.ToList(),
                             SearchResultCount = result.Total
                         });
@@ -869,28 +1025,7 @@ namespace SemanticSearch.Server.Controllers
         }
 
         /// <summary>
-        /// Function for getting the content type of a file based on the <paramref name="fileName"/>.
-        /// </summary>
-        /// <returns>
-        /// A string value that is the content type of the input file.
-        /// </returns>
-        private static string GetContentType(string fileName)
-        {
-            var extension = Path.GetExtension(fileName).ToLowerInvariant();
-            return extension switch
-            {
-                ".png" => "image/png",
-                ".jpeg" => "image/jpeg",
-                ".pdf" => "application/pdf",
-                ".doc" => "application/msword",
-                ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                ".txt" => "text/plain",
-                _ => "application/octet-stream",
-            };
-        }
-
-        /// <summary>
-        /// Endpoint for generating and returning a PDF text file from a document
+        /// Endpoint for generating and returning a PDF text file from an image file with text
         /// </summary>
         /// <returns>
         /// Returns the PDF file as a FileStreamResult.
@@ -951,6 +1086,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpDelete]
         [Route("DeleteDocumentsInTimeInterval")]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> DeleteDocumentsInTimeInterval(string fromDate, string toDate)
         {
             //Validation
@@ -1031,5 +1167,103 @@ namespace SemanticSearch.Server.Controllers
 
             return Ok($"All documents were successfully deleted. The total delay was: {totalDelay}");
         }
+
+        /// <summary>
+        /// Function for getting the content type of a file based on the <paramref name="fileName"/>.
+        /// </summary>
+        /// <returns>
+        /// A string value that is the content type of the input file.
+        /// </returns>
+        private static string GetContentType(string fileName)
+        {
+            var extension = Path.GetExtension(fileName).ToLowerInvariant();
+            return extension switch
+            {
+                ".png" => "image/png",
+                ".jpeg" => "image/jpeg",
+                ".pdf" => "application/pdf",
+                ".doc" => "application/msword",
+                ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".txt" => "text/plain",
+                _ => "application/octet-stream",
+            };
+        }
+
+        /// <summary>
+        /// Function for checking whether a ownerId matches the userId of the user that calls the endpoint.
+        /// </summary>
+        /// <returns>
+        /// A bool representing whether ownerId and userId from the authorization token match.
+        /// </returns>
+        /*private async Task<IActionResult> CheckOwnership(string? ownerId)
+        {
+            bool isOwner = false;
+
+            if (ownerId != null)
+            {
+                // Only the admin or the owner of the document can update the file.
+                var userIdClaim = User.FindFirst("http://schemas.microsoft.com/identity/claims/objectidentifier");
+                if (userIdClaim != null && !string.IsNullOrEmpty(userIdClaim.Value))
+                {
+                    if (ownerId == userIdClaim.Value) // Currently, only admins have the permission to edit ownerless entities.
+                    {
+                        isOwner = true;
+                    }
+                }
+                else
+                {
+                    return new ObjectResult("Failed to retrieve user information.")
+                    {
+                        StatusCode = StatusCodes.Status500InternalServerError
+                    }; ;
+                }
+            }
+
+            string logMessage;
+            if (!isOwner)
+            {
+                logMessage = "The DocumentController:UpdateDocumentFile retrieval of user permissions failed for the user with claims: {claims}.";
+
+                // Retrieve the permissions of the user
+                var userPermittedBusinessResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
+                {
+                    var userGroupClaim = User.FindFirst("groups");
+                    if (userGroupClaim != null)
+                    {
+                        string userGroup = userGroupClaim.Value;
+                        var businessId = await _metadataRepository.GetUserGroupPermissions(userGroup);
+                        if (businessId != null && businessId.Count > 0)
+                        {
+                            return Ok(businessId);
+                        }
+                    }
+                    return BadRequest("Could not retrieve the permissions of the user. Contact an administrator for help.");
+                }, logMessage, User.Claims);
+
+                // If the result is not a OkObjectResult, something went wrong.
+                if (userPermittedBusinessResult is not OkObjectResult userPermittedBusinessOkObjectResult)
+                {
+                    return userPermittedBusinessResult;
+                }
+                // Retrieve the businessId from the okObjectResult
+                ResultSet<dynamic>? businessIdResultSet = userPermittedBusinessOkObjectResult.Value as ResultSet<dynamic>;
+
+                string? businessId = businessIdResultSet?.FirstOrDefault();
+
+                if (businessId == null)
+                {
+                    return new ObjectResult("Failed to retrieve user permissions.")
+                    {
+                        StatusCode = StatusCodes.Status500InternalServerError
+                    };
+                }
+                else if (businessId != "all")
+                {
+                    return BadRequest("You do not have permissions to make changes to this document.");
+                }
+            }
+
+            return Ok();
+        }*/
     }
 }

@@ -18,5 +18,8 @@ namespace SemanticSearch.Server.Models
         public required string? NextVersionId { get; set; }
         public required bool IsDepreciated { get; set; }
         public required string? DepreciationDate { get; set; }
+        public string? OwnerName { get; set; } = null;
+        public string? OwnerEmail {  get; set; } = null;
+        public string? OwnerId { get; set;} = null;
     }
 }

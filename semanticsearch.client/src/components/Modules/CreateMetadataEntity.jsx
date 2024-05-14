@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { getLabels, createMetadataEntity } from '@api';
+import { useMsal } from "@azure/msal-react";
 
 const CreateMetadataEntity = () => {
     const [errorMessage, setErrorMessage] = useState('');
     const [labels, setLabels] = useState([]);
     const [selectedLabel, setSelectedLabel] = useState('');
     const [entityName, setEntityName] = useState('');
+    const { accounts, instance } = useMsal();
 
     useEffect(() => {
         fetchLabels();
@@ -13,7 +15,7 @@ const CreateMetadataEntity = () => {
 
     const fetchLabels = async () => {
         try {
-            const labelsData = await getLabels();
+            const labelsData = await getLabels(accounts, instance);
             setLabels(labelsData);
         } catch (error) {
             setErrorMessage(`Error fetching labels: ${error.message}`);
@@ -37,7 +39,7 @@ const CreateMetadataEntity = () => {
 
         try {
             setErrorMessage('');
-            const response = await createMetadataEntity({ entityLabel: selectedLabel, entityName: entityName });
+            const response = await createMetadataEntity({ entityLabel: selectedLabel, entityName: entityName }, accounts, instance);
             console.log('Metadata entity created:', response);
             // Reset form after successful submission
             setSelectedLabel('');

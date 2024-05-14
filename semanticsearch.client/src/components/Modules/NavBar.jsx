@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import iconImage from '/src/assets/icon.png';
+import Login from '@modules/Login';
 
 const NavBar = () => {
     return (
@@ -15,6 +16,9 @@ const NavBar = () => {
                 </li>
                 <li>
                     <Link to="/Properties">Properties</Link>
+                </li>
+                <li>
+                    <Login/>
                 </li>
             </ul>
         </nav>

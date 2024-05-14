@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getLabels, getTags } from '@api';
+import { useMsal } from "@azure/msal-react";
 
 const PropertySelection = ({ label, value, onChange }) => {
     const [labels, setLabels] = useState([]);
@@ -7,6 +8,7 @@ const PropertySelection = ({ label, value, onChange }) => {
     const [tagValues, setTagValues] = useState([]);
     const [selectedTagValue, setSelectedTagValue] = useState('');
     const [selectedTagName, setSelectedTagName] = useState('');
+    const { accounts, instance } = useMsal();
 
     useEffect(() => {
         fetchLabels();
@@ -14,7 +16,7 @@ const PropertySelection = ({ label, value, onChange }) => {
 
     const fetchLabels = async () => {
         try {
-            const labelsData = await getLabels();
+            const labelsData = await getLabels(accounts, instance);
             setLabels(labelsData);
         } catch (error) {
             console.error('Error fetching labels:', error);
@@ -25,7 +27,7 @@ const PropertySelection = ({ label, value, onChange }) => {
         setSelectedLabel(label);
         try {
             if (label) {
-                const tagValuesData = await getTags(label);
+                const tagValuesData = await getTags(accounts, instance, label);
                 setTagValues(tagValuesData);
             }
         } catch (error) {

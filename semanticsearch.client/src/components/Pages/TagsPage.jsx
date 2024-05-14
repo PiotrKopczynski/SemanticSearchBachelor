@@ -1,22 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { getTags, getLabels } from '@api';
 import CreateMetadataEntity from '@modules/CreateMetadataEntity';
+import { useMsal } from "@azure/msal-react";
 
 const TagsPage = () => {
     const [tags, setTags] = useState([]);
     const [labels, setLabels] = useState([]);
     const [metadataEntities, setMetadataEntities] = useState({});
     const [selectedLabel, setSelectedLabel] = useState(null); // State for the selected label
+    const { accounts, instance, inProgress } = useMsal();
 
     useEffect(() => {
-        fetchTags();
-        fetchLabels();
-    }, []);
+        if (inProgress === "none") { // Check here whether a change to the msal instance is in progress
+            fetchTags();
+            fetchLabels();
+        }
+    }, [inProgress]);
+
+    if (inProgress !== "none") {
+        // The authentication process is in progress
+        return <div>Loading...</div>;
+    }
 
     // Gets tags from api
     const fetchTags = async () => {
         try {
-            const tagsData = await getTags();
+            const tagsData = await getTags(accounts, instance);
             setTags(tagsData.sort());
         } catch (error) {
             console.error('Error fetching tags:', error);
@@ -26,7 +35,7 @@ const TagsPage = () => {
     // Gets labels from api
     const fetchLabels = async () => {
         try {
-            const labelsData = await getLabels();
+            const labelsData = await getLabels(accounts, instance);
             setLabels(labelsData);
         } catch (error) {
             console.error('Error fetching labels:', error);
@@ -35,7 +44,7 @@ const TagsPage = () => {
 
     const handleLabelClick = async (label) => {
         try {
-            const data = await getTags(label);
+            const data = await getTags(accounts, instance, label);
             // Group tags by first letter
             const groupedEntities = {};
             data.forEach(entity => {

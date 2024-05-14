@@ -1,6 +1,7 @@
 ﻿#pragma warning disable CS8625 // Cannot convert null literal to non-nullable reference type.
 
 using System.Collections.ObjectModel;
+using System.Security.Claims;
 using Azure;
 using Gremlin.Net.Driver;
 using Microsoft.AspNetCore.Http;
@@ -30,6 +31,7 @@ namespace SemanticSearch.Tests.Controllers
         // Here we use the real IExceptionHandler since it is a utility function used simply to avoid
         // the repetition of code in our endpoints.
         private readonly IExceptionHandler _exceptionHandler;
+        private readonly IUserPermissionsService _userPermissionsService;
         private readonly DocumentController _controller;
         // Arrange
         private readonly string _exampleId = "exampleId";
@@ -45,12 +47,18 @@ namespace SemanticSearch.Tests.Controllers
             PreviousVersionId = "1234567",
             Title = "Test",
             Version = 1,
-            VersionId = "example"
+            VersionId = "example",
+            OwnerId = "examlpe",
+            OwnerEmail = "example",
+            OwnerName = "example example"
         };
         private readonly Dictionary<string, object> _documentMetaProperties = new() { { "exampleKey", "exampleValue" } };
         private readonly ResultSet<dynamic> _documentMetaRelations = new(
             new ReadOnlyCollection<dynamic>([]), 
             new ReadOnlyDictionary<string, object>(new Dictionary<string, object>()));
+        private readonly ResultSet<dynamic> _gremlinUserPermissionsResult = new(
+                new ReadOnlyCollection<dynamic>(["all"]),
+                new ReadOnlyDictionary<string, object>(new Dictionary<string, object>()));
 
         public DocumentControllerTests()
         {
@@ -64,6 +72,7 @@ namespace SemanticSearch.Tests.Controllers
             _documentFileMock = new Mock<IFormFile>();
             // We pass a mocked logger to the ExceptionHandler
             _exceptionHandler = new ExceptionHandler(new Mock<ILogger<ExceptionHandler>>().Object);
+            _userPermissionsService = new UserPermissionsService(_exceptionHandler);
 
             // Create instance of DocumentController with mock dependencies
             _controller = new DocumentController(_loggerMock.Object,
@@ -72,7 +81,21 @@ namespace SemanticSearch.Tests.Controllers
                 _documentServiceMock.Object,
                 _searchTableRepositoryMock.Object,
                 _messageSessionMock.Object,
-                _exceptionHandler);
+                _exceptionHandler,
+                _userPermissionsService);
+            var user = new ClaimsPrincipal(new ClaimsIdentity(new Claim[]
+            {
+                new Claim("groups", "groupId"),
+                new Claim("http://schemas.microsoft.com/identity/claims/objectidentifier", "example"),
+                new Claim("preferred_username", "example"),
+                new Claim("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname", "example"),
+                new Claim("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname", "example"),
+            }));
+
+            _controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = user }
+            };
         }
 
         private void SetUpValidGetDocument()
@@ -337,6 +360,7 @@ namespace SemanticSearch.Tests.Controllers
             // Arrange
             UploadDocumentDTO validDTO = new() { Title = "test" };
             SetUpValidUploadDocument();
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act 
             IActionResult result = await _controller.UploadDocument(_documentFileMock.Object, validDTO);
@@ -350,6 +374,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             UpdateDocumentDTO validDTO = new() { DocumentProperties = _documentProperties };
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.UpdateDocumentFile(_documentFileMock.Object, validDTO);
@@ -467,6 +492,7 @@ namespace SemanticSearch.Tests.Controllers
             // Arrange
             UpdateDocumentDTO validDTO = new() { DocumentProperties = _documentProperties };
             SetUpValidUploadDocument();
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act 
             IActionResult result = await _controller.UpdateDocumentFile(_documentFileMock.Object, validDTO);
@@ -542,6 +568,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             SetUpValidDeleteDocumentVersion();
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteDocumentVersion("ghjshe", null, null);
@@ -559,6 +586,7 @@ namespace SemanticSearch.Tests.Controllers
             _azureStorageServiceMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(true);
             _metadataRepositoryMock.Setup(_ => _.DeleteVertex(It.IsAny<string>(), It.IsAny<string>()));
             _searchTableRepositoryMock.Setup(_ => _.DeleteSearchTable(It.IsAny<string>())).ReturnsAsync(new Nest.DeleteResponse { });
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act 
             IActionResult result = await _controller.DeleteDocumentVersion(_exampleId, "previousId", "nextId");
@@ -574,6 +602,7 @@ namespace SemanticSearch.Tests.Controllers
             // Arrange
             SetUpValidDeleteDocumentVersion();
             _azureStorageServiceMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(false);
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteDocumentVersion(_exampleId, "previousId", "invalid");
@@ -592,6 +621,7 @@ namespace SemanticSearch.Tests.Controllers
             // Arrange
             SetUpValidDeleteDocumentVersion();
             _azureStorageServiceMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(false);
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteDocumentVersion(_exampleId, "previousId", "nextId");
@@ -608,6 +638,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             SetUpValidDeleteDocumentVersion();
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteDocumentVersion(_exampleId, "previousId", "invalid");
@@ -629,6 +660,7 @@ namespace SemanticSearch.Tests.Controllers
             _azureStorageServiceMock.Setup(_ => _.DeleteBlob(_exampleId)).ReturnsAsync(false);
             _metadataRepositoryMock.Setup(_ => _.DeleteVertex(_exampleId, It.IsAny<string>())).Throws(new Exception());
             _searchTableRepositoryMock.Setup(_ => _.DeleteSearchTable(_exampleId)).Throws(new Exception());
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteDocumentVersion(_exampleId, "previousId", "nextId");
@@ -645,6 +677,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             SetUpValidDeleteDocumentVersion();
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.DeleteDocumentVersion(_exampleId, "previousId", "nextId");
@@ -702,9 +735,12 @@ namespace SemanticSearch.Tests.Controllers
         [Fact]
         public async Task SearchDocuments_ElasticsearchError_ReturnsInternalServerError()
         {
+            // Arrange
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
+
             // Act
             IActionResult result = await _controller.SearchDocuments("This is a test", null);
-
+            
             // Assert
             var objectResult = Assert.IsType<ObjectResult>(result);
             Assert.Equal(500, objectResult.StatusCode);
@@ -721,6 +757,7 @@ namespace SemanticSearch.Tests.Controllers
                 It.IsAny<Dictionary<string, object?>>(),
                 It.IsAny<List<string>>())).Throws(new Exception());
             SearchDTO validDTO = new() { DocumentPropertyFilters = [], FromDate = "2024-03-23T00:38:15Z", ToDate = "2024-03-27T00:45:15Z" };
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult result = await _controller.SearchDocuments(null, validDTO);
@@ -739,6 +776,7 @@ namespace SemanticSearch.Tests.Controllers
                 FromDate = "2024-03-23T00:38:15Z", 
                 ToDate = "2024-03-27T00:45:15Z", 
                 RelatedVertices = [new VertexIdentificator { Id = "test", Label = "location"}] };
+            _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
             IActionResult textAndFilterResult = await _controller.SearchDocuments("Test search string", validDTO);
