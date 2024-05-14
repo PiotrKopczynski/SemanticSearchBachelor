@@ -32,20 +32,28 @@ namespace SemanticSearch.Server.DAL
                         .Bool(b => b
                             //First apply a filter based on a list of Id's only if the list is not null and not empty
                             .Filter(f => idList != null && idList.Count != 0 ? f.Ids(i => i.Values(idList)) : null)
-                            .Must(m => m
-                                .QueryString(qs => qs
+                            .Should(sh => sh
+                                .Bool(ib => ib
+                                    .Should(ish => ish
+                                        .MatchPhrase(mp => mp
+                                            .Field(f => f.Title)
+                                            .Query(searchString)
+                                            .Boost(10)), // Boost exact matches in Title
+                                        ish => ish.MatchPhrase(mp => mp
+                                            .Field("text")
+                                            .Query(searchString)
+                                            .Boost(1)), // Boost exact matches in text
+                                        ish => ish.MatchPhrase(mp => mp
+                                            .Field(f => f.InitialText)
+                                            .Query(searchString)
+                                            .Boost(5))) // Boost exact matches in the initial text
+                                    .MinimumShouldMatch(1)), // At least one of the 'should' clauses must match
+                                sh => sh.QueryString(qs => qs // Partial matches
                                     .Fields(f => f
-                                        // Boost the relevance of a match in the Title field
-                                        .Field(f => f.Title, boost: 10)
+                                        .Field(f => f.Title, boost: 10) // Make matches in the title more important
                                         .Field("text"))
-                                    // If the searchString is empty it will be handled
-                                    .Query($"*{searchString}*")))))
-                    // Sort the results based on the text-search relevance.
-                    /*.Sort(ss => ss
-                        .Field(f => f
-                            .Field("_score")
-                            .Order(SortOrder.Descending)))*/
-                    // Return the results after the value inside of the from clause.
+                                    .Query($"*{searchString}*"))))) // No MinimumShouldMatch parameter here
+                                                                    // Return the results after the value inside of the from clause.
                     .From((pageNumber - 1) * pageSize)
                     // Limit the number of returned results.
                     .Size(pageSize));
