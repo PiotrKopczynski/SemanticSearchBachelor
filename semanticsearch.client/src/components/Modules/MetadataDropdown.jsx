@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import CustomField from '@modules/CustomField';
 import { getTags } from '@api';
 import { useMsal } from "@azure/msal-react";
@@ -42,21 +42,22 @@ const MetadataDropdown = ({ label, onChange }) => {
     };
 
     return (
-        <div className="searchcard">
-            <p onClick={handleLabelClick} style={{ cursor: 'pointer' }}>
-                {label}
+        <div className={`meta-dropdown ${enabled ? 'enabled' : ''}`} style={{ borderBottom: '1px solid gray' }}>
+            <p onClick={handleLabelClick} style={{ cursor: 'pointer', textTransform: 'capitalize', fontWeight: 'bold' }}>
+                {label}&nbsp;&nbsp;{enabled ? '▼' : '▲'}
             </p>
-            {enabled &&
-                tags.map((tag) => (
-                    <CustomField
-                        key={tag.id}
-                        label={tag.name}
-                        type="checkbox"
-                        value={checked.includes(tag.id)} // Set value based on whether the tag name is in checked array
-                        onChange={(isChecked) => handleCheckboxChange(tag.id, isChecked)}
-                    />
-                ))}
-            <p>{checked}</p>
+            <div className={`dropdown-content ${enabled ? 'enabled' : ''}`}>
+                {enabled &&
+                    tags.map((tag) => (
+                        <CustomField
+                            key={tag.id}
+                            label={tag.name}
+                            type="checkbox"
+                            value={checked.includes(tag.id)} // Set value based on whether the tag name is in checked array
+                            onChange={(isChecked) => handleCheckboxChange(tag.id, isChecked)}
+                        />
+                    ))}
+            </div>
         </div>
     );
 };

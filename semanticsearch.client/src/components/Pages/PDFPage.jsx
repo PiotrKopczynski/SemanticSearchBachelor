@@ -48,21 +48,29 @@ const PDFViewer = () => {
         <div>
             <br></br>
             <h1>{title}</h1>
+            <br></br>
             <div style={{ width: '100%', height: '80vh' }}>
                 {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-                {pdfData &&
-                    <iframe
-                    src={pdfUrl}
-                    title="PDF Viewer"
-                    width="100%"
-                    height="100%"
-                    />}
-                <div style={{ display: 'flex', gap: '8px' }}>
-                    <DownloadButton data={pdfData} mimeType="application/pdf" filename={title} />
-                    <button type="button" class="btn btn-info" onClick={handleCancel}>
-                        Return to Details
-                    </button>
-                </div>
+                {!pdfData ? (
+                    <p>Loading PDF...</p>
+                ) : (
+                    <React.Fragment>
+                        <iframe
+                            src={pdfUrl}
+                            title="PDF Viewer"
+                            width="100%"
+                            height="100%"
+                        />
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            {pdfData && (
+                                <DownloadButton data={pdfData} mimeType="application/pdf" filename={title} />
+                            )}
+                            <button type="button" className="btn btn-info" onClick={handleCancel}>
+                                Return to Details
+                            </button>
+                        </div>
+                    </React.Fragment>
+                )}
             </div>
         </div>
     );

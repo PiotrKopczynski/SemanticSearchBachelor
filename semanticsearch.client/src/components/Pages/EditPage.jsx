@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getDocument, deleteDocument, updateDocument } from '@api';
+import { getDocument, updateDocument } from '@api';
 import DeleteCard from '@modules/DeleteCard';
 import PreviewContent from '@modules/PreviewContent';
 import PropertySelection from '@modules/PropertySelection';
@@ -34,7 +34,7 @@ const EditPage = () => {
                     setTitle(data.documentProperties.title);
                 } catch (error) {
                     console.error('Error fetching document:', error);
-                    setErrorMessage(`Failed to get document with id '${id}': ${error.message}`);
+                    setErrorMessage(`Failed to get document with id '${id}': ${error}`);
                 }
             };
             fetchDocument();
@@ -45,14 +45,14 @@ const EditPage = () => {
                 setTitle(documentData.documentProperties.title);
             }
         }
-    }, [id]);
+    }, [id, inProgress]);
 
     const onTableDelete = async () => {
         try {
             fetchDataUntilChanged();
         } catch (error) {
             console.error('Error fetching document:', error);
-            setErrorMessage(`Failed to get document with id '${id}': ${error.message}`);
+            setErrorMessage(`Failed to get document with id '${id}': ${error}`);
         }
     };
 
@@ -98,35 +98,7 @@ const EditPage = () => {
         } catch (error) {
             // Handle errors
             console.error('Error updating document:', error);
-            setErrorMessage('Failed to update document: ' + error.message);
-        }
-    };
-
-    const handleDelete = async () => {
-        try {
-            var ownerId;
-            // Find the ownerId to attach to the DeleteDocumentVersion call. Some documents do not have this property.
-            if ('ownerId' in documentData.documentProperties) {
-                ownerId = documentData.documentProperties.ownerId;
-            }
-            else {
-                ownerId = '';
-            }
-            const response = await deleteDocument(id, documentData.documentProperties.previousVersionId,
-                documentData.documentProperties.nextVersionId, ownerId, accounts, instance);
-            if (response.status === 200) {
-                setTimeout(() => {
-                    navigate("/");
-                }, 3000);
-            } else {
-                console.error('Error deleting document:', response.status);
-                setErrorMessage('Error deleting document:', response.status);
-                setShowDeleteModal(false);
-            }
-        } catch (error) {
-            console.error('Error deleting document:', error);
-            setErrorMessage(`Failed to Delete document with id '${id}': ${error.message}`);
-            setShowDeleteModal(false);
+            setErrorMessage('Failed to update document: ' + error);
         }
     };
 
@@ -148,7 +120,6 @@ const EditPage = () => {
 
     return (
         <div style={{ textAlign: 'left', paddingTop: '60px' }}>
-            {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             {documentData && <h1>{title}</h1>}
             {documentData && <PreviewContent
                 id={id}
@@ -176,6 +147,7 @@ const EditPage = () => {
                 ))}
                 <button onClick={handleAddProperty}>Add Property</button>
             </div>
+            {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             <button onClick={handleSubmit}>
                 Upload
             </button>
@@ -185,7 +157,11 @@ const EditPage = () => {
             {showDeleteModal && (
                 <DeleteCard
                     onCancel={() => setShowDeleteModal(false)}
-                    onConfirm={handleDelete}
+                    versionId={documentData.documentProperties.versionId}
+                    prevId={documentData.documentProperties.previousVersionId}
+                    currId={documentData.documentProperties.id}
+                    nextId={documentData.documentProperties.nextVersionId}
+                    ownerId={('ownerId' in documentData.documentProperties) ? documentData.documentProperties.ownerId : ""}
                 />
             )}
         </div>

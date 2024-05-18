@@ -23,6 +23,7 @@ const SearchResultCard = ({ result }) => {
                             {result.initialText} ...
                         </p>
                         <br></br>
+                        <br></br>
                         <button className="btn btn-primary" onClick={handleDetailsClick} style={{ position: 'absolute', bottom: '20px', right: '30px' }}>View Details</button>
                     </div>
                 </div>

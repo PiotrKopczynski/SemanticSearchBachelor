@@ -23,6 +23,15 @@ const SearchDropdown = ({ enabled, onChange }) => {
         onChange(updatedCriteria);    
     };
 
+    const handleCheckboxChange = (checkboxName, value) => {
+        if (checkboxName === 'textDocOnly' && value) {
+            handleSearchCriteriaChange({ imageDocOnly: false });
+        } else if (checkboxName === 'imageDocOnly' && value) {
+            handleSearchCriteriaChange({textDocOnly: false });
+        }
+        handleSearchCriteriaChange({ [checkboxName]: value });
+    };
+
     const handleTimeRangeChange = (value) => {
         if (value === '') {
             handleSearchCriteriaChange({ fromDate: ''})
@@ -51,16 +60,17 @@ const SearchDropdown = ({ enabled, onChange }) => {
     ];
 
     return enabled ? (
-        <div className="searchcard">
+        <div className="metacard">
+            <h4>Tools</h4>
             <label htmlFor="timeRangeSelect">Select Time Range:</label>
             <select id="timeRangeSelect" onChange={(e) => handleTimeRangeChange(e.target.value)}>
                 {timeRanges.map((range, index) => (
                     <option key={index} value={range.value}>{range.label}</option>
                 ))}
             </select>
-            <CustomField label="Text Document Only" type="checkbox" value={searchCriteria.textDocOnly} onChange={(value) => handleSearchCriteriaChange({ textDocOnly: value })} />
-            <CustomField label="Image Document Only" type="checkbox" value={searchCriteria.imageDocOnly} onChange={(value) => handleSearchCriteriaChange({imageDocOnly: value })} />
-            <CustomField label="Deprecated" type="checkbox" value={searchCriteria.isDepreciated} onChange={(value) => handleSearchCriteriaChange({isDepreciated: value })} />
+            <CustomField label="Text Only" type="checkbox" value={searchCriteria.textDocOnly} onChange={(value) => handleCheckboxChange('textDocOnly', value)} />
+            <CustomField label="Image Only" type="checkbox" value={searchCriteria.imageDocOnly} onChange={(value) => handleCheckboxChange('imageDocOnly', value)} />
+            <CustomField label="Depricated Only" type="checkbox" value={searchCriteria.isDepreciated} onChange={(value) => handleSearchCriteriaChange({isDepreciated: value })} />
             <MetadataDropdown label="location" onChange={(value) => handleSearchCriteriaChange({ locations: value })} />
             <MetadataDropdown label="business" onChange={(value) => handleSearchCriteriaChange({ businesses: value })} />
             <MetadataDropdown label="documentTag" onChange={(value) => handleSearchCriteriaChange({ documentTags: value })} />

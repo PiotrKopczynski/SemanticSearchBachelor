@@ -12,7 +12,12 @@ const SearchResultPage = () => {
     const [errorMessage, setErrorMessage] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [currentPage, setCurrentPage] = useState(1);
+    const [currentPage, setCurrentPage] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        const pageParam = params.get('page');
+        console.log(pageParam, "Page param");
+        return pageParam ? parseInt(pageParam) : 1;
+    });
     const [paginationDisabled, setPaginationDisabled] = useState(false);
     const location = useLocation();
     const query = new URLSearchParams(location.search).get('query');
@@ -41,12 +46,11 @@ const SearchResultPage = () => {
             setErrorMessage("");
             setSearchResults([]);
             setLoading(true);
-            setCurrentPage(1);
             setPaginationDisabled(false);
 
             // Call the searchDocuments function from API
             console.log("About to search with:" ,searchCriteria);
-            const data = await searchDocuments(searchTerm, searchCriteria, accounts, instance);
+            const data = await searchDocuments(searchTerm, searchCriteria, accounts, instance, currentPage);
             setLastsearch({ searchTerm: searchTerm, searchCriteria: searchCriteria });
 
 
@@ -103,41 +107,38 @@ const SearchResultPage = () => {
 
 
 
-    const handlePageChange = async () => {
+    const handlePageChange = async (page) => {
 
         try {
             // Call searchDocuments to fetch new results for the given page
-            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, accounts, instance, currentPage + 1);
-            setCurrentPage(currentPage + 1);
+            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, accounts, instance, page);
+            setCurrentPage(page);
 
             // Update searchResults state by appending newResults
-            setSearchResults(prevResults => [...prevResults, ...newResults.documentList]);
+            setSearchResults(newResults.documentList);
+            const url = new URL(window.location.href);
+            url.searchParams.set('page', page);
+            window.history.pushState({ path: url.href }, '', url.href);
         } catch (error) {
             // Handle errors here
             console.error('Error fetching search results:', error);
             setErrorMessage(`Error changing page: ${error}`);
-        } finally {
-            if (searchResults) {
-                if (searchResults.length >= searchCount) {
-                    setPaginationDisabled(true);
-                }
-            }
         }
     };
 
 
     return (
-        <div style={{ display: 'grid', gridTemplateColumns: '25% 1fr 25%', textAlign: 'left', paddingTop: '60px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '25% 1fr 25%', textAlign: 'left', paddingTop: '60px', gap: '20px' }}>
             <div style={{ gridColumn: '1', padding: '0 20px' }}>
                 <SearchDropdown enabled={true} onChange={handleSearchCriteriaChange} />
             </div>
             <div style={{ gridColumn: '2', padding: '0 20px' }}>
                 <h2>Search</h2>
                 <SearchBar defaultSearchTerm={query} />
-            <br></br>
-            {!loading && (
-                <h1>{searchCount === 1 ? '1 Result' : `${searchCount}${paginationDisabled ? '' : ''} Results`} for search "{query}"</h1>
-            )}
+                <br></br>
+                {!loading && (
+                    <h1>{searchCount === 1 ? '1 Result' : `${searchCount}${paginationDisabled ? '' : ''} Results`} for search "{query}"</h1>
+                )}
                 {loading && (
                     <div>
                         <img src={loadingGif} alt="Loading..." style={{ height: '100px', width: '100px' }} />
@@ -152,7 +153,7 @@ const SearchResultPage = () => {
                     </div>
                 )}
                 {!loading && (
-                    <Pagination pageNumber={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} />
+                    <Pagination currentPage={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} count={searchCount} pageSize={pageSize} />
                 )}
             </div>
             <div style={{ gridColumn: '3', padding: '0 20px' }}>

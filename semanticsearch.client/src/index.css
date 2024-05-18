@@ -76,9 +76,21 @@ nav {
 }
 
 h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+    font-size: 3.2em;
+    line-height: 1.1;
 }
+
+h2 {
+    font-size: 2.4em; 
+    line-height: 1.2; 
+}
+
+h3 {
+    font-size: 1.8em;
+    line-height: 1.3; 
+}
+
+
 
 button {
   border-radius: 8px;
@@ -100,13 +112,13 @@ button:focus-visible {
 }
 
 input[type="search"] {
-    width: 500px; 
-    height: 50px; 
+    width: 500px;
+    height: 50px;
     padding: 8px 12px;
     font-size: 16px;
-    border-radius: 8px; 
-    border: 1px solid #ccc; 
-    margin-right: 10px; 
+    border-radius: 8px;
+    border: 1px solid #646cff;
+    margin-right: 10px;
 }
 
 button[type="search"] {
@@ -172,4 +184,23 @@ button[type="search"] {
 
 .delete-card-modal-buttons button {
     margin: 0 10px;
+}
+
+.dropdown-content {
+    opacity: 0;
+    transition: opacity 0.3s ease; /* Adjust the duration and easing as needed */
+}
+
+    .dropdown-content.enabled {
+        opacity: 1;
+    }
+
+.selected-label {
+    outline: 2px solid blue; /* Adjust the color and thickness as needed */
+}
+
+@media screen and (max-width: 768px) {
+    div {
+        grid-template-columns: 1fr;
+    }
 }

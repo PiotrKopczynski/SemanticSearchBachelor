@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { getDocument } from '@api';
+import { useParams, useNavigate } from 'react-router-dom';
 
 const DetailsTable = ({ documentData }) => {
+
     return (
         <table className="details-table">
             <tbody>

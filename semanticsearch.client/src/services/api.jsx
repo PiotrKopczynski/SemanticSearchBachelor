@@ -70,46 +70,15 @@ export const getDocument = async (id, accounts, instance) => {
     try {
         return apiCallWithToken(async () => {
             const response = await axiosInstance.get(`/api/Document/GetDocumentMetadata?id=${id}`);
-            return response.data;
+            if (response.status === 200) {
+                return response.data;
+            } else {
+                throw new Error('Could not fetch current object. Does it exist?');
+            }
         }, accounts[0], instance);
     } catch (error) {
         handleError(error)
     }
-};
-
-
-export const getDocumentTest = async () => {
-    return {
-        "documentProperties": [
-            {
-                "id": "9bcb2b2a-cd3e-4ef3-80d9-ee2d01b90789",
-                "label": "document",
-                "isTextDocument": ["False"],
-                "title": ["My Document"],
-                "lastUpdatedTimestamp": ["2024-03-19T10:55:49.0230521Z"],
-                "creationTimestamp": ["2024-03-19T10:55:49.0230893Z"],
-                "versionId": ["d1775875-a37b-491c-9c54-a257dcb7bb46"],
-                "version": ["1"],
-                "previousVersionId": [""],
-                "nextVersionId": [""],
-                "isDepreciated": ["False"],
-                "depreciationDate": [""],
-                "creationDate": ["03-19"]
-            }
-        ],
-        "documentRelations": [
-            {
-                "label": "documentTag",
-                "id": "1c984748-677b-4203-a44a-e3e7eaeaf759",
-                "name": "salgskontrakt"
-            },
-            {
-                "label": "business",
-                "id": "0e399535-c640-41e3-86da-a8bf9984b24f",
-                "name": "evidi"
-            }
-        ]
-    };
 };
 
 export const getDocumentFile = async (id, accounts, instance) => {
@@ -199,7 +168,7 @@ export const updateDocument = async (newTitle, newFileData, oldData, accounts, i
                     const body = {
                         title: newTitle
                     };
-                    response = await axiosInstance.patch(url, body);
+                    const response = await axiosInstance.patch(url, body);
                 }
                 if (edges && edges.length > 0) {
                     edges.forEach(async (edge) => {
@@ -327,6 +296,22 @@ previousVersionId=${previousVersionId}&nextVersionId=${nextVersionId}&ownerId=${
     
 };
 
+export const deleteAllDocumentsofVersion = async (id, accounts, instance) => {
+    try {
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.delete(`/api/Document/DeleteAllDocumentVersions?versionId=${id}`);
+
+            if (response.status === 200) {
+                return response;
+            } else {
+                throw new Error('Delete Failed');
+            }
+        }, accounts[0], instance);
+    } catch (error) {
+        handleError(error);
+    }
+};
+
 export const generatePDF = async (id, accounts, instance) => {
     try {
         return apiCallWithToken(async () => {
@@ -385,14 +370,6 @@ export const createMetadataEntity = async (metadata, accounts, instance) => {
     
 };
 
-const testresponse = [
-    { title: 'This is a test 1', initialText: 'This is the description of test 1', id: '1' },
-    { title: 'This is a test 2', initialText: 'This is the description of test 2', id: '2' },
-    { title: 'This is a test 3', initialText: 'This is the description of test 3', id: '3' },
-    { title: 'This is a test 4', initialText: 'This is the description of test 4', id: '4' },
-    { title: 'This is a test 5', initialText: 'This is the description of test 5', id: '5' },
-];
-
 // Search Endpoint
 export const searchDocuments = async (searchString, searchCriteria, accounts, instance, pageNumber) => {
 
@@ -424,6 +401,30 @@ export const searchDocuments = async (searchString, searchCriteria, accounts, in
         handleError(error)
     }
 };
+
+export const versionSearch = async (versionId, accounts, instance) => {
+    try {
+        return apiCallWithToken(async () => {
+            let url = `/api/Document/SearchDocuments?pageNumber=1&pageSize=100`;
+            const requestBody = {
+                documentPropertyFilters: {
+                    versionId: versionId
+                }
+            };
+            const response = await axiosInstance.post(url, requestBody);
+
+            if (response.status !== 200) {
+                // Handle non-successful response status here
+                throw new Error(response.status);
+            }
+
+            // Return the response data
+            return response.data;
+        }, accounts[0], instance);
+    } catch (error) {
+        handleError(error);
+    }
+}
 
 
 

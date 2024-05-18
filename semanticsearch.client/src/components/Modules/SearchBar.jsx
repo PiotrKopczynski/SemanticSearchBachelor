@@ -18,13 +18,18 @@ const SearchBar = ({ defaultSearchTerm }) => {
             setLoading(true);
 
             // Navigate to search results page with search term and date range as query parameters
-            navigate(`/search-results?query=${encodeURIComponent(searchTerm)}`);
+            navigate(`/search-results?query=${encodeURIComponent(searchTerm)}&page=1`);
         } catch (error) {
             // Handle errors here
             setErrorMessage(`Error: ${error.message}`);
             console.error(error);
         } finally {
             setLoading(false);
+        }
+    };
+    const handleKeyPress = (event) => {
+        if (event.key === 'Enter') {
+            handleSearch();
         }
     };
 
@@ -36,6 +41,7 @@ const SearchBar = ({ defaultSearchTerm }) => {
                 placeholder="Enter search term"
                 value={searchTerm}
                 onChange={handleInputChange}
+                onKeyDown={handleKeyPress}
             />
             <button type="search" onClick={handleSearch} disabled={loading}>
                 Search
