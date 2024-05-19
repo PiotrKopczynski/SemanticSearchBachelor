@@ -32,7 +32,7 @@ public class DocumentControllerIntegrationTests : IDisposable
 
     private static async Task DeleteDocument(HttpClient client, string documentId)
     {
-        var response = await client.DeleteAsync($"api/Document/DeleteDocumentVersion?documentId={documentId}");
+        var response = await client.DeleteAsync($"api/Document/DeleteDocumentVersion?documentId={documentId}&ownerId=1234");
         response.EnsureSuccessStatusCode();
     }
 
@@ -142,7 +142,7 @@ public class DocumentControllerIntegrationTests : IDisposable
         using var client = _app.CreateClient();
 
         // Act 
-        var response = await client.GetAsync($"api/Document/GetDocumentFile?id=2accaa66-d3f4-4cdb-bfcb-7cbf3559c6d6");
+        var response = await client.GetAsync($"api/Document/GetDocumentFile?id=98ec117e-37c1-4006-9da1-25840e9e9686");
 
         // Assert
         response.EnsureSuccessStatusCode();
@@ -212,13 +212,13 @@ public class DocumentControllerIntegrationTests : IDisposable
         var searchUri = "api/Document/SearchDocuments?searchString=";
 
         var imageSearchDTO = new SearchDTO { DocumentPropertyFilters = new Dictionary<string, object?>() { { "isTextDocument", false } } };
-        var timeSearchDTO = new SearchDTO { FromDate = "2024-04-27T10:04:03Z", ToDate = "2024-04-27T10:05:13Z" };
+        var timeSearchDTO = new SearchDTO { FromDate = "2024-05-15T15:08:00Z", ToDate = "2024-05-15T15:09:13Z" };
         var imageSearchContent =  new StringContent(JsonConvert.SerializeObject(imageSearchDTO), Encoding.UTF8, "application/json");
         var timeSearchContent = new StringContent(JsonConvert.SerializeObject(timeSearchDTO), Encoding.UTF8, "application/json");
 
-        var expectedImageSearchResults = new List<string>() { "5a2f5164-f5be-40d9-a817-8909ebb97f8d" };
-        var expectedTimeSearchResults = new List<string>() { "5a2f5164-f5be-40d9-a817-8909ebb97f8d", "50b80525-517c-4ed0-a3fc-865ecf568504" };
-        var expectedTextSearchResults = new List<string>() { "2accaa66-d3f4-4cdb-bfcb-7cbf3559c6d6" };
+        var expectedImageSearchResults = new List<string>() { "d1facb9a-8250-4ac3-9a53-069ae6f16903" };
+        var expectedTimeSearchResults = new List<string>() { "d1facb9a-8250-4ac3-9a53-069ae6f16903", "83529e04-9ea1-49ae-bba6-eba76d776274" };
+        var expectedTextSearchResults = new List<string>() { "98ec117e-37c1-4006-9da1-25840e9e9686" };
 
         // Act
         var imageSearchResponse = await client.PostAsync(searchUri, imageSearchContent);

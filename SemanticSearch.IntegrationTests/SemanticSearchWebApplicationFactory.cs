@@ -1,6 +1,9 @@
-﻿using Microsoft.AspNetCore.Hosting;
+﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace SemanticSearch.IntegrationTests
 {
@@ -26,6 +29,10 @@ namespace SemanticSearch.IntegrationTests
                 // Also need to override the configuration that was added when doing WebApplication.CreateBuilder(args) in Program.cs
                 configBuilder.AddInMemoryCollection(configValues);
             });
+
+            // Add authentication that will be used for integration tests
+            builder.ConfigureTestServices(services => 
+            services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("Test", options => { }));
         }
     }
 }
