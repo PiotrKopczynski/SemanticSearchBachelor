@@ -37,7 +37,6 @@ namespace SemanticSearch.Server.Services
             }
             try
             {  
-                // Comment out the below line if Elasticsearch is not working for you
                 await CreateIndex(client, indexName, logger);
             }
             catch (Exception e)
@@ -46,6 +45,9 @@ namespace SemanticSearch.Server.Services
             }
         }
 
+        /// <summary>
+        /// Method that adds default mappings to the Elasticsearch connection settings.
+        /// </summary>
         private static void AddDefaultMappings(ConnectionSettings settings, string indexName) // Add defeault index rules here
         {
             settings.DefaultMappingFor<SearchTable>(d => d
@@ -59,7 +61,7 @@ namespace SemanticSearch.Server.Services
         private static async Task CreateIndex(IElasticClient client, string indexName, ILogger logger)
         {
             var response = await client.Indices.ExistsAsync(indexName) ?? throw new InvalidOperationException("The elasticsearch response was null.");
-            if (!response.Exists)
+            /*if (!response.Exists) // Initialize a basic index if it does not exist
             {
                 var result = await client.Indices.CreateAsync(indexName, i => i.Map<SearchTable>(x => x.AutoMap()));
                 if (!result.IsValid)
@@ -67,7 +69,7 @@ namespace SemanticSearch.Server.Services
                     logger.LogError("[ElasticsearchService] Index creation failed for indexName: {indexName}, Error message:{ServerError}", indexName, result.ServerError?.ToString());
                     throw new InvalidOperationException(result.ServerError?.ToString());
                 }
-            }
+            }*/
         }
     }
 }

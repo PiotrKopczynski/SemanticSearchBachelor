@@ -209,7 +209,7 @@ public class DocumentControllerIntegrationTests : IDisposable
         // TODO: Maybe create searchfilter with tag ids and related vertices
         // Arrange
         using var client = _app.CreateClient();
-        var searchUri = "api/Document/SearchDocuments?searchString=";
+        var searchUri = "api/Document/SearchDocuments?searchString=&semanticSearch=false";
 
         var imageSearchDTO = new SearchDTO { DocumentPropertyFilters = new Dictionary<string, object?>() { { "isTextDocument", false } } };
         var timeSearchDTO = new SearchDTO { FromDate = "2024-05-15T15:08:00Z", ToDate = "2024-05-15T15:09:13Z" };
@@ -223,7 +223,7 @@ public class DocumentControllerIntegrationTests : IDisposable
         // Act
         var imageSearchResponse = await client.PostAsync(searchUri, imageSearchContent);
         var timeSearchResponse = await client.PostAsync(searchUri, timeSearchContent);
-        var textSearchResponse = await client.PostAsync("api/Document/SearchDocuments?searchString=Nipsey Hussle", null);
+        var textSearchResponse = await client.PostAsync("api/Document/SearchDocuments?searchString=Nipsey Hussle&semanticSearch=false", null);
 
         // Assert
         imageSearchResponse.EnsureSuccessStatusCode();
@@ -247,9 +247,9 @@ public class DocumentControllerIntegrationTests : IDisposable
             ?? throw new InvalidOperationException("Search results were null");
 
         // Get the document IDs from the search results
-        var imageSearchResultsIds = imageSearchResults.Select(x => x.Id).ToList();
-        var timeSearchResultsIds = timeSearchResults.Select(x => x.Id).ToList();
-        var textSearchResultsIds = textSearchResults.Select(x => x.Id).ToList();
+        var imageSearchResultsIds = imageSearchResults.Select(x => x.id).ToList();
+        var timeSearchResultsIds = timeSearchResults.Select(x => x.id).ToList();
+        var textSearchResultsIds = textSearchResults.Select(x => x.id).ToList();
 
         imageSearchResultsIds.Should().BeEquivalentTo(expectedImageSearchResults);
         timeSearchResultsIds.Should().BeEquivalentTo(expectedTimeSearchResults);

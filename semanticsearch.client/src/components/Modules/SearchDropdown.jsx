@@ -8,7 +8,7 @@ const SearchDropdown = ({ enabled, onChange }) => {
         toDate: '',
         textDocOnly: false,
         imageDocOnly: false,
-        isDepreciated: false,
+        isNewest: false,
         locations: [],
         businesses: [],
         documentTags: []
@@ -70,7 +70,7 @@ const SearchDropdown = ({ enabled, onChange }) => {
             </select>
             <CustomField label="Text Only" type="checkbox" value={searchCriteria.textDocOnly} onChange={(value) => handleCheckboxChange('textDocOnly', value)} />
             <CustomField label="Image Only" type="checkbox" value={searchCriteria.imageDocOnly} onChange={(value) => handleCheckboxChange('imageDocOnly', value)} />
-            <CustomField label="Depricated Only" type="checkbox" value={searchCriteria.isDepreciated} onChange={(value) => handleSearchCriteriaChange({isDepreciated: value })} />
+            <CustomField label="Newest Only" type="checkbox" value={searchCriteria.isNewest} onChange={(value) => handleSearchCriteriaChange({isNewest: value })} />
             <MetadataDropdown label="location" onChange={(value) => handleSearchCriteriaChange({ locations: value })} />
             <MetadataDropdown label="business" onChange={(value) => handleSearchCriteriaChange({ businesses: value })} />
             <MetadataDropdown label="documentTag" onChange={(value) => handleSearchCriteriaChange({ documentTags: value })} />

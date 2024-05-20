@@ -12,7 +12,32 @@ using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container
+builder.Services.AddControllers();
+// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Add service for representing failed requests
+builder.Services.AddProblemDetails();
+
+// Add logging
+var loggerConfiguration = new LoggerConfiguration()
+    .MinimumLevel.Information() // levels: Trace < Information < Warning < Error < Fatal
+    .WriteTo.File($"Logs/app_{DateTime.Now:yyyyMMdd_HHmmss}.log");
+
+loggerConfiguration.Filter.ByExcluding(e => e.Properties.TryGetValue("SourceContext", out var value) && //Filters out unnecessary string from the log file
+                           e.Level == LogEventLevel.Information &&
+                           e.MessageTemplate.Text.Contains("Executed DbCommand"));
+
+var logger = loggerConfiguration.CreateLogger();
+builder.Logging.AddSerilog(logger);
+
+var loggerFactory = LoggerFactory.Create(builder =>
+{
+    builder.AddSerilog(logger);
+});
+
+// Add services
 builder.Services.AddSingleton<IImageAnalysisService, ImageAnalysisService>();
 
 builder.Services.AddSingleton<IAzureStorageService, AzureStorageService>();
@@ -23,18 +48,15 @@ builder.Services.AddSingleton<IDocumentService, DocumentService>();
 
 builder.Services.AddScoped<IUserPermissionsService, UserPermissionsService>();
 
-builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-// Add service for representing failed requests
-builder.Services.AddProblemDetails();
+// Add the Elasticsearch service
+await builder.Services.AddElasticSearch(builder.Configuration, loggerFactory.CreateLogger("Elasticsearch"));
 
 // Add repositories
 builder.Services.AddScoped<ISearchTableRepository, SearchTableRepository>();
 builder.Services.AddScoped<IMetadataRepository, MetadataRepository>();
+builder.Services.AddScoped<IBlobStorageRepository, BlobStorageRepository>();
 builder.Services.AddScoped<IExceptionHandler, ExceptionHandler>();
+
 // Add Cors
 builder.Services.AddCors(options =>
 {
@@ -63,23 +85,6 @@ builder.Services.AddAuthorizationBuilder()
             //c.Type == "groups" && c.Value == "5ba2e72f-db99-473e-9fac-67fadd4bec17")));
             // The groups claim can be an array if the user is part of multiple groups.
             c.Type == "groups" && c.Value.Split(' ').Any(e => e == builder.Configuration["AzureADGroupId:AdminGroup"]))));
-
-// Add logging
-var loggerConfiguration = new LoggerConfiguration()
-    .MinimumLevel.Information() // levels: Trace < Information < Warning < Error < Fatal
-    .WriteTo.File($"Logs/app_{DateTime.Now:yyyyMMdd_HHmmss}.log");
-
-loggerConfiguration.Filter.ByExcluding(e => e.Properties.TryGetValue("SourceContext", out var value) && //Filters out unnecessary string from the log file
-                           e.Level == LogEventLevel.Information &&
-                           e.MessageTemplate.Text.Contains("Executed DbCommand"));
-
-var logger = loggerConfiguration.CreateLogger();
-builder.Logging.AddSerilog(logger);
-
-var loggerFactory = LoggerFactory.Create(builder =>
-{
-    builder.AddSerilog(logger);
-});
 
 var serviceBusConnectionString = builder.Configuration["AzureServiceBus:ConnectionString"];
 var tableStorageConnectionString = builder.Configuration["AzureTableStorage:ConnectionString"];
@@ -131,9 +136,6 @@ else
     logger.Error("Failed to get necessary configuration for NServiceBus");
     throw new InvalidOperationException("Failed to get necessary configuration for NServiceBus");
 }
-
-// Add the Elasticsearch service
-await builder.Services.AddElasticSearch(builder.Configuration, loggerFactory.CreateLogger("Elasticsearch"));
 
 var app = builder.Build();
 

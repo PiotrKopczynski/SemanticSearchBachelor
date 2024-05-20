@@ -1,6 +1,7 @@
 ﻿using Elasticsearch.Net;
 using Nest;
 using SemanticSearch.Server.Models;
+using DeleteResponse = Nest.DeleteResponse;
 using OpType = Elasticsearch.Net.OpType;
 
 namespace SemanticSearch.Server.DAL
@@ -36,7 +37,7 @@ namespace SemanticSearch.Server.DAL
                                 .Bool(ib => ib
                                     .Should(ish => ish
                                         .MatchPhrase(mp => mp
-                                            .Field(f => f.Title)
+                                            .Field(f => f.title)
                                             .Query(searchString)
                                             .Boost(10)), // Boost exact matches in Title
                                         ish => ish.MatchPhrase(mp => mp
@@ -44,13 +45,13 @@ namespace SemanticSearch.Server.DAL
                                             .Query(searchString)
                                             .Boost(1)), // Boost exact matches in text
                                         ish => ish.MatchPhrase(mp => mp
-                                            .Field(f => f.InitialText)
+                                            .Field(f => f.initialText)
                                             .Query(searchString)
                                             .Boost(5))) // Boost exact matches in the initial text
                                     .MinimumShouldMatch(1)), // At least one of the 'should' clauses must match
                                 sh => sh.QueryString(qs => qs // Partial matches
                                     .Fields(f => f
-                                        .Field(f => f.Title, boost: 10) // Make matches in the title more important
+                                        .Field(f => f.title, boost: 10) // Make matches in the title more important
                                         .Field("text"))
                                     .Query($"*{searchString}*"))))) // No MinimumShouldMatch parameter here
                                                                     // Return the results after the value inside of the from clause.
@@ -59,10 +60,43 @@ namespace SemanticSearch.Server.DAL
                     .Size(pageSize));
         }
 
-        public async Task<IndexResponse> AddSearchTable(SearchTable searchTable)
+        public async Task<StringResponse?> SemanticSearch(string? searchString, List<string> idList, int? pageNumber, int? pageSize)
+        {
+            // A number describing which page of results to display
+            pageNumber ??= 1;
+            // The amout of results to return each page
+            pageSize ??= 10;
+
+            // Add the filter on ids if idList is not null or empty
+            string idFilter = (idList != null && idList.Count>0) ? $",\"filter\": {{\"ids\": {{\"values\": [{string.Join(", ", idList.Select(id => $"\"{id}\""))}]}}}}" : "";
+
+            PostData query = PostData.String($@"
+            {{
+                ""knn"": {{
+                    ""field"": ""ml.inference.text_embedding.predicted_value"",
+                    ""query_vector_builder"": {{
+                        ""text_embedding"": {{
+                            ""model_id"": "".multilingual-e5-small_linux-x86_64"",
+                            ""model_text"": ""{searchString}""
+                        }}
+                    }},
+                    ""k"": 30,
+                    ""num_candidates"": 100
+            {idFilter}
+                }},
+                ""from"": {(pageNumber - 1) * pageSize},
+                ""size"": {pageSize}
+            }}
+            ");
+ 
+            return await _elasticClient.LowLevel.SearchAsync<StringResponse>(_indexName, query);
+        }
+
+        public async Task<Nest.IndexResponse> AddSearchTable(SearchTable searchTable)
         {
             return await _elasticClient.IndexAsync(searchTable, i => i
                 .Index(_indexName)
+                .Pipeline("ml-inference-semanticsearch-e5-inference") // Specify the inference pipeline to run while indexing
                 // Use OpType.Index to overwrite if a document with that Id already exists. Use OpType.create to give an error when trying to index a document with an existing Id.
                 .OpType(OpType.Index));   
         }
@@ -73,7 +107,7 @@ namespace SemanticSearch.Server.DAL
             return await _elasticClient.DeleteAsync<SearchTable>(id);
         }
 
-        public async Task<UpdateResponse<SearchTable>> UpdateSearchTable(string id, string propertyName, object newValue)
+        public async Task<Nest.UpdateResponse<SearchTable>> UpdateSearchTable(string id, string propertyName, object newValue)
         {
             return await _elasticClient.UpdateAsync<SearchTable>(id, u => u
                 .Index(_indexName)

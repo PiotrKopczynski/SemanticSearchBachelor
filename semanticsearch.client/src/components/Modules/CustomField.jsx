@@ -16,7 +16,7 @@ const CustomField = ({ label, type, value, onChange }) => {
             {type === 'input' ? (
                 <input type="text" value={value} onChange={handleChange} />
             ) : type === 'checkbox' ? (
-                <input type="checkbox" checked={value} onChange={handleChange} />
+                <input type="checkbox" checked={value} readOnly />
             ) : null}
             <label style={{ textTransform: 'capitalize', marginLeft: '5px' }}>
                 {label} {type === 'checkbox' ? ' ' : null}

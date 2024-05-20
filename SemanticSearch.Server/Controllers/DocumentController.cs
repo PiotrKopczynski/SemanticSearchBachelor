@@ -21,7 +21,7 @@ namespace SemanticSearch.Server.Controllers
     public class DocumentController : ControllerBase
     {
         private readonly ILogger<DocumentController> _logger;
-        private readonly IAzureStorageService _azureStorageService;
+        private readonly IBlobStorageRepository _blobStorageRepository;
         private readonly IMetadataRepository _metadataRepository;
         private readonly IDocumentService _documentService;
         private readonly ISearchTableRepository _searchTableRepository;
@@ -30,7 +30,7 @@ namespace SemanticSearch.Server.Controllers
         private readonly IUserPermissionsService _userPermissionsService;
 
         public DocumentController(ILogger<DocumentController> logger,
-            IAzureStorageService azureStorageService,
+            IBlobStorageRepository blobStorageRepository,
             IMetadataRepository metadataRepository,
             IDocumentService documentService,
             ISearchTableRepository searchTableRepository,
@@ -39,7 +39,7 @@ namespace SemanticSearch.Server.Controllers
             IUserPermissionsService userPermissionsService)
         {
             _logger = logger;
-            _azureStorageService = azureStorageService;
+            _blobStorageRepository = blobStorageRepository;
             _metadataRepository = metadataRepository;
             _documentService = documentService;
             _searchTableRepository = searchTableRepository;
@@ -128,7 +128,7 @@ namespace SemanticSearch.Server.Controllers
 
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                var result = await _azureStorageService.GetBlob(id);
+                var result = await _blobStorageRepository.GetBlob(id);
                 if (result.Stream == null || result.Stream.Length == 0)
                 {
                     _logger.LogWarning("The result of GetBlob returned a null or empty blob for the blobID: {id}.", id);
@@ -219,6 +219,9 @@ namespace SemanticSearch.Server.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, "An unexpected server error occurred.");
             }
 
+            // Reduce the amount of words in the text for the current implementation of semantic search
+            text = LimitWordsInText(text);
+
             //Generate the document id
             string uuid = Guid.NewGuid().ToString();
             // Generate the version id
@@ -269,7 +272,7 @@ namespace SemanticSearch.Server.Controllers
                 initialText = text[..100];
             }
             //Filter the extracted text
-            string filteredText = _documentService.FilterStopWords(text);
+            //string filteredText = _documentService.FilterStopWords(text);
 
             // Retry policy that will retry the call twice. The delay is calculated as 2 to the power of the retry attempt number in seconds.
             var retryPolicy = Policy.Handle<Exception>().WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
@@ -279,7 +282,7 @@ namespace SemanticSearch.Server.Controllers
             {
                 await retryPolicy.ExecuteAsync(async () =>
                 {
-                    await _azureStorageService.UploadBlob(uuid, document);
+                    await _blobStorageRepository.UploadBlob(uuid, document);
                 });
                 return Ok(); // Return empty Ok if the code ran successfully but does not return anything.
             }, logMessage, uploadDocumentDTO);
@@ -293,7 +296,7 @@ namespace SemanticSearch.Server.Controllers
             await _messageSession.SendLocal(new UploadDocument
             {
                 DocumentId = uuid,
-                DocumentText = filteredText,
+                DocumentText = text,
                 DocumentInitialText = initialText,
                 DocumentProperties = documentProperties,
                 ParentEdges = uploadDocumentDTO.ParentEdges,
@@ -352,25 +355,27 @@ namespace SemanticSearch.Server.Controllers
 
             foreach (var file in dto.DocumentFiles)
             {
-
-                var uploadDocumentDTO = uploadDocumentDTOs[i++];
-
-                tasks.Add(Task.Run(async () => (await UploadDocument(file, uploadDocumentDTO), uploadDocumentDTO)));
-
-                counter++;
-                if (counter >= 80) // Have a limiter on number of units each second just in case
+                if  (uploadDocumentDTOs != null)
                 {
-                    counter = 0;
-                    var elapsedSeconds = stopwatch.Elapsed.TotalSeconds;
-                    if (elapsedSeconds < 1)
+                    var uploadDocumentDTO = uploadDocumentDTOs[i++];
+
+                    tasks.Add(Task.Run(async () => (await UploadDocument(file, uploadDocumentDTO), uploadDocumentDTO)));
+
+                    counter++;
+                    if (counter >= 10) // Have a limiter on number of units each second just in case
                     {
-                        var delay = 1 - elapsedSeconds;
-                        totalDelay += delay;
-                        await Task.Delay(TimeSpan.FromSeconds(delay));
+                        counter = 0;
+                        var elapsedSeconds = stopwatch.Elapsed.TotalSeconds;
+                        if (elapsedSeconds < 1)
+                        {
+                            var delay = 1 - elapsedSeconds;
+                            totalDelay += delay;
+                            await Task.Delay(TimeSpan.FromSeconds(delay));
+                        }
+                        stopwatch = Stopwatch.StartNew();
                     }
-                    stopwatch = Stopwatch.StartNew();
+                    await Task.Delay(50);
                 }
-                await Task.Delay(3);
             }
 
             // Wait for all tasks to complete
@@ -511,7 +516,7 @@ namespace SemanticSearch.Server.Controllers
             {
                 await retryPolicy.ExecuteAsync(async () =>
                 {
-                    await _azureStorageService.UploadBlob(uuid, document);
+                    await _blobStorageRepository.UploadBlob(uuid, document);
                 });
                 return Ok(); // Return empty Ok if the code ran successfully but does not return anything.
             }, logMessage, uuid);
@@ -586,10 +591,12 @@ namespace SemanticSearch.Server.Controllers
             List<Task<bool?>> versionDeletions = [];
 
             // Start the version deletions
+#pragma warning disable CS8602 // Here we supress the dereference of a possibly null reference warning because we have already checked that documentIds is not null.
             foreach (var id in documentIds) // documentIds can not be null here
             {
                 versionDeletions.Add(DeleteDocument(id));
             }
+#pragma warning restore CS8602 // Dereference of a possibly null reference.
 
             // Wait for all deletions to complete
             var results = await Task.WhenAll(versionDeletions);
@@ -746,7 +753,8 @@ namespace SemanticSearch.Server.Controllers
 
         /// <summary>
         /// Endpoint for searching documents. If the <paramref name="pageNumber"/> and <paramref name="pageSize"/> parameters go out of the
-        /// scope of the search results, an empty array will be returned.
+        /// scope of the search results, an empty array will be returned. The <paramref name="semanticSearch"/> parameters specifies if semantic
+        /// search should be used. If it is false, normal keyword search will be used.
         /// </summary>
         /// <returns>
         /// An object contaning a <see cref="SearchTableResult"/> which comprises of the Id, Title and InitialText of the document, in addition to the total cound
@@ -761,7 +769,7 @@ namespace SemanticSearch.Server.Controllers
         /// </remarks>
         [HttpPost]
         [Route("SearchDocuments")]
-        public async Task<IActionResult> SearchDocuments(string? searchString, [FromBody] SearchDTO? searchDTO = null, int pageNumber = 1, int pageSize = 10)
+        public async Task<IActionResult> SearchDocuments(string? searchString, [FromBody] SearchDTO? searchDTO = null, bool semanticSearch = true, int pageNumber = 1, int pageSize = 10)
         {
             // Validate the pagination variables
             var paginationValidationResult = InputValidation.ValidatePagination(pageNumber, pageSize);
@@ -770,8 +778,6 @@ namespace SemanticSearch.Server.Controllers
             {
                 return BadRequest(paginationValidationResult.ErrorMessage);
             }
-
-            var claims = User.Claims;
 
             string logMessage = "The DocumentController:SearchDocuments retrieval of user permissions failed for the user with claims: {claims}.";
 
@@ -856,30 +862,60 @@ namespace SemanticSearch.Server.Controllers
                 // Perform the search
                 return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
                 {
-                    var result = await _searchTableRepository.Search(searchString, idList, pageNumber, pageSize);
-                    if (result == null)
+                    if (semanticSearch)
                     {
-                        _logger.LogError(logMessage, searchString, searchDTO);
-                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
-                    }
-                    if (!result.IsValid || result.ServerError != null)
-                    {
-                        _logger.LogError(logMessage, searchString, searchDTO);
-                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
-                    }
-                    if (result.TimedOut)
-                    {
-                        _logger.LogError(logMessage, searchString, searchDTO);
-                        return StatusCode(StatusCodes.Status500InternalServerError, "The search was timed out.");
-                    }
-                    else
-                    {
-                        return Ok(new SearchDocumentsResult
+                        var result = await _searchTableRepository.SemanticSearch(searchString, idList, pageNumber, pageSize);
+                        if (result == null)
                         {
-                            DocumentList = result.Documents.ToList(),
-                            SearchResultCount = result.Total
-                        });
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                        }
+                        else
+                        {
+                            try
+                            {
+                                var elasticsearchResponse = System.Text.Json.JsonSerializer.Deserialize<ElasticsearchResponse>(result.Body) ?? new ElasticsearchResponse();
+                                var searchTableResults = elasticsearchResponse.hits.hits.Select(h => h._source).ToList();
+                                return Ok(new SearchDocumentsResult
+                                {
+                                    DocumentList = searchTableResults,
+                                    SearchResultCount = elasticsearchResponse.hits.total.value
+                                });
+                            }
+                            catch (Exception e)
+                            {
+                                _logger.LogError("DocumentController:SemanticSearchDocuments: There was an error deserializing the Elasticsearch response. " +
+                                    "The input was searchString: {searchString}, searchDTO: {searchDTO}. Error message: {Message}", searchString, searchDTO, e.Message);
+                                return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                            }
+                        }
                     }
+                    else {
+                        var result = await _searchTableRepository.Search(searchString, idList, pageNumber, pageSize);
+                        if (result == null)
+                        {
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                        }
+                        if (!result.IsValid || result.ServerError != null)
+                        {
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                        }
+                        if (result.TimedOut)
+                        {
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "The search was timed out.");
+                        }
+                        else
+                        {
+                            return Ok(new SearchDocumentsResult
+                            {
+                                DocumentList = result.Documents.ToList(),
+                                SearchResultCount = result.Total
+                            });
+                        }
+                    } 
                 }, logMessage, searchString, searchDTO);
             }
             else // Perform search with filters 
@@ -962,30 +998,61 @@ namespace SemanticSearch.Server.Controllers
 
                 return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
                 {
-                    var result = await _searchTableRepository.Search(searchString, documentIds.ToList().Cast<string>().ToList(), pageNumber, pageSize);
-                    if (result == null)
+                    if (semanticSearch)
                     {
-                        _logger.LogError(logMessage, searchString, searchDTO);
-                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
-                    }
-                    if (!result.IsValid || result.ServerError != null)
-                    {
-                        _logger.LogError(logMessage, searchString, searchDTO);
-                        return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
-                    }
-                    if (result.TimedOut)
-                    {
-                        _logger.LogError(logMessage, searchString, searchDTO);
-                        return StatusCode(StatusCodes.Status500InternalServerError, "The search was timed out.");
+                        var result = await _searchTableRepository.SemanticSearch(searchString, documentIds.ToList().Cast<string>().ToList(), pageNumber, pageSize);
+                        if (result == null)
+                        {
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                        }
+                        else
+                        {
+                            try
+                            {
+                                var elasticsearchResponse = System.Text.Json.JsonSerializer.Deserialize<ElasticsearchResponse>(result.Body) ?? new ElasticsearchResponse();
+                                var searchTableResults = elasticsearchResponse.hits.hits.Select(h => h._source).ToList();
+                                return Ok(new SearchDocumentsResult
+                                {
+                                    DocumentList = searchTableResults,
+                                    SearchResultCount = elasticsearchResponse.hits.total.value
+                                });
+                            }
+                            catch (Exception e)
+                            {
+                                _logger.LogError("DocumentController:SemanticSearchDocuments: There was an error deserializing the Elasticsearch response. " +
+                                    "The input was searchString: {searchString}, searchDTO: {searchDTO}. Error message: {Message}", searchString, searchDTO, e.Message);
+                                return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                            }
+                        }
                     }
                     else
                     {
-                        return Ok(new SearchDocumentsResult
+                        var result = await _searchTableRepository.Search(searchString, documentIds.ToList().Cast<string>().ToList(), pageNumber, pageSize);
+                        if (result == null)
                         {
-                            DocumentList = result.Documents.ToList(),
-                            SearchResultCount = result.Total
-                        });
-                    }
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                        }
+                        if (!result.IsValid || result.ServerError != null)
+                        {
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "Document search resulted in a server error.");
+                        }
+                        if (result.TimedOut)
+                        {
+                            _logger.LogError(logMessage, searchString, searchDTO);
+                            return StatusCode(StatusCodes.Status500InternalServerError, "The search was timed out.");
+                        }
+                        else
+                        {
+                            return Ok(new SearchDocumentsResult
+                            {
+                                DocumentList = result.Documents.ToList(),
+                                SearchResultCount = result.Total
+                            });
+                        }
+                    }  
                 }, logMessage, searchString, searchDTO);
             }
         }
@@ -1008,7 +1075,7 @@ namespace SemanticSearch.Server.Controllers
                 .WaitAndRetryAsync(2, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
 
             // Start the deletion tasks
-            var blobDeletion = _exceptionHandler.SafeDelete(() => _azureStorageService.DeleteBlob(id), logMessage, id, retryPolicy);
+            var blobDeletion = _exceptionHandler.SafeDelete(() => _blobStorageRepository.DeleteBlob(id), logMessage, id, retryPolicy);
             var metadataDeletion = _exceptionHandler.SafeDelete(() => _metadataRepository.DeleteVertex(id, "document"), logMessage, id, retryPolicy);
             var searchTableDeletion = _exceptionHandler.SafeDelete(() => _searchTableRepository.DeleteSearchTable(id), logMessage, id, retryPolicy);
 
@@ -1055,7 +1122,7 @@ namespace SemanticSearch.Server.Controllers
 
             return await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
             {
-                var result = await _azureStorageService.GetBlob(id);
+                var result = await _blobStorageRepository.GetBlob(id);
 
                 var documentStream = result.Stream;
 
@@ -1190,80 +1257,23 @@ namespace SemanticSearch.Server.Controllers
         }
 
         /// <summary>
-        /// Function for checking whether a ownerId matches the userId of the user that calls the endpoint.
+        /// Function for reducing the number of words in a string. This is part of the current temporary semantic search solution
+        /// where text cannot exceed the amount of words that the E5 model is capable of creating an embedding for.
         /// </summary>
         /// <returns>
-        /// A bool representing whether ownerId and userId from the authorization token match.
+        /// Returns either the same text, or the text that has had the amount of words reduced.
         /// </returns>
-        /*private async Task<IActionResult> CheckOwnership(string? ownerId)
+        private static string LimitWordsInText(string text)
         {
-            bool isOwner = false;
-
-            if (ownerId != null)
+            var words = text.Split(' ');
+            if (words.Length <= 330)
             {
-                // Only the admin or the owner of the document can update the file.
-                var userIdClaim = User.FindFirst("http://schemas.microsoft.com/identity/claims/objectidentifier");
-                if (userIdClaim != null && !string.IsNullOrEmpty(userIdClaim.Value))
-                {
-                    if (ownerId == userIdClaim.Value) // Currently, only admins have the permission to edit ownerless entities.
-                    {
-                        isOwner = true;
-                    }
-                }
-                else
-                {
-                    return new ObjectResult("Failed to retrieve user information.")
-                    {
-                        StatusCode = StatusCodes.Status500InternalServerError
-                    }; ;
-                }
+                return text;
             }
-
-            string logMessage;
-            if (!isOwner)
+            else
             {
-                logMessage = "The DocumentController:UpdateDocumentFile retrieval of user permissions failed for the user with claims: {claims}.";
-
-                // Retrieve the permissions of the user
-                var userPermittedBusinessResult = await _exceptionHandler.ExecuteWithExceptionHandling(async () =>
-                {
-                    var userGroupClaim = User.FindFirst("groups");
-                    if (userGroupClaim != null)
-                    {
-                        string userGroup = userGroupClaim.Value;
-                        var businessId = await _metadataRepository.GetUserGroupPermissions(userGroup);
-                        if (businessId != null && businessId.Count > 0)
-                        {
-                            return Ok(businessId);
-                        }
-                    }
-                    return BadRequest("Could not retrieve the permissions of the user. Contact an administrator for help.");
-                }, logMessage, User.Claims);
-
-                // If the result is not a OkObjectResult, something went wrong.
-                if (userPermittedBusinessResult is not OkObjectResult userPermittedBusinessOkObjectResult)
-                {
-                    return userPermittedBusinessResult;
-                }
-                // Retrieve the businessId from the okObjectResult
-                ResultSet<dynamic>? businessIdResultSet = userPermittedBusinessOkObjectResult.Value as ResultSet<dynamic>;
-
-                string? businessId = businessIdResultSet?.FirstOrDefault();
-
-                if (businessId == null)
-                {
-                    return new ObjectResult("Failed to retrieve user permissions.")
-                    {
-                        StatusCode = StatusCodes.Status500InternalServerError
-                    };
-                }
-                else if (businessId != "all")
-                {
-                    return BadRequest("You do not have permissions to make changes to this document.");
-                }
+                return string.Join(' ', words.Take(330));
             }
-
-            return Ok();
-        }*/
+        }
     }
 }

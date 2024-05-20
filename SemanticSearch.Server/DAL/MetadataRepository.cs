@@ -202,14 +202,10 @@ namespace SemanticSearch.Server.DAL
 
         public async Task<ResultSet<dynamic>?> FilterSearch(string label, List<VertexIdentificator>? relatedVertices, string? fromDate, string? toDate, 
             Dictionary<string, object?>? documentPropertyFilters, List<string>? tagIds)
-            /* TODO: this method filters wrong on related vertices. Instead of having to have a relationship to each of the vertices,
-             a document is included if it has a relation to at least one. In addition have to check in related vertices and remove
-            a business if one of the location filters is already related to that business.
-             Use this structure to fix this: g.V().hasLabel('location').has('id', '13e792c4-17b0-4a75-bc66-9027b74360d1').out().hasLabel('document').has('property', 'value').dedup().store('a').
-            V().hasLabel('business').has('id', '0e399535-c640-41e3-86da-a8bf9984b24f').out().hasLabel('document').has('property', 'value').dedup().where(within('a')).values('id')*/
         {
-            /*g.V().hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759').in().hasLabel('document').dedup().store('a').
-  V().hasLabel('documentTag').has('id', '32047837-87d9-43cb-a10e-6211550479b6').in().hasLabel('document').dedup().where(within('a')).values('id')*/
+        /* TODO: this method filters wrong on related vertices. Instead of having to have a relationship to each of the vertices,
+        a document is included if it has a relation to at least one. In addition have to check in related vertices and remove
+        a business if one of the location filters is already related to that business.*/
             string query;
             // First handle the case where tagIds is the only filter. This should be done in a more efficient query
             if ((relatedVertices == null || relatedVertices.Count == 0) && string.IsNullOrEmpty(fromDate) 
@@ -299,14 +295,5 @@ namespace SemanticSearch.Server.DAL
             }
             return await _gremlinService.ExecuteGremlinQueryAsync(query);
         }
-
-        // Below are some working queries I used to base the logic above off of.
-        /*g.V().or(hasLabel('location').has('id', '04dd4bb3-914b-46b5-a8fa-6e14f93c1055'), hasLabel('business').has('id', '0e399535-c640-41e3-86da-a8bf9984b24f'))
-        .repeat(out ()).until(hasLabel('document').has('isTextDocument', 'False').out().hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759'))
-        .values('id')*/
-        /*g.V().or(hasLabel('location').has('id', '04dd4bb3-914b-46b5-a8fa-6e14f93c1055'), hasLabel('business').has('id', '0e399535-c640-41e3-86da-a8bf9984b24f'),)
-        .repeat(out()).until(hasLabel('document').has('isTextDocument', 'False').out().or(hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759')))
-        .values('id')
-        g.V().hasLabel('document').has('isTextDocument', 'False').where(out().or(hasLabel('documentTag').has('id', '1c984748-677b-4203-a44a-e3e7eaeaf759'),)).values('id')*/
     }
 }

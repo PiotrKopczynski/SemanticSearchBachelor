@@ -332,44 +332,6 @@ export const generatePDF = async (id, accounts, instance) => {
     
 };
 
-/////////////////////////////////////////////////////////////MetadataEntity Endpoints/////////////////////////////////////////////////////////////////////////////////////////////////
-
-export const getTags = async (accounts, instance, label) => {
-    try {
-        return apiCallWithToken(async () => {
-            const response = await axiosInstance.get(`/api/MetadataEntity/SearchMetadataEntityByName?label=${label}`);
-            return response.data;
-        }, accounts[0], instance);
-    } catch (error) {
-        handleError(error)
-    }
-    
-};
-
-export const getLabels = async (accounts, instance, label = '') => {
-    try {
-        return apiCallWithToken(async () => {
-            const response = await axiosInstance.get(`/api/MetadataEntity/SearchEntityLabels`, label);
-            return response.data;
-        }, accounts[0], instance);
-    } catch (error) {
-        handleError(error)
-    }
-    
-};
-
-export const createMetadataEntity = async (metadata, accounts, instance) => {
-    try {
-        return apiCallWithToken(async () => {
-            const response = await axiosInstance.post('/api/MetadataEntity/CreateMetadataEntity', metadata);
-            return response.data;
-        }, accounts[0], instance);
-    } catch (error) {
-        handleError(error)
-    }
-    
-};
-
 // Search Endpoint
 export const searchDocuments = async (searchString, searchCriteria, accounts, instance, pageNumber) => {
 
@@ -426,8 +388,6 @@ export const versionSearch = async (versionId, accounts, instance) => {
     }
 }
 
-
-
 const convertSearchCriteria = (criteriaArray) => {
     const requestBody = {
         relatedVertices: [],
@@ -475,9 +435,9 @@ const convertSearchCriteria = (criteriaArray) => {
                         requestBody.documentPropertyFilters.isTextDocument = undefined;
                     }
                     break;
-                case 'isDepreciated':
-                    if (criteria.isDepreciated == true) {
-                        requestBody.documentPropertyFilters.isDepreciated = true;
+                case 'isNewest':
+                    if (criteria.isNewest == true) {
+                        requestBody.documentPropertyFilters.isDepreciated = false;
                     }
                     break;
                 case 'fromDate':
@@ -498,6 +458,46 @@ const convertSearchCriteria = (criteriaArray) => {
 
     return requestBody;
 };
+
+/////////////////////////////////////////////////////////////MetadataEntity Endpoints/////////////////////////////////////////////////////////////////////////////////////////////////
+
+export const getTags = async (accounts, instance, label) => {
+    try {
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.get(`/api/MetadataEntity/SearchMetadataEntityByName?label=${label}`);
+            return response.data;
+        }, accounts[0], instance);
+    } catch (error) {
+        handleError(error)
+    }
+    
+};
+
+export const getLabels = async (accounts, instance, label = '') => {
+    try {
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.get(`/api/MetadataEntity/SearchEntityLabels`, label);
+            return response.data;
+        }, accounts[0], instance);
+    } catch (error) {
+        handleError(error)
+    }
+    
+};
+
+export const createMetadataEntity = async (metadata, accounts, instance) => {
+    try {
+        return apiCallWithToken(async () => {
+            const response = await axiosInstance.post('/api/MetadataEntity/CreateMetadataEntity', metadata);
+            return response.data;
+        }, accounts[0], instance);
+    } catch (error) {
+        handleError(error)
+    }
+    
+};
+
+
 
 
 
