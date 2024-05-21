@@ -152,7 +152,7 @@ const SearchResultPage = () => {
                         ))}
                     </div>
                 )}
-                {!loading && (
+                {!loading && searchResults.length > 0 && (
                     <Pagination currentPage={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} count={searchCount} pageSize={pageSize} />
                 )}
             </div>

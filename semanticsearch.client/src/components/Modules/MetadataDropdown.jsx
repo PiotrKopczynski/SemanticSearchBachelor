@@ -43,7 +43,13 @@ const MetadataDropdown = ({ label, onChange }) => {
 
     return (
         <div className={`meta-dropdown ${enabled ? 'enabled' : ''}`} style={{ borderBottom: '1px solid gray' }}>
-            <p onClick={handleLabelClick} style={{ cursor: 'pointer', textTransform: 'capitalize', fontWeight: 'bold' }}>
+            <p
+                role="button"
+                tabIndex={0}
+                onClick={handleLabelClick}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleLabelClick(e); }}
+                style={{ cursor: 'pointer', textTransform: 'capitalize', fontWeight: 'bold' }}
+            >
                 {label}&nbsp;&nbsp;{enabled ? '▼' : '▲'}
             </p>
             <div className={`dropdown-content ${enabled ? 'enabled' : ''}`}>
