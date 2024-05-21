@@ -12,15 +12,38 @@ const CustomField = ({ label, type, value, onChange }) => {
     };
 
     return (
-        <div onClick={handleChange} style={{ backgroundColor: value ? 'rgba(0, 0, 255, 0.2)' : 'transparent', padding: '5px', borderRadius: '5px' }}>
+        <div
+            role="button"
+            tabIndex={0}
+            onClick={handleChange}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleChange(e); }}
+            style={{ backgroundColor: value ? 'rgba(0, 0, 255, 0.2)' : 'transparent', padding: '5px', borderRadius: '5px' }}
+        >
             {type === 'input' ? (
-                <input type="text" value={value} onChange={handleChange} />
+                <>
+                    <input
+                        type="text"
+                        value={value}
+                        onChange={handleChange}
+                        style={{ marginRight: '5px' }}
+                    />
+                    <label style={{ textTransform: 'capitalize' }}>
+                        {label}
+                    </label>
+                </>
             ) : type === 'checkbox' ? (
-                <input type="checkbox" checked={value} onChange={handleChange} />
+                <>
+                    <input
+                        type="checkbox"
+                        checked={value}
+                        onChange={handleChange}
+                        style={{ marginRight: '5px' }}
+                    />
+                    <label style={{ textTransform: 'capitalize' }}>
+                        {label}
+                    </label>
+                </>
             ) : null}
-            <label style={{ textTransform: 'capitalize', marginLeft: '5px' }}>
-                {label} {type === 'checkbox' ? ' ' : null}
-            </label>
         </div>
     );
 };

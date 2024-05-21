@@ -1,11 +1,15 @@
 import { PublicClientApplication, LogLevel } from "@azure/msal-browser";
 
+//const tenantId = import.meta.env.VITE_TENANTID;
+//const clientId = import.meta.env.VITE_CLIENTID;
+const redirectUri = "https://bachelor-gr7-semantic-search.azurewebsites.net/";
+
 const msalConfig = {
     auth: {
-        clientId: import.meta.env.VITE_CLIENTID,
-        authority: "https://login.microsoftonline.com/" + import.meta.env.VITE_TENANTID,
-        redirectUri: 'https://localhost:5173',
-        postLogoutRedirectUri: 'https://localhost:5173',
+        clientId: "5a262339-dc29-4b8f-83e1-6c8d46fc11a0",
+        authority: "https://login.microsoftonline.com/" + "f0b1ca3a-5868-4aa4-8399-e498bc46493a",
+        redirectUri: redirectUri,
+        postLogoutRedirectUri: redirectUri,
     },
     cache: {
         cacheLocation: "sessionStorage",

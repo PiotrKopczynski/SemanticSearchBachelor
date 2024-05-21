@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Nest;
-using NServiceBus;
 using SemanticSearch.Server.Controllers;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.DTO;
@@ -22,7 +21,7 @@ namespace SemanticSearch.Tests.Controllers
     public class DocumentControllerTests
     {
         private readonly Mock<ILogger<DocumentController>> _loggerMock;
-        private readonly Mock<IAzureStorageService> _azureStorageServiceMock;
+        private readonly Mock<IBlobStorageRepository> _blobStorageRepositoryMock;
         private readonly Mock<IMetadataRepository> _metadataRepositoryMock; 
         private readonly Mock<IDocumentService> _documentServiceMock;
         private readonly Mock<ISearchTableRepository> _searchTableRepositoryMock;
@@ -64,7 +63,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Create mock dependencies
             _loggerMock = new Mock<ILogger<DocumentController>>();
-            _azureStorageServiceMock = new Mock<IAzureStorageService>();
+            _blobStorageRepositoryMock = new Mock<IBlobStorageRepository>();
             _metadataRepositoryMock = new Mock<IMetadataRepository>();
             _documentServiceMock = new Mock<IDocumentService>();
             _searchTableRepositoryMock = new Mock<ISearchTableRepository>();
@@ -76,7 +75,7 @@ namespace SemanticSearch.Tests.Controllers
 
             // Create instance of DocumentController with mock dependencies
             _controller = new DocumentController(_loggerMock.Object,
-                _azureStorageServiceMock.Object,
+                _blobStorageRepositoryMock.Object,
                 _metadataRepositoryMock.Object,
                 _documentServiceMock.Object,
                 _searchTableRepositoryMock.Object,
@@ -107,13 +106,13 @@ namespace SemanticSearch.Tests.Controllers
                 Stream = validStream,
                 ContentType = validContentType
             };
-            
-            _azureStorageServiceMock.Setup(service => service.GetBlob(_exampleId)).ReturnsAsync(validGetBlobResult);
+
+            _blobStorageRepositoryMock.Setup(service => service.GetBlob(_exampleId)).ReturnsAsync(validGetBlobResult);
         }
 
         private void SetUpValidUploadDocument() 
         {
-            _azureStorageServiceMock.Setup(_ => _.UploadBlob(It.IsAny<string>(), _documentFileMock.Object));
+            _blobStorageRepositoryMock.Setup(_ => _.UploadBlob(It.IsAny<string>(), _documentFileMock.Object));
             _documentServiceMock.Setup(_ => _.TextFromDocument(It.IsAny<IFormFile>())).ReturnsAsync(("Example of extracted text", true));
             _documentServiceMock.Setup(_ => _.FilterStopWords(It.IsAny<string>())).Returns("Example extracted text");
         }
@@ -131,7 +130,7 @@ namespace SemanticSearch.Tests.Controllers
                 new ReadOnlyDictionary<string, object>(new Dictionary<string, object>()));
 
             _metadataRepositoryMock.Setup(_ => _.GetIdByLabelAndProperty("document", "versionId", _exampleId)).ReturnsAsync(documentIds);
-            _azureStorageServiceMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(true);
+            _blobStorageRepositoryMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(true);
             _metadataRepositoryMock.Setup(_ => _.DeleteVertex(It.IsAny<string>(), It.IsAny<string>()));
             _searchTableRepositoryMock.Setup(_ => _.DeleteSearchTable(It.IsAny<string>())).ReturnsAsync(new Nest.DeleteResponse { });
         }
@@ -141,7 +140,7 @@ namespace SemanticSearch.Tests.Controllers
             _metadataRepositoryMock.Setup(_ => _.VertexExistsByPropertyAndLabel("id", _exampleId, "document")).ReturnsAsync(true);
             _metadataRepositoryMock.Setup(_ => _.SetEntityProperties("document", It.IsAny<string>(), It.IsAny<Dictionary<string, object>>()));
             _metadataRepositoryMock.Setup(_ => _.SetEntityProperties("document", "invalid", It.IsAny<Dictionary<string, object>>())).Throws<Exception>();
-            _azureStorageServiceMock.Setup(_ => _.DeleteBlob(_exampleId)).ReturnsAsync(true);
+            _blobStorageRepositoryMock.Setup(_ => _.DeleteBlob(_exampleId)).ReturnsAsync(true);
             _metadataRepositoryMock.Setup(_ => _.DeleteVertex(_exampleId, It.IsAny<string>()));
             _searchTableRepositoryMock.Setup(_ => _.DeleteSearchTable(_exampleId)).ReturnsAsync(new Nest.DeleteResponse { });
         }
@@ -151,8 +150,12 @@ namespace SemanticSearch.Tests.Controllers
             ResultSet<dynamic> gremlinResult = new(
                 new ReadOnlyCollection<dynamic>(["1", "2", "3"]),
                 new ReadOnlyDictionary<string, object>(new Dictionary<string, object>()));
-            List<SearchTableResult> documents = [new() { Id = "1", InitialText = "This is a test", Title = "Test Document" }];
+            List<SearchTableResult> documents = [new() { id = "1", initialText = "This is a test", title = "Test Document" }];
             Mock<ISearchResponse<SearchTableResult>> elasticResult = new();
+            Elasticsearch.Net.StringResponse? validStringResponse = new Elasticsearch.Net.StringResponse("{\"took\":8,\"timed_out\":false,\"_shards\":{\"total\":1,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":" +
+                "{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":0.9046474,\"hits\":[{\"_index\":\"semanticsearchtable\",\"_id\":" +
+                "\"testId\",\"_score\":0.9046474,\"_source\":{\"_ingest\":{\"processors\":[{\"pipeline\":\"ml.inference.semanticsearch-e5-inference\",\"model_version\":\"12.0.0\",\"types\":[\"pytorch\",\"text_embedding\"],\"" +
+                "processed_timestamp\":\"2024-05-19T09:53:11.751960542Z\"}]},\"initialText\":\"test\",\"id\":\"testId\",\"text\":\"test\",\"title\":\"test\"}}]}}");
 
             elasticResult.Setup(_ => _.IsValid).Returns(true);
             elasticResult.Setup(_ => _.Documents).Returns(documents);
@@ -160,6 +163,10 @@ namespace SemanticSearch.Tests.Controllers
                 It.IsAny<List<string>>(),
                 It.IsAny<int>(), 
                 It.IsAny<int>())).ReturnsAsync(elasticResult.Object);
+            _searchTableRepositoryMock.Setup(_ => _.SemanticSearch(It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<int>(),
+                It.IsAny<int>())).ReturnsAsync(validStringResponse);
             _metadataRepositoryMock.Setup(_ => _.FilterSearch(
                 "document", 
                 It.IsAny<List<VertexIdentificator>>(), 
@@ -273,7 +280,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             // The GetBlob method returns a specific exception if the blob does not exist for the given id.
-            _azureStorageServiceMock.Setup(service => service.GetBlob(_exampleId)).Throws(new RequestFailedException(404, "Blob not found"));
+            _blobStorageRepositoryMock.Setup(service => service.GetBlob(_exampleId)).Throws(new RequestFailedException(404, "Blob not found"));
 
             // Act
             IActionResult result = await _controller.GetDocumentFile(_exampleId);
@@ -301,7 +308,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             UploadDocumentDTO validDTO = new() { Title = "test" };
-            _azureStorageServiceMock.Setup(_ => _.UploadBlob(It.IsAny<string>(), _documentFileMock.Object));
+            _blobStorageRepositoryMock.Setup(_ => _.UploadBlob(It.IsAny<string>(), _documentFileMock.Object));
 
             // Act
             IActionResult result = await _controller.UploadDocument(_documentFileMock.Object, validDTO); 
@@ -522,7 +529,7 @@ namespace SemanticSearch.Tests.Controllers
             // Arrange
             string failId = "2";
             SetUpValidDeleteAllDocumentVersions();
-            _azureStorageServiceMock.Setup(_ => _.DeleteBlob(failId)).ReturnsAsync(false);
+            _blobStorageRepositoryMock.Setup(_ => _.DeleteBlob(failId)).ReturnsAsync(false);
 
             // Act
             IActionResult result = await _controller.DeleteAllDocumentVersions(_exampleId);
@@ -583,7 +590,7 @@ namespace SemanticSearch.Tests.Controllers
             // Arrange
             _metadataRepositoryMock.Setup(_ => _.VertexExistsByPropertyAndLabel("id", _exampleId, "document")).ReturnsAsync(true);
             _metadataRepositoryMock.Setup(_ => _.SetEntityProperties("document", It.IsAny<string>(), It.IsAny<Dictionary<string, object>>())).Throws<Exception>();
-            _azureStorageServiceMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(true);
+            _blobStorageRepositoryMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(true);
             _metadataRepositoryMock.Setup(_ => _.DeleteVertex(It.IsAny<string>(), It.IsAny<string>()));
             _searchTableRepositoryMock.Setup(_ => _.DeleteSearchTable(It.IsAny<string>())).ReturnsAsync(new Nest.DeleteResponse { });
             _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
@@ -601,7 +608,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             SetUpValidDeleteDocumentVersion();
-            _azureStorageServiceMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(false);
+            _blobStorageRepositoryMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(false);
             _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
@@ -620,7 +627,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             SetUpValidDeleteDocumentVersion();
-            _azureStorageServiceMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(false);
+            _blobStorageRepositoryMock.Setup(_ => _.DeleteBlob(It.IsAny<string>())).ReturnsAsync(false);
             _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
 
             // Act
@@ -657,7 +664,7 @@ namespace SemanticSearch.Tests.Controllers
             _metadataRepositoryMock.Setup(_ => _.VertexExistsByPropertyAndLabel("id", _exampleId, "document")).ReturnsAsync(true);
             _metadataRepositoryMock.Setup(_ => _.SetEntityProperties("document", It.IsAny<string>(), It.IsAny<Dictionary<string, object>>()));
             _metadataRepositoryMock.Setup(_ => _.SetEntityProperties("document", "invalid", It.IsAny<Dictionary<string, object>>())).Throws<Exception>();
-            _azureStorageServiceMock.Setup(_ => _.DeleteBlob(_exampleId)).ReturnsAsync(false);
+            _blobStorageRepositoryMock.Setup(_ => _.DeleteBlob(_exampleId)).ReturnsAsync(false);
             _metadataRepositoryMock.Setup(_ => _.DeleteVertex(_exampleId, It.IsAny<string>())).Throws(new Exception());
             _searchTableRepositoryMock.Setup(_ => _.DeleteSearchTable(_exampleId)).Throws(new Exception());
             _metadataRepositoryMock.Setup(_ => _.GetUserGroupPermissions(It.IsAny<string>())).ReturnsAsync(_gremlinUserPermissionsResult);
@@ -693,8 +700,8 @@ namespace SemanticSearch.Tests.Controllers
             SetUpValidSearchDocuments();
 
             // Act
-            IActionResult invalidPageNumberResult = await _controller.SearchDocuments("Test search string", null, -1, 10);
-            IActionResult invalidPageSizeResult = await _controller.SearchDocuments("Test search string", null, 1, 0);
+            IActionResult invalidPageNumberResult = await _controller.SearchDocuments("Test search string", null, true, -1, 10);
+            IActionResult invalidPageSizeResult = await _controller.SearchDocuments("Test search string", null, true, 1, 0);
 
             // Assert
             Assert.IsType<BadRequestObjectResult>(invalidPageNumberResult);
@@ -809,7 +816,7 @@ namespace SemanticSearch.Tests.Controllers
         {
             // Arrange
             SetUpValidGenereatePDF();
-            _azureStorageServiceMock.Setup(_ => _.GetBlob(_exampleId)).Throws(new RequestFailedException(404, "Blob not found"));
+            _blobStorageRepositoryMock.Setup(_ => _.GetBlob(_exampleId)).Throws(new RequestFailedException(404, "Blob not found"));
 
             // Act 
             IActionResult result = await _controller.GeneratePdf(_exampleId);
@@ -823,7 +830,7 @@ namespace SemanticSearch.Tests.Controllers
         public async Task GeneratePDF_ExceptionThrownByGetBlob_ReturnsInternalServerError()
         {
             // Arrange
-            _azureStorageServiceMock.Setup(service => service.GetBlob(_exampleId)).Throws(new Exception());
+            _blobStorageRepositoryMock.Setup(service => service.GetBlob(_exampleId)).Throws(new Exception());
 
             // Act
             IActionResult result = await _controller.GeneratePdf(_exampleId);

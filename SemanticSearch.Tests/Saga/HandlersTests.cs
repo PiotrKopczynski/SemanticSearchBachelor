@@ -126,8 +126,8 @@ namespace SemanticSearch.Tests.Saga
         public async Task ShouldRollbackBlobAndRespond()
         {
             // Arrange
-            var azureStorageServiceMock = new Mock<IAzureStorageService>();
-            var handler = new RollBackBlobHandler(azureStorageServiceMock.Object);
+            var blobStorageRepositoryMock = new Mock<IBlobStorageRepository>();
+            var handler = new RollBackBlobHandler(blobStorageRepositoryMock.Object);
             var rollbackBlobMessage = new RollbackBlob { DocumentId = _id };
 
             // Act

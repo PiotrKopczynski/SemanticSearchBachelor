@@ -97,16 +97,26 @@ const Pagination = ({ currentPage, onPageChange, paginationDisabled, count, page
         return pageNumbers;
     };
 
-
     return (
         <div className="pagination">
-            <button disabled={loading || paginationDisabled || currentPage <= 1} onClick={() => handlePageChange(currentPage - 1)}>
-                {paginationDisabled ? 'No more Results' : (loading ? '...' : '<')}
-            </button>
-            {renderPagePicker()}
-            <button disabled={loading || paginationDisabled || currentPage >= totalPages} onClick={() => handlePageChange(currentPage + 1)}>
-                {paginationDisabled ? 'No more Results' : (loading ? '...' : '>')}
-            </button>
+            {totalPages > 1 && (
+                <>
+                    {currentPage > 1 && !paginationDisabled && !loading && (
+                        <button disabled={loading || paginationDisabled || currentPage <= 1} onClick={() => handlePageChange(currentPage - 1)}>
+                            {'<'}
+                        </button>
+                    )}
+                    {renderPagePicker()}
+                    {currentPage < totalPages && !paginationDisabled && !loading && (
+                        <button disabled={loading || paginationDisabled || currentPage >= totalPages} onClick={() => handlePageChange(currentPage + 1)}>
+                            {'>'}
+                        </button>
+                    )}
+                </>
+            )}
+            {totalPages <= 1 && (
+                <button disabled>{'No more pages'}</button>
+            )}
         </div>
     );
 };

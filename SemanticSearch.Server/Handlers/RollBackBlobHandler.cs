@@ -1,4 +1,5 @@
-﻿using SemanticSearch.Server.Messages;
+﻿using SemanticSearch.Server.DAL;
+using SemanticSearch.Server.Messages;
 using SemanticSearch.Server.Services;
 
 namespace SemanticSearch.Server.Handlers
@@ -9,16 +10,16 @@ namespace SemanticSearch.Server.Handlers
     /// </summary>
     public class RollBackBlobHandler : IHandleMessages<RollbackBlob>
     {
-        private readonly IAzureStorageService _azureStorageService;
+        private readonly IBlobStorageRepository _blobStorageRepository;
 
-        public RollBackBlobHandler(IAzureStorageService azureStorageService)
+        public RollBackBlobHandler(IBlobStorageRepository blobStorageRepository)
         {
-            _azureStorageService = azureStorageService;
+            _blobStorageRepository = blobStorageRepository;
         }
 
         public async Task Handle(RollbackBlob message, IMessageHandlerContext context)
         {
-            await _azureStorageService.DeleteBlob(message.DocumentId);
+            await _blobStorageRepository.DeleteBlob(message.DocumentId);
 
             await context.SendLocal(new RollbackedBlob { DocumentId = message.DocumentId });
         }
