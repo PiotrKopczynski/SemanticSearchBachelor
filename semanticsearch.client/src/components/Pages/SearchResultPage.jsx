@@ -9,16 +9,15 @@ import loadingGif from '../../assets/loading.gif';
 import { useMsal } from "@azure/msal-react";
 
 const SearchResultPage = () => {
+    const location = useLocation();
     const [errorMessage, setErrorMessage] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [loading, setLoading] = useState(false);
     const [currentPage, setCurrentPage] = useState(() => {
-        const params = new URLSearchParams(window.location.search);
-        const pageParam = params.get('page');
+        const pageParam = new URLSearchParams(location.search).get('page');
         return pageParam ? parseInt(pageParam) : 1;
     });
     const [paginationDisabled, setPaginationDisabled] = useState(false);
-    const location = useLocation();
     const query = new URLSearchParams(location.search).get('query');
     const pageSize = 10;
     const [searchCriteria, setSearchCriteria] = useState([]);
@@ -34,9 +33,15 @@ const SearchResultPage = () => {
                 setSearchResults([]);
                 setLoading(true);
                 setPaginationDisabled(false);
-                setCurrentPage(1);
+                // Extract and parse the 'page' parameter from the URL
+                const pageParam = new URLSearchParams(location.search).get('page');
+                const currentPage = pageParam ? parseInt(pageParam) : 1;
 
-                const response = await searchDocuments(searchTerm, searchCriteria, accounts, instance, 1);
+                // Set the current page
+                setCurrentPage(currentPage);
+
+
+                const response = await searchDocuments(searchTerm, searchCriteria, accounts, instance, currentPage);
                 if (response.status !== 200) {
                     throw new Error(`Error: Received status code ${response.status}`);
                 }
@@ -66,7 +71,7 @@ const SearchResultPage = () => {
             handleSearch(query);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [location, inProgress, query, currentPage, accounts, instance, pageSize]); // Removed searchCriteria from the dependencies
+    }, [location, inProgress, query, accounts, instance, pageSize]); // Removed searchCriteria from the dependencies
 
 
     const handlePageChange = async (page) => {
