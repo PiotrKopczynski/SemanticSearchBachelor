@@ -6,7 +6,7 @@ const redirectUri = "https://bachelor-group-7-semantic-search.azurewebsites.net/
 
 const msalConfig = {
     auth: {
-        client_id: "5a262339-dc29-4b8f-83e1-6c8d46fc11a0",
+        clientId: "5a262339-dc29-4b8f-83e1-6c8d46fc11a0",
         authority: "https://login.microsoftonline.com/" + "f0b1ca3a-5868-4aa4-8399-e498bc46493a",
         redirectUri: redirectUri,
         postLogoutRedirectUri: redirectUri,
