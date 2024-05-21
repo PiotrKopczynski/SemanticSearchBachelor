@@ -1,4 +1,4 @@
-import React from 'react';
+import PropTypes from 'prop-types'; // Import PropTypes
 import { useNavigate } from 'react-router-dom';
 import fileicon from '../../assets/fileicon.svg';
 
@@ -9,9 +9,9 @@ const SearchResultCard = ({ result }) => {
         // Navigate to the item details page with the item ID as a query parameter
         navigate(`/Details?id=${encodeURIComponent(result.id)}`);
     };
-    // <p className="card-text"><small className="card-text">{ result.date }</small></p>
+
     return (
-        <div className="card mb-3 searchcard text-white" style={{ minHeight: '200px', maxWidth: '700px', position: 'relative'}}>
+        <div className="card mb-3 searchcard text-white" style={{ minHeight: '200px', maxWidth: '700px', position: 'relative' }}>
             <div className="row no-gutters">
                 <div className="col-md-4">
                     <img src={fileicon} className="card-img" alt="Card image" style={{ imageRendering: 'pixelated', maxHeight: '200px', padding: '1rem' }} />
@@ -30,7 +30,16 @@ const SearchResultCard = ({ result }) => {
             </div>
         </div>
     );
+};
 
+// Add PropTypes validation
+SearchResultCard.propTypes = {
+    result: PropTypes.shape({
+        id: PropTypes.string.isRequired,
+        title: PropTypes.string.isRequired,
+        initialText: PropTypes.string.isRequired,
+        // You can add more PropTypes validations for other properties if needed
+    }).isRequired,
 };
 
 export default SearchResultCard;

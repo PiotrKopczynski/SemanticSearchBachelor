@@ -1,23 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import PropTypes from 'prop-types';
 
 const Pagination = ({ currentPage, onPageChange, paginationDisabled, count, pageSize }) => {
     const [loading, setLoading] = useState(false);
     const [totalPages, setTotalPages] = useState(1);
 
-    useEffect(() => {
-        let totalPagesCount = 0;
-        if (count && pageSize) {
-            totalPagesCount = Math.ceil(count / pageSize);
-            setTotalPages(totalPagesCount);
-            if (currentPage > totalPagesCount) {
-                console.error("Current page is higher than possible (current, maxpage)", currentPage, totalPagesCount)
-                handlePageChange(1);
-            }
-        }
-        console.log("Total pages, total items, page size:", totalPagesCount, count, pageSize);
-    }, [count, pageSize]);
-
-    const handlePageChange = async (page) => {
+    const handlePageChange = useCallback(async (page) => {
         try {
             setLoading(true);
             await onPageChange(page);
@@ -27,7 +15,20 @@ const Pagination = ({ currentPage, onPageChange, paginationDisabled, count, page
         } finally {
             setLoading(false);
         }
-    };
+    }, [onPageChange]);
+
+    useEffect(() => {
+        let totalPagesCount = 0;
+        if (count && pageSize) {
+            totalPagesCount = Math.ceil(count / pageSize);
+            setTotalPages(totalPagesCount);
+            if (currentPage > totalPagesCount) {
+                console.error("Current page is higher than possible (current, maxpage)", currentPage, totalPagesCount);
+                handlePageChange(1);
+            }
+        }
+        console.log("Total pages, total items, page size:", totalPagesCount, count, pageSize);
+    }, [count, pageSize, currentPage, handlePageChange]);
 
     const renderPagePicker = () => {
         const pageNumbers = [];
@@ -119,6 +120,15 @@ const Pagination = ({ currentPage, onPageChange, paginationDisabled, count, page
             )}
         </div>
     );
+};
+
+// Prop Types validation
+Pagination.propTypes = {
+    currentPage: PropTypes.number.isRequired,
+    onPageChange: PropTypes.func.isRequired,
+    paginationDisabled: PropTypes.bool.isRequired,
+    count: PropTypes.number.isRequired,
+    pageSize: PropTypes.number.isRequired,
 };
 
 export default Pagination;

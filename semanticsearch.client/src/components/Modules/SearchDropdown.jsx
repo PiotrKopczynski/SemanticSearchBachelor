@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import PropTypes from 'prop-types'; // Import PropTypes
 import CustomField from '@modules/CustomField';
 import MetadataDropdown from '@modules/MetadataDropdown';
 
@@ -20,22 +21,22 @@ const SearchDropdown = ({ enabled, onChange }) => {
             ...updatedCriteria
         }));
         console.log(updatedCriteria);
-        onChange(updatedCriteria);    
+        onChange(updatedCriteria);
     };
 
     const handleCheckboxChange = (checkboxName, value) => {
         if (checkboxName === 'textDocOnly' && value) {
             handleSearchCriteriaChange({ imageDocOnly: false });
         } else if (checkboxName === 'imageDocOnly' && value) {
-            handleSearchCriteriaChange({textDocOnly: false });
+            handleSearchCriteriaChange({ textDocOnly: false });
         }
         handleSearchCriteriaChange({ [checkboxName]: value });
     };
 
     const handleTimeRangeChange = (value) => {
         if (value === '') {
-            handleSearchCriteriaChange({ fromDate: ''})
-            handleSearchCriteriaChange({ toDate: ''})
+            handleSearchCriteriaChange({ fromDate: '' })
+            handleSearchCriteriaChange({ toDate: '' })
         } else {
             const currentTime = new Date().toISOString(); // Get current time in ISO format
             value = parseInt(value);
@@ -76,6 +77,12 @@ const SearchDropdown = ({ enabled, onChange }) => {
             <MetadataDropdown label="documentTag" onChange={(value) => handleSearchCriteriaChange({ documentTags: value })} />
         </div>
     ) : null;
+};
+
+// Add PropTypes validation
+SearchDropdown.propTypes = {
+    enabled: PropTypes.bool.isRequired, // Prop validation for enabled, required boolean
+    onChange: PropTypes.func.isRequired, // Prop validation for onChange, required function
 };
 
 export default SearchDropdown;

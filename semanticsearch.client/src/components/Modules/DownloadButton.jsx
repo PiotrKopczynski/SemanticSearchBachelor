@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
 
 const DownloadButton = ({ data, mimeType, filename }) => {
     const [errorMessage, setErrorMessage] = useState('');
 
     const getFileExtension = (mimeType) => {
-
         try {
             switch (mimeType) {
                 case 'application/pdf':
@@ -20,14 +20,14 @@ const DownloadButton = ({ data, mimeType, filename }) => {
                 case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
                     return '.docx';
                 case 'application/octet-stream':
-                    return ".octet-stream"
+                    return ".octet-stream";
                 default:
                     return '';
             }
         } catch (error) {
             // Handle errors
             console.error("Error:", error);
-            setErrorMessage(`Failed to Determine fileType (${mimetype}):  ${error.message}`);
+            setErrorMessage(`Failed to Determine fileType (${mimeType}):  ${error.message}`);
         }
     };
 
@@ -62,13 +62,19 @@ const DownloadButton = ({ data, mimeType, filename }) => {
         }
     };
 
-
     return (
         <div>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             <button type="button" className="btn btn-light" onClick={handleDownload}>Download {filename} as {getFileExtension(mimeType)}</button>
         </div>
     );
+};
+
+// Prop Types validation
+DownloadButton.propTypes = {
+    data: PropTypes.instanceOf(Blob).isRequired,
+    mimeType: PropTypes.string.isRequired,
+    filename: PropTypes.string.isRequired
 };
 
 export default DownloadButton;

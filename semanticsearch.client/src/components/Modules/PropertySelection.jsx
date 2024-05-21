@@ -1,27 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import PropTypes from 'prop-types';
 import { getLabels, getTags } from '@api';
 import { useMsal } from "@azure/msal-react";
 
-const PropertySelection = ({ label, value, onChange }) => {
+const PropertySelection = ({ onChange }) => {
     const [labels, setLabels] = useState([]);
     const [selectedLabel, setSelectedLabel] = useState('');
     const [tagValues, setTagValues] = useState([]);
     const [selectedTagValue, setSelectedTagValue] = useState('');
-    const [selectedTagName, setSelectedTagName] = useState('');
     const { accounts, instance } = useMsal();
 
-    useEffect(() => {
-        fetchLabels();
-    }, []);
-
-    const fetchLabels = async () => {
+    const fetchLabels = useCallback(async () => {
         try {
             const labelsData = await getLabels(accounts, instance);
             setLabels(labelsData);
         } catch (error) {
             console.error('Error fetching labels:', error);
         }
-    };
+    }, [accounts, instance]);
+
+    useEffect(() => {
+        fetchLabels();
+    }, [fetchLabels]);
 
     const handleLabelChange = async (label) => {
         setSelectedLabel(label);
@@ -39,7 +39,6 @@ const PropertySelection = ({ label, value, onChange }) => {
         console.log("Selected tag id:", id);
         console.log("Selected tag name:", name);
         setSelectedTagValue(id);
-        setSelectedTagName(name);
         onChange(selectedLabel, id); // Pass ID instead of name
     };
 
@@ -71,6 +70,11 @@ const PropertySelection = ({ label, value, onChange }) => {
             )}
         </div>
     );
+};
+
+// Prop Types validation
+PropertySelection.propTypes = {
+    onChange: PropTypes.func.isRequired,
 };
 
 export default PropertySelection;

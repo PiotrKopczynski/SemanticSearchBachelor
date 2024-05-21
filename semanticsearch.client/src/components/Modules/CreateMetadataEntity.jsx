@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { getLabels, createMetadataEntity } from '@api';
 import { useMsal } from "@azure/msal-react";
 
@@ -10,18 +10,18 @@ const CreateMetadataEntity = () => {
     const { accounts, instance } = useMsal();
 
     useEffect(() => {
-        fetchLabels();
-    }, []);
+        const fetchLabels = async () => {
+            try {
+                const labelsData = await getLabels(accounts, instance);
+                setLabels(labelsData);
+            } catch (error) {
+                setErrorMessage(`Error fetching labels: ${error.message}`);
+                console.error('Error fetching labels:', error);
+            }
+        };
 
-    const fetchLabels = async () => {
-        try {
-            const labelsData = await getLabels(accounts, instance);
-            setLabels(labelsData);
-        } catch (error) {
-            setErrorMessage(`Error fetching labels: ${error.message}`);
-            console.error('Error fetching labels:', error);
-        }
-    };
+        fetchLabels();
+    }, [accounts, instance]);
 
     const handleLabelChange = (e) => {
         setSelectedLabel(e.target.value);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { searchDocuments } from '@api';
 import SearchResultCard from '@modules/SearchResultCard';
@@ -15,117 +15,102 @@ const SearchResultPage = () => {
     const [currentPage, setCurrentPage] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         const pageParam = params.get('page');
-        console.log(pageParam, "Page param");
         return pageParam ? parseInt(pageParam) : 1;
     });
     const [paginationDisabled, setPaginationDisabled] = useState(false);
     const location = useLocation();
     const query = new URLSearchParams(location.search).get('query');
-    const [pageSize, setPageSize] = useState(10);
+    const pageSize = 10;
     const [searchCriteria, setSearchCriteria] = useState([]);
-    const [lastSearch, setLastsearch] = useState(null);
+    const [lastSearch, setLastSearch] = useState(null);
     const [searchCount, setSearchCount] = useState(0);
     const { accounts, instance, inProgress } = useMsal();
 
     useEffect(() => {
-        if (inProgress === "none") { // Check here whether a change to the msal instance is in progress
-            if (query != null) {
-                handleSearch(query);
-            }
-        }
-    }, [location, inProgress]);
-
-    if (inProgress !== "none") {
-        // The authentication process is in progress
-        return <div>Loading...</div>;
-    }
-
-    const handleSearch = async (searchTerm) => {
-        try {
-            setSearchCount(0);
-            setErrorMessage("");
-            setSearchResults([]);
-            setLoading(true);
-            setPaginationDisabled(false);
-
-            // Call the searchDocuments function from API
-            console.log("About to search with:" ,searchCriteria);
-            const data = await searchDocuments(searchTerm, searchCriteria, accounts, instance, currentPage);
-            setLastsearch({ searchTerm: searchTerm, searchCriteria: searchCriteria });
-
-
-            if (data != null && data.documentList != null) {
-                if (data.documentList.length < pageSize) {
-                    setPaginationDisabled(true);
-                }
-                setSearchResults(data.documentList);
-                setSearchCount(data.searchResultCount);
-            } else {
-                setPaginationDisabled(true);
-                setSearchResults([]);
+        const handleSearch = async (searchTerm) => {
+            try {
                 setSearchCount(0);
-            }
-        } catch (error) {
-            setErrorMessage(`Error: ${error}`);
-            console.error(error);
-        } finally {
-            setLoading(false);
-        }
-    };
+                setErrorMessage("");
+                setSearchResults([]);
+                setLoading(true);
+                setPaginationDisabled(false);
+                setCurrentPage(1);
 
-    const handleSearchCriteriaChange = (updatedCriteria) => {
-        setSearchCriteria(prevState => {
-            // Check if the updatedCriteria already exists in the array
-            const index = prevState.findIndex(criteria =>
-                JSON.stringify(criteria) === JSON.stringify(updatedCriteria)
-            );
+                const response = await searchDocuments(searchTerm, searchCriteria, accounts, instance, 1);
+                if (response.status !== 200) {
+                    throw new Error(`Error: Received status code ${response.status}`);
+                }
+                const data = response.data;
+                setLastSearch({ searchTerm: searchTerm, searchCriteria: searchCriteria });
 
-            // If the updatedCriteria already exists, remove it from the array
-            if (index !== -1) {
-                return prevState.filter((_, i) => i !== index);
-            } else {
-                // If the updatedCriteria does not exist, add it to the array
-
-                // Define the keys that should be considered for uniqueness
-                const uniqueKeys = ['imageDocOnly', 'textDocOnly', 'fromDate', 'toDate', 'isDepreciated'];
-
-                // Filter out existing criteria that have the same keys as updatedCriteria
-                const filteredState = prevState.filter(criteria => {
-                    for (const key of uniqueKeys) {
-                        if (updatedCriteria.hasOwnProperty(key) && criteria.hasOwnProperty(key)) {
-                            return false; // Remove duplicates if the same key exists
-                        }
+                if (data != null && data.documentList != null) {
+                    if (data.documentList.length < pageSize) {
+                        setPaginationDisabled(true);
                     }
-                    return true; // Keep criteria that do not have the same keys
-                });
-
-                return [...filteredState, updatedCriteria];
+                    setSearchResults(data.documentList);
+                    setSearchCount(data.searchResultCount);
+                } else {
+                    setPaginationDisabled(true);
+                    setSearchResults([]);
+                    setSearchCount(0);
+                }
+            } catch (error) {
+                setErrorMessage(`Error: ${error}`);
+                console.error(error);
+            } finally {
+                setLoading(false);
             }
-        });
-    };
+        };
 
-
+        if (inProgress === "none" && query != null) {
+            handleSearch(query);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location, inProgress, query, currentPage, accounts, instance, pageSize]); // Removed searchCriteria from the dependencies
 
 
     const handlePageChange = async (page) => {
-
         try {
-            // Call searchDocuments to fetch new results for the given page
-            const newResults = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, accounts, instance, page);
-            setCurrentPage(page);
+            const response = await searchDocuments(lastSearch.searchTerm, lastSearch.searchCriteria, accounts, instance, page);
 
-            // Update searchResults state by appending newResults
+            if (response.status !== 200) {
+                throw new Error(`Error: Received status code ${response.status}`);
+            }
+            const newResults = response.data;
+
+            setCurrentPage(page);
             setSearchResults(newResults.documentList);
             const url = new URL(window.location.href);
             url.searchParams.set('page', page);
             window.history.pushState({ path: url.href }, '', url.href);
         } catch (error) {
-            // Handle errors here
             console.error('Error fetching search results:', error);
             setErrorMessage(`Error changing page: ${error}`);
         }
     };
 
+    const handleSearchCriteriaChange = (updatedCriteria) => {
+        setSearchCriteria(prevState => {
+            const index = prevState.findIndex(criteria =>
+                JSON.stringify(criteria) === JSON.stringify(updatedCriteria)
+            );
+
+            if (index !== -1) {
+                return prevState.filter((_, i) => i !== index);
+            } else {
+                const uniqueKeys = ['imageDocOnly', 'textDocOnly', 'fromDate', 'toDate', 'isDepreciated'];
+                const filteredState = prevState.filter(criteria => {
+                    for (const key of uniqueKeys) {
+                        if (Object.prototype.hasOwnProperty.call(updatedCriteria, key) && Object.prototype.hasOwnProperty.call(criteria, key)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+                return [...filteredState, updatedCriteria];
+            }
+        });
+    };
 
     return (
         <div style={{ display: 'grid', gridTemplateColumns: '25% 1fr 25%', textAlign: 'left', paddingTop: '60px', gap: '20px' }}>
@@ -137,7 +122,7 @@ const SearchResultPage = () => {
                 <SearchBar defaultSearchTerm={query} />
                 <br></br>
                 {!loading && (
-                    <h1>{searchCount === 1 ? '1 Result' : `${searchCount}${paginationDisabled ? '' : ''} Results`} for search "{query}"</h1>
+                    <h1>{searchCount === 1 ? '1 Result' : `${searchCount}${paginationDisabled ? '' : ''} Results`} for search &ldquo;{query}&rdquo;</h1>
                 )}
                 {loading && (
                     <div>

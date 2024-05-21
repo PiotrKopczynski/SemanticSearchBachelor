@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { uploadDocument } from '@api';
 import PropertySelection from '@modules/PropertySelection';
 import { useNavigate } from 'react-router-dom';

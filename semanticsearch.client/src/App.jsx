@@ -1,7 +1,6 @@
 import './App.css';
-import React from 'react';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
-import { MsalProvider, MsalAuthenticationTemplate } from '@azure/msal-react';
+import { MsalProvider } from '@azure/msal-react';
 import NavBar from '@modules/NavBar';
 import SplashPage from '@pages/SplashPage';
 import UploadPage from '@pages/UploadPage';

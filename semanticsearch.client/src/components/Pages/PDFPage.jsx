@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import DownloadButton from '@modules/DownloadButton';
 import { generatePDF } from '@api';
 import { useMsal } from "@azure/msal-react";
@@ -32,7 +32,8 @@ const PDFViewer = () => {
 
             fetchPDF();
         }
-    }, [id, inProgress]);
+    }, [id, inProgress, accounts, instance]);
+
 
     if (inProgress !== "none") {
         // The authentication process is in progress

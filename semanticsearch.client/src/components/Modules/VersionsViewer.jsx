@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types'; // Import PropTypes
 import { versionSearch } from '@api';
-import { useParams, useNavigate } from 'react-router-dom';
 import SearchResultCard from '@modules/SearchResultCard';
 import { useMsal } from "@azure/msal-react";
 
 const VersionViewer = ({ enabled, versionId, handleCancel }) => {
-    const navigate = useNavigate();
     const [versionData, setVersionData] = useState([]);
     const [errorMessage, setErrorMessage] = useState('');
     const { accounts, instance, inProgress } = useMsal();
@@ -16,9 +15,9 @@ const VersionViewer = ({ enabled, versionId, handleCancel }) => {
                 if (inProgress === "none") {
                     const data = await versionSearch(versionId, accounts, instance);
                     setVersionData(data.documentList);
-                };
+                }
             } catch (error) {
-                console.error('Error Finding Versions:', error.mesage);
+                console.error('Error Finding Versions:', error.message); // Corrected typo: error.message
                 setErrorMessage(`Failed to Find Versions: ${error.message}`);
             }
         };
@@ -26,7 +25,7 @@ const VersionViewer = ({ enabled, versionId, handleCancel }) => {
             console.log("handling Version")
             handleVersions(); // Call handleVersions if the module is enabled
         }
-    }, [enabled, inProgress]); // Dependency array with enabled and versionId
+    }, [enabled, inProgress, accounts, instance, versionId]); // Include missing dependencies
 
     return (
         <div className="delete-card-overlay">
@@ -47,6 +46,13 @@ const VersionViewer = ({ enabled, versionId, handleCancel }) => {
             </div>
         </div>
     );
+};
+
+// PropTypes validation for props
+VersionViewer.propTypes = {
+    enabled: PropTypes.bool.isRequired,
+    versionId: PropTypes.string.isRequired,
+    handleCancel: PropTypes.func.isRequired,
 };
 
 export default VersionViewer;

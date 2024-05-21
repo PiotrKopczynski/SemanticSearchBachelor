@@ -1,4 +1,4 @@
-import React from 'react';
+import PropTypes from 'prop-types';
 
 const CustomField = ({ label, type, value, onChange }) => {
     const handleChange = (event) => {
@@ -36,7 +36,7 @@ const CustomField = ({ label, type, value, onChange }) => {
                     <input
                         type="checkbox"
                         checked={value}
-                        onChange={handleChange}
+                        onChange={() => { }}
                         style={{ marginRight: '5px' }}
                     />
                     <label style={{ textTransform: 'capitalize' }}>
@@ -46,6 +46,16 @@ const CustomField = ({ label, type, value, onChange }) => {
             ) : null}
         </div>
     );
+};
+
+CustomField.propTypes = {
+    label: PropTypes.string.isRequired,
+    type: PropTypes.oneOf(['input', 'checkbox']).isRequired,
+    value: PropTypes.oneOfType([
+        PropTypes.string,
+        PropTypes.bool,
+    ]).isRequired,
+    onChange: PropTypes.func.isRequired,
 };
 
 export default CustomField;

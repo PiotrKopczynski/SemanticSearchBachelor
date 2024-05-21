@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import PropTypes from 'prop-types';
+import { useState } from 'react';
 import { deleteDocument, deleteAllDocumentsofVersion } from '@api';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useMsal } from "@azure/msal-react";
 
 const DeleteCard = ({ onCancel, versionId, prevId, currId, nextId, ownerId }) => {
@@ -57,6 +58,15 @@ const DeleteCard = ({ onCancel, versionId, prevId, currId, nextId, ownerId }) =>
             </div>
         </div>
     );
+};
+
+DeleteCard.propTypes = {
+    onCancel: PropTypes.func.isRequired,
+    versionId: PropTypes.string.isRequired,
+    prevId: PropTypes.string.isRequired,
+    currId: PropTypes.string.isRequired,
+    nextId: PropTypes.string.isRequired,
+    ownerId: PropTypes.string.isRequired,
 };
 
 export default DeleteCard;

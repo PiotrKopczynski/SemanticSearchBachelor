@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import { useState } from 'react';
+import PropTypes from 'prop-types';
 import CustomField from '@modules/CustomField';
 import { getTags } from '@api';
 import { useMsal } from "@azure/msal-react";
@@ -19,8 +20,7 @@ const MetadataDropdown = ({ label, onChange }) => {
                     setTags(data);
                     setTagsFetched(true);
                 }
-            }
-            else {
+            } else {
                 setEnabled(false);
             }
             console.log(`Dropdown ${label} is ${!enabled ? 'enabled' : 'disabled'}`);
@@ -66,6 +66,12 @@ const MetadataDropdown = ({ label, onChange }) => {
             </div>
         </div>
     );
+};
+
+// Prop Types validation
+MetadataDropdown.propTypes = {
+    label: PropTypes.string.isRequired,
+    onChange: PropTypes.func.isRequired,
 };
 
 export default MetadataDropdown;

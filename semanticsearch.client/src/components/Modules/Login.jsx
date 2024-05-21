@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useMsal } from "@azure/msal-react";
 
 const Login = () => {
@@ -43,18 +43,14 @@ const Login = () => {
     return (
         <div>
             {accounts.length > 0 ? ( // Show different options based on user authentication
-                    <>
-                        <select className="custom-select" onChange={handleSelectChange}>
-                            <option value="">{userName ? `Hello, ${userName}` : 'Select an action'}</option>
-                            <option value="logout">Logout</option>
-                            <option value="manageAccount">Manage Account</option>
-                        </select>
-                    </>
-                ) : (
-                    <li>
-                        <button onClick={() => instance.loginRedirect()}>Login</button>
-                    </li>
-                )}
+                <select className="custom-select" onChange={handleSelectChange}>
+                    <option value="">{userName ? `Hello, ${userName}` : 'Select an action'}</option>
+                    <option value="logout">Logout</option>
+                    <option value="manageAccount">Manage Account</option>
+                </select>
+            ) : (
+                <button onClick={() => instance.loginRedirect()}>Login</button>
+            )}
         </div>
     );
 };

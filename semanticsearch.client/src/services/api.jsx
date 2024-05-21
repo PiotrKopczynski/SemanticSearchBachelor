@@ -40,6 +40,7 @@ const apiCallWithToken = async (apiCall, account, instance) => {
             // and no active account has been set. Redirect the user to the login.
             instance.loginRedirect();
         }
+        handleError(error)
     }
 };
 
@@ -48,9 +49,6 @@ const handleError = (error) => {
     if (error.response && error.response.data) {
         console.error('API Error:', error.response.data || error.message);
         throw error.response.data;
-    } else if (error.response && error.response.data && error.response.data.message) {
-        console.error('API Error:', error.response.data.message || error.message);
-        throw error.response.data.message;
     } else if (error.request) {
         console.error('Network Error:', error.request);
         throw 'Network Error: Unable to connect to the server';
@@ -112,7 +110,7 @@ export const uploadDocument = async (accounts, instance, documentFile, title, ed
             let parentindex = 0;
 
             // Append Edges
-            edges.forEach((edge, index) => {
+            edges.forEach((edge) => {
                 if (edge.label.toLowerCase().includes('tag')) {
                     formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildLabel`, edge.label);
                     formData.append(`uploadDocumentDTO.childEdges[${childindex}].ChildId`, edge.value);
@@ -169,6 +167,8 @@ export const updateDocument = async (newTitle, newFileData, oldData, accounts, i
                         title: newTitle
                     };
                     const response = await axiosInstance.patch(url, body);
+                    // Use the response if needed
+                    console.log('Metadata entity updated:', response.data);
                 }
                 if (edges && edges.length > 0) {
                     edges.forEach(async (edge) => {
@@ -269,7 +269,7 @@ const transformData = (oldData, newTitle, formData, edges) => {
     }
 
     // Now add the additional edges
-    edges.forEach((edge, index) => {
+    edges.forEach((edge) => {
         console.log(edge);
         if (edge.label.toLowerCase().includes('tag')) {
             formData.append(`updateDocumentDTO.childEdges[${childindex}].ChildLabel`, edge.label);
@@ -350,14 +350,8 @@ export const searchDocuments = async (searchString, searchCriteria, accounts, in
             console.log("Searched with this:", requestBody);
             const response = await axiosInstance.post(url, requestBody);
 
-            // Check if the response status is 200
-            if (response.status !== 200) {
-                // Handle non-successful response status here
-                throw new Error(response.status);
-            }
-
             // Return the response data
-            return response.data;
+            return response;
         }, accounts[0], instance);
     } catch (error) {
         handleError(error)
@@ -403,24 +397,27 @@ const convertSearchCriteria = (criteriaArray) => {
     criteriaArray.forEach(criteria => {
         for (const key in criteria) {
             switch (key) {
-                case 'locations':
+                case 'locations': {
                     const locations = Array.isArray(criteria.locations) ? criteria.locations : [criteria.locations];
                     locations.forEach(location => {
                         requestBody.relatedVertices.push({ label: 'location', id: location });
                     });
                     break;
-                case 'businesses':
+                }
+                case 'businesses': {
                     const businesses = Array.isArray(criteria.businesses) ? criteria.businesses : [criteria.businesses];
                     businesses.forEach(business => {
                         requestBody.relatedVertices.push({ label: 'business', id: business });
                     });
                     break;
-                case 'documentTags':
+                }
+                case 'documentTags': {
                     const documentTags = Array.isArray(criteria.documentTags) ? criteria.documentTags : [criteria.documentTags];
                     documentTags.forEach(tag => {
                         requestBody.tagIds.push(tag);
                     });
                     break;
+                }
                 case 'imageDocOnly':
                     if (requestBody.documentPropertyFilters.isTextDocument === undefined) {
                         if (criteria.imageDocOnly) { requestBody.documentPropertyFilters.isTextDocument = false }

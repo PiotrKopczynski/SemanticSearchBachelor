@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getDocument, updateDocument } from '@api';
 import DeleteCard from '@modules/DeleteCard';
 import PreviewContent from '@modules/PreviewContent';
@@ -18,34 +18,31 @@ const EditPage = () => {
     const [newTitle, setNewTitle] = useState('');
     const [edges, setEdges] = useState([]);
     const { accounts, instance, inProgress } = useMsal();
+    const shouldFetchDocument = useRef(true);
 
     useEffect(() => {
-        if (!documentData || inProgress === "none") {
-            const fetchDocument = async () => {
-                try {
-                    let data;
-                    const storedData = JSON.parse(localStorage.getItem('documentData'));
-                    if (storedData && storedData.documentProperties.id === id) {
-                        data = storedData;
-                    } else {
-                        data = await getDocument(id, accounts, instance);
-                    }
-                    setDocumentData(data);
-                    setTitle(data.documentProperties.title);
-                } catch (error) {
-                    console.error('Error fetching document:', error);
-                    setErrorMessage(`Failed to get document with id '${id}': ${error}`);
+        const fetchDocument = async () => {
+            try {
+                let data;
+                const storedData = JSON.parse(localStorage.getItem('documentData'));
+                if (storedData && storedData.documentProperties.id === id) {
+                    data = storedData;
+                } else {
+                    data = await getDocument(id, accounts, instance);
                 }
-            };
-            fetchDocument();
-            // Extract and set edges from oldData
-        } else {
-            if (!documentData.documentProperties) {
-                // Update the state based on existing documentData
-                setTitle(documentData.documentProperties.title);
+                setDocumentData(data);
+                setTitle(data.documentProperties.title);
+            } catch (error) {
+                console.error('Error fetching document:', error);
+                setErrorMessage(`Failed to get document with id '${id}': ${error}`);
             }
+        };
+
+        if (shouldFetchDocument.current && inProgress === "none") {
+            fetchDocument();
+            shouldFetchDocument.current = false; // Set to false after initial fetch
         }
-    }, [id, inProgress]);
+    }, [id, inProgress, accounts, instance]);
 
     const onTableDelete = async () => {
         try {

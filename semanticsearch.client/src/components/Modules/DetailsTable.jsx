@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { getDocument } from '@api';
-import { useParams, useNavigate } from 'react-router-dom';
+import React from 'react';
+import PropTypes from 'prop-types';
 
 const DetailsTable = ({ documentData }) => {
-
     return (
         <table className="details-table">
             <tbody>
@@ -64,6 +62,31 @@ const DetailsTable = ({ documentData }) => {
             </tbody>
         </table>
     );
+};
+
+// Prop Types validation
+DetailsTable.propTypes = {
+    documentData: PropTypes.shape({
+        documentProperties: PropTypes.object.isRequired,
+        documentRelations: PropTypes.arrayOf(
+            PropTypes.shape({
+                ChildEdgesProperties: PropTypes.arrayOf(
+                    PropTypes.shape({
+                        label: PropTypes.string,
+                        id: PropTypes.string,
+                        name: PropTypes.string
+                    })
+                ),
+                ParentEdgesProperties: PropTypes.arrayOf(
+                    PropTypes.shape({
+                        label: PropTypes.string,
+                        id: PropTypes.string,
+                        name: PropTypes.string
+                    })
+                )
+            })
+        )
+    }).isRequired
 };
 
 export default DetailsTable;

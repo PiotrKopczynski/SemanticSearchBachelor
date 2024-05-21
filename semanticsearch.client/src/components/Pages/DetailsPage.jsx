@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getDocument } from '@api';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import PreviewContent from '@modules/PreviewContent';
 import { useMsal } from "@azure/msal-react";
 import DetailsTable from '@modules/DetailsTable';
@@ -23,7 +23,7 @@ const DetailsPage = () => {
                     setDocumentData(data);
                     localStorage.setItem('documentData', JSON.stringify(data));
                     setTitle(data.documentProperties.title)
-                };
+                }
             } catch (error) {
                 console.error('Error fetching document:', error);
                 setErrorMessage(`This Document does not exist: ${error}`);
@@ -32,7 +32,7 @@ const DetailsPage = () => {
 
         // Fetch document data only if not available
         fetchDocument();
-    }, [id, inProgress]);
+    }, [id, inProgress, accounts, instance]); // Include accounts and instance in the dependency array
 
     const handleEditClick = () => {
         navigate(`/Edit?id=${encodeURIComponent(id)}`);

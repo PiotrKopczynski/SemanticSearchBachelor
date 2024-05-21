@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
+import PropTypes from 'prop-types';
 import { removeEdge } from '@api';
 import { useMsal } from "@azure/msal-react";
 
-
-const EditTable = ({ documentData, onDelete}) => {
+const EditTable = ({ documentData, onDelete }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const { accounts, instance } = useMsal();
-
 
     const handleDeleteClick = async (fromLabel, fromId, toLabel, toId) => {
         setIsDeleting(true);
@@ -97,6 +96,32 @@ const EditTable = ({ documentData, onDelete}) => {
             </tbody>
         </table>
     );
+};
+
+// Prop Types validation
+EditTable.propTypes = {
+    documentData: PropTypes.shape({
+        documentProperties: PropTypes.object.isRequired,
+        documentRelations: PropTypes.arrayOf(
+            PropTypes.shape({
+                ChildEdgesProperties: PropTypes.arrayOf(
+                    PropTypes.shape({
+                        label: PropTypes.string.isRequired,
+                        id: PropTypes.string.isRequired,
+                        name: PropTypes.string.isRequired,
+                    })
+                ),
+                ParentEdgesProperties: PropTypes.arrayOf(
+                    PropTypes.shape({
+                        label: PropTypes.string.isRequired,
+                        id: PropTypes.string.isRequired,
+                        name: PropTypes.string.isRequired,
+                    })
+                ),
+            })
+        ),
+    }).isRequired,
+    onDelete: PropTypes.func.isRequired,
 };
 
 export default EditTable;

@@ -1,18 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import { getDocumentFile } from '@api';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import DownloadButton from '@modules/DownloadButton';
 import { useMsal } from "@azure/msal-react";
 
 const PreviewContent = ({ id, title }) => {
     const navigate = useNavigate();
-    const [fileSrcs, setfileSrcs] = useState(null);
+    const [fileSrcs, setFileSrcs] = useState(null);
     const [contentType, setContentType] = useState(null);
     const [errorMessage, setErrorMessage] = useState('');
     const [previewContent, setPreviewContent] = useState('');
     const [fullContent, setFullContent] = useState('');
     const [previewImage, setPreviewImage] = useState(null);
-    const [isTruncated, setIsTruncated] = useState(false); // Add isTruncated state
+    const [isTruncated, setIsTruncated] = useState(false);
     const { accounts, instance } = useMsal();
 
     useEffect(() => {
@@ -20,7 +21,7 @@ const PreviewContent = ({ id, title }) => {
             try {
                 // Fetch the document file data using getDocumentFile function
                 const { blob, contentType } = await getDocumentFile(id, accounts, instance);
-                setfileSrcs(blob);
+                setFileSrcs(blob);
                 setContentType(contentType);
 
                 // Check if it's a text document based on the content type
@@ -43,15 +44,13 @@ const PreviewContent = ({ id, title }) => {
         };
 
         fetchDocument();
-    }, [id]);
+    }, [id, accounts, instance]);
 
     const handleShowMore = () => {
-        // Set preview content to full content
         if (isTruncated) {
             setPreviewContent(fullContent);
             setIsTruncated(false);
-        }
-        else {
+        } else {
             setPreviewContent(truncateText(fullContent, 20, 1000));
             setIsTruncated(true);
         }
@@ -73,7 +72,6 @@ const PreviewContent = ({ id, title }) => {
 
     const handlePDFButtonClick = async () => {
         try {
-            // Navigate to the PDF page for the specified id.
             navigate(`/PDFPage?id=${encodeURIComponent(id)}&title=${encodeURIComponent(title)}`);
         } catch (error) {
             console.error("Error:", error);
@@ -87,23 +85,37 @@ const PreviewContent = ({ id, title }) => {
 
             <div>
                 <h3>Preview:</h3>
-                {previewContent && <div>
-                    <pre>{previewContent}</pre>
-                    {isTruncated ? <pre>...</pre>: ""}
-                    <button onClick={handleShowMore}>Show {isTruncated ? "more" : "less"} </button>
-                </div>}
+                {previewContent && (
+                    <div>
+                        <pre>{previewContent}</pre>
+                        {isTruncated && <pre>...</pre>}
+                        <button onClick={handleShowMore}>
+                            Show {isTruncated ? "more" : "less"}
+                        </button>
+                    </div>
+                )}
                 {previewImage && (
-                    <>
-                        <img src={previewImage} alt="Preview is missing" style={{ maxWidth: '100%', border: '1px solid black' }} />
-                    </>
+                    <img src={previewImage} alt="Preview is missing" style={{ maxWidth: '100%', border: '1px solid black' }} />
                 )}
                 <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
-                    <button type="button" className="btn btn-secondary" onClick={handlePDFButtonClick}>View PDF</button>
-                    <DownloadButton data={fileSrcs} mimeType={contentType} filename={title} />
+                    <button type="button" className="btn btn-secondary" onClick={handlePDFButtonClick}>
+                        View PDF
+                    </button>
+                    {fileSrcs && contentType ? (
+                        <DownloadButton data={fileSrcs} mimeType={contentType} filename={title} />
+                    ) : (
+                        <p>No download available</p>
+                    )}
                 </div>
             </div>
         </div>
     );
+};
+
+// Prop Types validation
+PreviewContent.propTypes = {
+    id: PropTypes.string.isRequired,
+    title: PropTypes.string.isRequired,
 };
 
 export default PreviewContent;
