@@ -2,7 +2,7 @@ import { PublicClientApplication, LogLevel } from "@azure/msal-browser";
 
 //const tenantId = import.meta.env.VITE_TENANTID;
 //const clientId = import.meta.env.VITE_CLIENTID;
-const redirectUri = "https://bachelor-group-7-semantic-search.azurewebsites.net/";
+const redirectUri = "https://bachelor-gr7-semantic-search.azurewebsites.net/";
 
 const msalConfig = {
     auth: {
