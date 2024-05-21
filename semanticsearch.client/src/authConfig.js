@@ -1,11 +1,15 @@
 import { PublicClientApplication, LogLevel } from "@azure/msal-browser";
 
+const tenantId = import.meta.env.VITE_TENANTID;
+const clientId = import.meta.env.VITE_CLIENTID;
+const redirectUri = import.meta.env.VITE_REDIRECTURI;
+
 const msalConfig = {
     auth: {
-        clientId: import.meta.env.VITE_CLIENTID,
-        authority: "https://login.microsoftonline.com/" + import.meta.env.VITE_TENANTID,
-        redirectUri: 'https://localhost:5173',
-        postLogoutRedirectUri: 'https://localhost:5173',
+        client_id: clientId,
+        authority: "https://login.microsoftonline.com/" + tenantId,
+        redirectUri: redirectUri,
+        postLogoutRedirectUri: redirectUri,
     },
     cache: {
         cacheLocation: "sessionStorage",
