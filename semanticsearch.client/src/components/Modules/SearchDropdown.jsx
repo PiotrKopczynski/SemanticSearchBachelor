@@ -63,7 +63,7 @@ const SearchDropdown = ({ enabled, onChange }) => {
     return enabled ? (
         <div className="metacard">
             <h4>Tools</h4>
-            <CustomField label="Document Title:" type="input" value={searchCriteria.title} onChange={(value) => handleSearchCriteriaChange({ title: value })} />
+            <CustomField label="Document Title:" type="input" value={searchCriteria.title} onChange={(value) => handleSearchCriteriaChange({ title: value !== '' ? value : '' })} />
             <div
                 style={{ backgroundColor: searchCriteria.fromDate ? 'rgba(0, 0, 255, 0.2)' : 'transparent', padding: '5px', borderRadius: '5px', width: '100%', display: 'flex' }}
             >

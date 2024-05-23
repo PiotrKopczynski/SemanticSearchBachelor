@@ -103,7 +103,7 @@ const SearchResultPage = () => {
             if (index !== -1) {
                 return prevState.filter((_, i) => i !== index);
             } else {
-                const uniqueKeys = ['imageDocOnly', 'textDocOnly', 'fromDate', 'toDate', 'isDepreciated'];
+                const uniqueKeys = ['imageDocOnly', 'textDocOnly', 'fromDate', 'toDate', 'isDepreciated', 'title'];
                 const filteredState = prevState.filter(criteria => {
                     for (const key of uniqueKeys) {
                         if (Object.prototype.hasOwnProperty.call(updatedCriteria, key) && Object.prototype.hasOwnProperty.call(criteria, key)) {
