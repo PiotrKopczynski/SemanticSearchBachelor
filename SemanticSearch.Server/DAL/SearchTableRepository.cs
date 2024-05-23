@@ -1,5 +1,6 @@
 ﻿using Elasticsearch.Net;
 using Nest;
+using Newtonsoft.Json;
 using SemanticSearch.Server.Models;
 using DeleteResponse = Nest.DeleteResponse;
 using OpType = Elasticsearch.Net.OpType;
@@ -70,9 +71,26 @@ namespace SemanticSearch.Server.DAL
             // Add the filter on ids if idList is not null or empty
             string idFilter = (idList != null && idList.Count>0) ? $",\"filter\": {{\"ids\": {{\"values\": [{string.Join(", ", idList.Select(id => $"\"{id}\""))}]}}}}" : "";
 
+            PostData query;
             // Build the query
-            PostData query = PostData.String($@"
-            {{
+            if (idList != null && idList.Count > 0 && string.IsNullOrEmpty(searchString))
+            {
+                query = PostData.String($@"
+                {{
+                    ""query"": {{
+                        ""ids"": {{
+                            ""values"": {JsonConvert.SerializeObject(idList)}
+                        }}
+                    }},
+                    ""from"": {(pageNumber - 1) * pageSize},
+                    ""size"": {pageSize}
+                }}
+                ");
+            }
+            else
+            {
+                query = PostData.String($@"
+                {{
                 ""knn"": {{
                     ""field"": ""ml.inference.text_embedding.predicted_value"",
                     ""query_vector_builder"": {{
@@ -83,13 +101,14 @@ namespace SemanticSearch.Server.DAL
                     }},
                     ""k"": 30,
                     ""num_candidates"": 100
-            {idFilter}
-                }},
-                ""min_score"": 0.91,
-                ""from"": {(pageNumber - 1) * pageSize},
-                ""size"": {pageSize}
-            }}
-            ");
+                {idFilter}
+                    }},
+                    ""min_score"": 0.91,
+                    ""from"": {(pageNumber - 1) * pageSize},
+                    ""size"": {pageSize}
+                 }}
+                 ");
+            }            
             
             // Execute the search query
             return await _elasticClient.LowLevel.SearchAsync<StringResponse>(_indexName, query);
