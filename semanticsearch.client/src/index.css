@@ -69,29 +69,33 @@ nav {
         }
 
 /* Styles for smaller screens */
-@media (max-width: 768px) {
+@media (max-width: 900px) {
     nav {
         position: static; /* Change position to static on mobile */
     }
-    nav ul {
-        flex-direction: column;
-        align-items: flex-start;
-    }
 
-        nav ul li {
-            margin: 10px 0;
+        nav ul {
+            flex-direction: column;
+            align-items: flex-start;
         }
 
-    nav img {
-        margin-bottom: 10px;
-    }
-    nav ul li button {
-        width: 100%; /* Ensure button takes full width in vertical layout */
-        text-align: left;
-    }
-    nav ul li:last-child {
-        margin-left: 0;
-    }
+            nav ul li {
+                margin: 10px 0;
+            }
+
+        nav img {
+            margin-bottom: 10px;
+        }
+
+        nav ul li button {
+            width: 100%; /* Ensure button takes full width in vertical layout */
+            text-align: left;
+        }
+
+        nav ul li:last-child {
+            margin-left: 0;
+        }
+
     .d-md-block {
         display: none !important; /* Hide on mobile */
     }
@@ -261,13 +265,14 @@ nav ul li button {
 }
 
 /* Styles for smaller screens */
-@media (max-width: 768px) {
+@media (max-width: 900px) {
     .search-grid {
-        grid-template-columns: 1fr; /* Change to single column */
+        flex-direction: column; /* Change to column layout for smaller screens */
     }
 
     .search-grid-item {
         padding: 10px 0; /* Adjust padding for vertical layout */
+        min-width: 100%;
     }
 
         .search-grid-item img {

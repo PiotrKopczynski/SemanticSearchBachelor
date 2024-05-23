@@ -118,11 +118,11 @@ const SearchResultPage = () => {
     };
 
     return (
-        <div className="search-grid">
-            <div className="search-grid-item">
+        <div className="search-grid" style = {{ display: 'flex' }} >
+            <div className="search-grid-item" style={{ minWidth: '300px', flex: 1 }}>
                 <SearchDropdown enabled={true} onChange={handleSearchCriteriaChange} />
             </div>
-            <div className="search-grid-item">
+            <div className="search-grid-item"style={{ minWidth: '500px', flex: 2 }} >
                 <h2>Search</h2>
                 <SearchBar defaultSearchTerm={query} />
                 <br></br>
@@ -146,7 +146,7 @@ const SearchResultPage = () => {
                     <Pagination currentPage={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} count={searchCount} pageSize={pageSize} />
                 )}
             </div>
-            <div className="search-grid-item">
+            <div className="search-grid-item" style={{ flex: '1' }}>
                 {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             </div>
         </div>
