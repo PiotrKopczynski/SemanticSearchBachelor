@@ -1,6 +1,6 @@
 import { PublicClientApplication, LogLevel } from "@azure/msal-browser";
 
-const redirectUri = "https://bachelor-gr7-semantic-search.azurewebsites.net/";
+const redirectUri = import.meta.env.VITE_REDIRECTURI;
 
 const msalConfig = {
     auth: {
