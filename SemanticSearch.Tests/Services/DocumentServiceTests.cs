@@ -77,8 +77,8 @@ namespace SemanticSearch.Tests.Services
             (string textResult, bool isTextDocument) = result;
             Assert.True(isTextDocument);
             Assert.Equal("Evaluation Only. Created with Aspose.Words. Copyright 2003-2024 Aspose Pty Ltd. " +
-                "Dette er en test Created with an evaluation copy of Aspose.Words. To discover the full versions of our APIs please visit: " +
-                "https://products.aspose.com/words/  ", textResult);
+                "Dette er en test Created with an evaluation copy of Aspose.Words. To remove all limitations, " +
+                "you can use Free Temporary License https://purchase.aspose.com/temporary-license/  ", textResult);
         }
 
         [Fact]
@@ -153,9 +153,9 @@ namespace SemanticSearch.Tests.Services
             var result = await _documentService.GeneratePDF(wordDocumentStream, "application/msword");
 
             // Assert 
-            Assert.True(StreamIsValidPDF(result, "Evaluation Only. Created with Aspose.Words. Copyright 2003-2024 Aspose Pty  Ltd." +
-                " Dette er en test Created with an evaluation copy of Aspose.Words. To discover the full  " +
-                "versions of our APIs please visit: https://products.aspose.com/words/"));
+            Assert.True(StreamIsValidPDF(result, "Evaluation Only. Created with Aspose.Words. Copyright 2003-2024 Aspose Pty  Ltd. " +
+                "Dette er en test Created with an evaluation copy of Aspose.Words. To remove all limitations,  you can use Free " +
+                "Temporary License https://purchase.aspose.com/temporary- license/"));
         }
 
         [Fact]
