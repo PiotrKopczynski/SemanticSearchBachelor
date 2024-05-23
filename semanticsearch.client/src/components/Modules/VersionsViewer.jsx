@@ -48,14 +48,14 @@ const VersionViewer = ({ enabled, versionId, handleCancel }) => {
         <div className="delete-card-overlay" onClick={handleCancel}>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             <div className="delete-card-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="delete-card-modal-content" style={{ maxHeight: '70vh', overflowY: 'auto', minWidth: '730px' }}>
+                <div className="delete-card-modal-content" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
                     <h2>Versions</h2>
                     {loading && (
                         <div>
                             <img src={loadingGif} alt="Loading..." style={{ height: '100px', width: '100px' }} />
                         </div>
                     )}
-                    <div className="delete-card-modal-buttons">
+                    <div className="delete-card-modal-buttons" style={{ maxWidth: '95%', }}>
                         <div onClick={(e) => e.stopPropagation()}>
                             {versionData.map((result, index) => (
                                 <SearchResultCard key={index} result={result} />

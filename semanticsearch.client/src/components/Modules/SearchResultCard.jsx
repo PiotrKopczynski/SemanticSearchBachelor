@@ -13,7 +13,7 @@ const SearchResultCard = ({ result }) => {
     return (
         <div className="card mb-3 searchcard text-white" style={{ minHeight: '200px', maxWidth: '700px', position: 'relative' }}>
             <div className="row no-gutters">
-                <div className="col-md-4">
+                <div className="col-md-4 d-none d-md-block">
                     <img src={fileicon} className="card-img" alt="Card image" style={{ imageRendering: 'pixelated', maxHeight: '200px', padding: '1rem' }} />
                 </div>
                 <div className="col-md-8">

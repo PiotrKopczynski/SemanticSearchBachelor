@@ -36,7 +36,7 @@ const SearchBar = ({ defaultSearchTerm }) => {
     };
 
     return (
-        <div>
+        <div style={{alignItems: 'center', justifyContent: 'center', maxWidth: '100%' }}>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             <input
                 type="search"
@@ -44,6 +44,7 @@ const SearchBar = ({ defaultSearchTerm }) => {
                 value={searchTerm}
                 onChange={handleInputChange}
                 onKeyDown={handleKeyPress}
+                style={{ alignItems: 'center', justifyContent: 'center', maxWidth: '100%' }}
             />
             <button type="search" onClick={handleSearch} disabled={loading}>
                 Search

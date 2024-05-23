@@ -118,11 +118,11 @@ const SearchResultPage = () => {
     };
 
     return (
-        <div style={{ display: 'grid', gridTemplateColumns: '25% 1fr 25%', textAlign: 'left', paddingTop: '60px', gap: '20px' }}>
-            <div style={{ gridColumn: '1', padding: '0 20px' }}>
+        <div className="search-grid">
+            <div className="search-grid-item">
                 <SearchDropdown enabled={true} onChange={handleSearchCriteriaChange} />
             </div>
-            <div style={{ gridColumn: '2', padding: '0 20px' }}>
+            <div className="search-grid-item">
                 <h2>Search</h2>
                 <SearchBar defaultSearchTerm={query} />
                 <br></br>
@@ -146,11 +146,12 @@ const SearchResultPage = () => {
                     <Pagination currentPage={currentPage} onPageChange={handlePageChange} paginationDisabled={paginationDisabled} count={searchCount} pageSize={pageSize} />
                 )}
             </div>
-            <div style={{ gridColumn: '3', padding: '0 20px' }}>
+            <div className="search-grid-item">
                 {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
             </div>
         </div>
     );
+
 };
 
 export default SearchResultPage;
