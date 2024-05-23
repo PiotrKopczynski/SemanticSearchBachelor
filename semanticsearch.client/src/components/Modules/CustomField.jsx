@@ -6,8 +6,8 @@ const CustomField = ({ label, type, value, onChange }) => {
             // For checkboxes, toggle the checked state
             onChange(!value);
         } else {
-            // For other input types, update the value directly
-            onChange(value);
+            // For text inputs, update the value from event.target.value
+            onChange(event.target.value);
         }
     };
 
@@ -27,7 +27,7 @@ const CustomField = ({ label, type, value, onChange }) => {
                     <input
                         type="text"
                         value={value}
-                        onChange={handleChange}
+                        onChange={handleChange} // Pass the event to handleChange
                         style={{ marginRight: '5px' }}
                     />
                 </>
@@ -36,7 +36,7 @@ const CustomField = ({ label, type, value, onChange }) => {
                     <input
                         type="checkbox"
                         checked={value}
-                        onChange={() => { }}
+                        onChange={() => { }} // Placeholder onChange for checkbox
                         style={{ marginRight: '5px' }}
                     />
                     <label style={{ textTransform: 'capitalize' }}>

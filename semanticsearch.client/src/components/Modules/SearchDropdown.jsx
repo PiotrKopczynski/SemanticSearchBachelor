@@ -21,7 +21,6 @@ const SearchDropdown = ({ enabled, onChange }) => {
             ...prevState,
             ...updatedCriteria
         }));
-        console.log(updatedCriteria);
         onChange(updatedCriteria);
     };
 
@@ -64,7 +63,7 @@ const SearchDropdown = ({ enabled, onChange }) => {
     return enabled ? (
         <div className="metacard">
             <h4>Tools</h4>
-            <CustomField label="Document Title" type="input" value={searchCriteria.title} onChange={(value) => handleSearchCriteriaChange('title', value)} />
+            <CustomField label="Document Title" type="input" value={searchCriteria.title} onChange={(value) => handleSearchCriteriaChange({ title: value })} />
             <label htmlFor="timeRangeSelect">Select Time Range:</label>
             <select id="timeRangeSelect" onChange={(e) => handleTimeRangeChange(e.target.value)}>
                 {timeRanges.map((range, index) => (
