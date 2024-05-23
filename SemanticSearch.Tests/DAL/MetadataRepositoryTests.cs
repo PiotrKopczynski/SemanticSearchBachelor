@@ -117,9 +117,9 @@ namespace SemanticSearch.Tests.DAL
         public async Task FilterSearch_WithoutRelatedVertices_CreatesCorrectGremlinQuery()
         {
             // Arrange
-            string expectedQuery = "g.V().hasLabel('testLabel').has('test', 'someFilter').has('differentTest', 'differentFilter')" +
-                ".has('creationTimestamp', between('2024-03-21T12:39:51', '2024-03-23T12:39:51')).where(out().or(hasLabel('testLabelTag')" +
-                ".has('id', '1')hasLabel('testLabelTag').has('id', '2')hasLabel('testLabelTag').has('id', '3'))).values('id').range(0, 1000)";
+            string expectedQuery = "g.V().hasLabel('documentTag').has('id', '1').in().dedup().store('0').V().hasLabel('documentTag').has('id', '2').in().dedup()" +
+                ".store('1').V().hasLabel('documentTag').has('id', '3').in().dedup().where(within('0')).where(within('1')).values('id')";
+
             _gremlinServiceMock.Setup(_ => _.ExecuteGremlinQueryAsync(expectedQuery)).ReturnsAsync(_gremlinResult);
 
             // Act
