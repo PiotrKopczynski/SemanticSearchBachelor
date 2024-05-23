@@ -82,7 +82,6 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Admin", policy =>
     policy.RequireAssertion(context =>
         context.User.HasClaim(c =>
-            //c.Type == "groups" && c.Value == "5ba2e72f-db99-473e-9fac-67fadd4bec17")));
             // The groups claim can be an array if the user is part of multiple groups.
             c.Type == "groups" && c.Value.Split(' ').Any(e => e == builder.Configuration["AzureADGroupId:AdminGroup"]))));
 
@@ -138,8 +137,6 @@ else
 }
 
 var app = builder.Build();
-
-//app.MapIdentityApi<AppUser>();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 

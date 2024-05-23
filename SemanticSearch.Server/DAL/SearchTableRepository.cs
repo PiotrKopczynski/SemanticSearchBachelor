@@ -70,6 +70,7 @@ namespace SemanticSearch.Server.DAL
             // Add the filter on ids if idList is not null or empty
             string idFilter = (idList != null && idList.Count>0) ? $",\"filter\": {{\"ids\": {{\"values\": [{string.Join(", ", idList.Select(id => $"\"{id}\""))}]}}}}" : "";
 
+            // Build the query
             PostData query = PostData.String($@"
             {{
                 ""knn"": {{
@@ -84,11 +85,13 @@ namespace SemanticSearch.Server.DAL
                     ""num_candidates"": 100
             {idFilter}
                 }},
+                ""min_score"": 0.91,
                 ""from"": {(pageNumber - 1) * pageSize},
                 ""size"": {pageSize}
             }}
             ");
- 
+            
+            // Execute the search query
             return await _elasticClient.LowLevel.SearchAsync<StringResponse>(_indexName, query);
         }
 

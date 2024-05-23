@@ -28,7 +28,7 @@ namespace SemanticSearch.Server.DAL
             if (result.Length == 0)
             {
                 // TODO: Choose to handle this here or further up the stack.
-                _logger.LogWarning("[AzureStorageService] The OpenReadAsync method inside GetBlob returned an empty blob for the blobID: {blobId}.", blobId);
+                _logger.LogWarning("[BlobStorageRepository] The OpenReadAsync method inside GetBlob returned an empty blob for the blobID: {blobId}.", blobId);
             }
             var properties = await blobClient.GetPropertiesAsync();
             properties.Value.Metadata.TryGetValue("ContentType", out var contentType);
@@ -41,9 +41,7 @@ namespace SemanticSearch.Server.DAL
         }
 
         public async Task UploadBlob(string blobId, IFormFile document)
-        { // The method will check if the blob exists, if it does, it will be replaced. If not, the method
-          // will create a temporary space until its uploaded.
-
+        { 
             // Client that allows the access to the blob using the blob name.
             // Creating a BlobClient does not make any service calls so no exceptions will be thrown.
             var blobClient = _containerClient.GetBlobClient(blobId);
@@ -73,8 +71,6 @@ namespace SemanticSearch.Server.DAL
         }
 
         public async Task<bool> DeleteBlob(string blobId)
-        // Function: The method deletes a blob and returns true if the blob was succesfully deleted,
-        // or returns false if the blob that was to be deleted did not exist.
         {
             // Client that allows the access to the blob using the blob name.
             // Creating a BlobClient does not make any service calls so no exceptions will be thrown.
@@ -84,7 +80,7 @@ namespace SemanticSearch.Server.DAL
             var result = await blobClient.DeleteIfExistsAsync(snapshotsOption: DeleteSnapshotsOption.IncludeSnapshots);
             if (!result.Value)
             {
-                _logger.LogWarning("[AzureStorageService] DeleteIfExistsAsync() failed either because the blob does not exist, or the operation failed" +
+                _logger.LogWarning("[BlobStorageRepository] DeleteIfExistsAsync() failed either because the blob does not exist, or the operation failed" +
                     " for blobId: {blobId}.", blobId);
             }
             return result.Value;

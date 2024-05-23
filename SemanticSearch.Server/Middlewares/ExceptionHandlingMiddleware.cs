@@ -69,7 +69,7 @@ namespace SemanticSearch.Server.Middlewares
         }
 
         /// <summary>
-        /// Recursive function for loggin all the inner exceptions of an exception.
+        /// Recursive function for logging all the inner exceptions of an exception.
         /// </summary>
         private void LogInnerException(Exception? exception)
         {

@@ -61,8 +61,6 @@ const handleError = (error) => {
     }
 };
 
-
-
 // Document Endpoints
 export const getDocument = async (id, accounts, instance) => {
     try {
@@ -97,8 +95,6 @@ export const getDocumentFile = async (id, accounts, instance) => {
         handleError(error)
     }
 };
-
-
 
 export const uploadDocument = async (accounts, instance, documentFile, title, edges = []) => {
     try {
@@ -235,7 +231,6 @@ export const removeEdge = async (fromLabel, fromId, toLabel, toId, accounts, ins
         handleError(error);
     }
 }
-
 
 const transformData = (oldData, newTitle, formData, edges) => {
     console.log("oldData:", oldData);
@@ -493,10 +488,3 @@ export const createMetadataEntity = async (metadata, accounts, instance) => {
     }
     
 };
-
-
-
-
-
-
-

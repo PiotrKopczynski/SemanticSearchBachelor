@@ -12,6 +12,7 @@ using Newtonsoft.Json;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace SemanticSearch.Server.Controllers
 {
@@ -1265,7 +1266,8 @@ namespace SemanticSearch.Server.Controllers
         /// </returns>
         private static string LimitWordsInText(string text)
         {
-            var words = text.Split(' ');
+            // The line below uses regex to find words separated by any whitespace characters including spaces, newlines and tabs
+            var words = Regex.Split(text, @"\s+");
             if (words.Length <= 330)
             {
                 return text;
