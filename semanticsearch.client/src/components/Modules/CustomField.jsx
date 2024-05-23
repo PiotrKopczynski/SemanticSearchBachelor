@@ -7,7 +7,7 @@ const CustomField = ({ label, type, value, onChange }) => {
             onChange(!value);
         } else {
             // For other input types, update the value directly
-            onChange(event.target.value);
+            onChange(value);
         }
     };
 
@@ -21,15 +21,15 @@ const CustomField = ({ label, type, value, onChange }) => {
         >
             {type === 'input' ? (
                 <>
+                    <label style={{ textTransform: 'capitalize' }}>
+                        {label}
+                    </label>
                     <input
                         type="text"
                         value={value}
                         onChange={handleChange}
                         style={{ marginRight: '5px' }}
                     />
-                    <label style={{ textTransform: 'capitalize' }}>
-                        {label}
-                    </label>
                 </>
             ) : type === 'checkbox' ? (
                 <>

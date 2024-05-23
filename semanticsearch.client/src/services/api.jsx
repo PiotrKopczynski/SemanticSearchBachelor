@@ -427,6 +427,11 @@ const convertSearchCriteria = (criteriaArray) => {
                         requestBody.documentPropertyFilters.isTextDocument = undefined;
                     }
                     break;
+                case 'title':
+                    if (criteria.title !== '') {
+                        requestBody.documentPropertyFilters.title = criteria.title;
+                    }
+                    break;
                 case 'isNewest':
                     if (criteria.isNewest == true) {
                         requestBody.documentPropertyFilters.isDepreciated = false;

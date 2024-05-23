@@ -5,6 +5,7 @@ import MetadataDropdown from '@modules/MetadataDropdown';
 
 const SearchDropdown = ({ enabled, onChange }) => {
     const [searchCriteria, setSearchCriteria] = useState({
+        title: '',
         fromDate: '',
         toDate: '',
         textDocOnly: false,
@@ -63,6 +64,7 @@ const SearchDropdown = ({ enabled, onChange }) => {
     return enabled ? (
         <div className="metacard">
             <h4>Tools</h4>
+            <CustomField label="Document Title" type="input" value={searchCriteria.title} onChange={(value) => handleSearchCriteriaChange('title', value)} />
             <label htmlFor="timeRangeSelect">Select Time Range:</label>
             <select id="timeRangeSelect" onChange={(e) => handleTimeRangeChange(e.target.value)}>
                 {timeRanges.map((range, index) => (
