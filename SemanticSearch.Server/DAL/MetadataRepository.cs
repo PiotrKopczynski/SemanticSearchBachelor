@@ -207,15 +207,34 @@ namespace SemanticSearch.Server.DAL
         a document is included if it has a relation to at least one. In addition have to check in related vertices and remove
         a business if one of the location filters is already related to that business.*/
             string query;
-            // First handle the case where tagIds is the only filter. This should be done in a more efficient query
-            if ((relatedVertices == null || relatedVertices.Count == 0) && string.IsNullOrEmpty(fromDate) 
-                && string.IsNullOrEmpty(toDate) && (documentPropertyFilters == null || documentPropertyFilters.Count == 0)
-                && tagIds != null && tagIds.Count > 0)
+            string dateFilter = "";
+            string propertyFilters = "";
+            if (fromDate != null && toDate != null)
+            {
+                dateFilter = $".has('creationTimestamp', between('{fromDate}', '{toDate}'))"; // Add date filter
+            }
+            if (documentPropertyFilters != null) // Dont need to check Count > 0 here
+            {
+                foreach (var documentPropertyFilter in documentPropertyFilters)
+                {
+                    if (documentPropertyFilter.Key == "title")
+                    {
+                        // This property string, does not need an exact match to a value in the database. Instead a property value in the database needs to contain it.
+                        propertyFilters += $".has('{documentPropertyFilter.Key}', containing('{documentPropertyFilter.Value}'))";
+                    }
+                    else
+                    {
+                        propertyFilters += $".has('{documentPropertyFilter.Key}', '{documentPropertyFilter.Value}')"; // Add property filters
+                    }
+                }
+            }
+            // First handle the case where tagIds is present, ant relatedVertices is not. This should be done in a more efficient query
+            if ((relatedVertices == null || relatedVertices.Count == 0) && tagIds != null && tagIds.Count > 0)
             {
                 // Check if there's only one tagId
                 if (tagIds.Count == 1)
                 {
-                    query = $"g.V().has('vertexType', 'tag').has('id', '{tagIds[0]}').in().values('id')";
+                    query = $"g.V().has('vertexType', 'tag').has('id', '{tagIds[0]}').in(){propertyFilters}{dateFilter}.values('id')";
                 }
                 else
                 {
@@ -242,28 +261,7 @@ namespace SemanticSearch.Server.DAL
                 }
                 return await _gremlinService.ExecuteGremlinQueryAsync(query);
             }
-            string dateFilter = "";
-            string propertyFilters = "";
             string tagFilters = "";
-            if (fromDate != null && toDate != null)
-            {
-                dateFilter = $".has('creationTimestamp', between('{fromDate}', '{toDate}'))"; // Add date filter
-            }
-            if (documentPropertyFilters != null) // Dont need to check Count > 0 here
-            {
-                foreach (var documentPropertyFilter in documentPropertyFilters)
-                {
-                    if (documentPropertyFilter.Key == "title")
-                    {
-                        // This property string, does not need an exact match to a value in the database. Instead a property value in the database needs to contain it.
-                        propertyFilters += $".has('{documentPropertyFilter.Key}', containing('{documentPropertyFilter.Value}'))"; 
-                    }
-                    else
-                    {
-                        propertyFilters += $".has('{documentPropertyFilter.Key}', '{documentPropertyFilter.Value}')"; // Add property filters
-                    }
-                }
-            }
             if (tagIds?.Count > 0)
             {
                 tagFilters += "out().or(";

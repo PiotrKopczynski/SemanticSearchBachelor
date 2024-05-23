@@ -12,31 +12,31 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspose.Words" Version="24.2.0" />
-    <PackageReference Include="Gremlin.Net" Version="3.7.1" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.4" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="8.0.4" />
+    <PackageReference Include="Aspose.Words" Version="24.5.0" />
+    <PackageReference Include="Gremlin.Net" Version="3.7.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.5" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="8.0.5" />
     <PackageReference Include="Microsoft.AspNetCore.Cors" Version="2.2.0" />
-    <PackageReference Include="Azure.Storage.Blobs" Version="12.19.1" />
-    <PackageReference Include="Elastic.Clients.Elasticsearch" Version="8.12.0" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.20.0" />
+    <PackageReference Include="Elastic.Clients.Elasticsearch" Version="8.13.12" />
 	  <PackageReference Include="Azure.AI.Vision.ImageAnalysis" Version="1.0.0-beta.1" />
-	  <PackageReference Include="Azure.Identity" Version="1.10.4" />
-	  <PackageReference Include="itext7" Version="8.0.3" />
-	  <PackageReference Include="itext7.bouncy-castle-adapter" Version="8.0.3" />
+	  <PackageReference Include="Azure.Identity" Version="1.11.3" />
+	  <PackageReference Include="itext7" Version="8.0.4" />
+	  <PackageReference Include="itext7.bouncy-castle-adapter" Version="8.0.4" />
     <PackageReference Include="Microsoft.AspNetCore.SpaProxy">
       <Version>8.*-*</Version>
     </PackageReference>
-    <PackageReference Include="Microsoft.Identity.Web" Version="2.17.5" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="2.18.2" />
     <PackageReference Include="NEST" Version="7.17.5" />
-    <PackageReference Include="Polly" Version="8.3.1" />
-	<PackageReference Include="NServiceBus" Version="8.1.6" />
-	<PackageReference Include="NServiceBus.Extensions.Hosting" Version="2.0.0" />
-	<PackageReference Include="NServiceBus.Extensions.Logging" Version="2.0.0" />
-	<PackageReference Include="NServiceBus.Persistence.AzureTable" Version="5.0.1" />
-	<PackageReference Include="NServiceBus.Transport.AzureServiceBus" Version="3.2.2" />
+    <PackageReference Include="Polly" Version="8.4.0" />
+	<PackageReference Include="NServiceBus" Version="9.0.0" />
+	<PackageReference Include="NServiceBus.Extensions.Hosting" Version="3.0.0" />
+	<PackageReference Include="NServiceBus.Extensions.Logging" Version="3.0.0" />
+	<PackageReference Include="NServiceBus.Persistence.AzureTable" Version="6.0.0" />
+	<PackageReference Include="NServiceBus.Transport.AzureServiceBus" Version="4.0.1" />
     <PackageReference Include="Serilog.Extensions.Logging.File" Version="3.0.0" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.3" />
-    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.4" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 
   <ItemGroup>

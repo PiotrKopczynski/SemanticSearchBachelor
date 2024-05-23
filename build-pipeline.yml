@@ -12,7 +12,9 @@ variables:
 steps:
 - task: NuGetToolInstaller@1
 
-- script: echo "VITE_APP_BASE_URL=https://bachelor-gr7-semantic-search.azurewebsites.net/" > semanticsearch.client/.env
+- script: |
+    echo "VITE_APP_BASE_URL=https://bachelor-gr7-semantic-search.azurewebsites.net/" > semanticsearch.client/.env
+    echo "VITE_REDIRECTURI=https://bachelor-gr7-semantic-search.azurewebsites.net/" >> semanticsearch.client/.env
   displayName: 'Update configurations in .env file'
 
 - task: NuGetCommand@2

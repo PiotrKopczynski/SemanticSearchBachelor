@@ -1,5 +1,4 @@
-﻿
-using Gremlin.Net.Driver;
+﻿using Gremlin.Net.Driver;
 using Microsoft.AspNetCore.Mvc;
 using SemanticSearch.Server.DAL;
 using SemanticSearch.Server.ExceptionHandling;
@@ -93,7 +92,7 @@ namespace SemanticSearch.Server.Services
                 }
             }
 
-            return new OkResult(){};
+            return new OkResult();
         }
     }
 }
