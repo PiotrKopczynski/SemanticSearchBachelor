@@ -63,13 +63,17 @@ const SearchDropdown = ({ enabled, onChange }) => {
     return enabled ? (
         <div className="metacard">
             <h4>Tools</h4>
-            <CustomField label="Document Title" type="input" value={searchCriteria.title} onChange={(value) => handleSearchCriteriaChange({ title: value })} />
-            <label htmlFor="timeRangeSelect">Select Time Range:</label>
-            <select id="timeRangeSelect" onChange={(e) => handleTimeRangeChange(e.target.value)}>
-                {timeRanges.map((range, index) => (
-                    <option key={index} value={range.value}>{range.label}</option>
-                ))}
-            </select>
+            <CustomField label="Document Title:" type="input" value={searchCriteria.title} onChange={(value) => handleSearchCriteriaChange({ title: value })} />
+            <div
+                style={{ backgroundColor: searchCriteria.fromDate ? 'rgba(0, 0, 255, 0.2)' : 'transparent', padding: '5px', borderRadius: '5px', width: '100%', display: 'flex' }}
+            >
+                <label style={{ textTransform: 'capitalize', marginRight: '5px', flex: '0', textWrap: 'nowrap' }} htmlFor="timeRangeSelect">Select Time Range:</label>
+                <select id="timeRangeSelect" style={{ flex: '2', marginRight: '1px', width: '100%', height: '25px' }} onChange={(e) => handleTimeRangeChange(e.target.value)}>
+                    {timeRanges.map((range, index) => (
+                        <option key={index} value={range.value}>{range.label}</option>
+                    ))}
+                </select>
+            </div>
             <CustomField label="Text Only" type="checkbox" value={searchCriteria.textDocOnly} onChange={(value) => handleCheckboxChange('textDocOnly', value)} />
             <CustomField label="Image Only" type="checkbox" value={searchCriteria.imageDocOnly} onChange={(value) => handleCheckboxChange('imageDocOnly', value)} />
             <CustomField label="Newest Only" type="checkbox" value={searchCriteria.isNewest} onChange={(value) => handleSearchCriteriaChange({isNewest: value })} />

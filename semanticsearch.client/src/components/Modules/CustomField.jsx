@@ -17,18 +17,18 @@ const CustomField = ({ label, type, value, onChange }) => {
             tabIndex={0}
             onClick={handleChange}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleChange(e); }}
-            style={{ backgroundColor: value ? 'rgba(0, 0, 255, 0.2)' : 'transparent', padding: '5px', borderRadius: '5px' }}
+            style={{ backgroundColor: value ? 'rgba(0, 0, 255, 0.2)' : 'transparent', padding: '5px', borderRadius: '5px', width: '100%', display: 'flex' }}
         >
             {type === 'input' ? (
                 <>
-                    <label style={{ textTransform: 'capitalize' }}>
+                    <label style={{ textTransform: "capitalize", marginRight: '5px', flex: '0', textWrap: 'nowrap' }}>
                         {label}
                     </label>
                     <input
                         type="text"
                         value={value}
                         onChange={handleChange} // Pass the event to handleChange
-                        style={{ marginRight: '5px' }}
+                        style={{ flex: '2', marginRight: '1px', width: '100%', height: '25px' }}
                     />
                 </>
             ) : type === 'checkbox' ? (
