@@ -4,6 +4,7 @@ import { getDocument, updateDocument } from '@api';
 import DeleteCard from '@modules/DeleteCard';
 import PreviewContent from '@modules/PreviewContent';
 import PropertySelection from '@modules/PropertySelection';
+import loadingGif from '../../assets/loading.gif';
 import EditTable from '@modules/EditTable';
 import { useMsal } from "@azure/msal-react";
 
@@ -17,6 +18,7 @@ const EditPage = () => {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [newTitle, setNewTitle] = useState('');
     const [edges, setEdges] = useState([]);
+    const [loading, setLoading] = useState(false);
     const { accounts, instance, inProgress } = useMsal();
     const shouldFetchDocument = useRef(true);
 
@@ -55,10 +57,12 @@ const EditPage = () => {
 
     const fetchDataUntilChanged = async () => {
         try {
+            setLoading(true);
             const newData = await getDocument(id, accounts, instance);
             if (JSON.stringify(newData) !== JSON.stringify(documentData)) {
                 setDocumentData(newData);
                 localStorage.setItem('documentData', JSON.stringify(newData));
+                setLoading(false);
             } else {
                 // If data hasn't changed, fetch again after 2 seconds
                 setTimeout(fetchDataUntilChanged, 2000);
@@ -80,8 +84,9 @@ const EditPage = () => {
     const handleSubmit = async (e) => {
         e.preventDefault(); // Prevent default form submission behavior
         try {
+            setLoading(true);
             // Call the function to update the document
-            const response = await updateDocument( newTitle, newFileData, documentData, accounts, instance, edges);
+            const response = await updateDocument(newTitle, newFileData, documentData, accounts, instance, edges);
             // Handle the response from the API function as needed
             console.log('Document updated:', response);
             if (response == "Success!") {
@@ -89,11 +94,13 @@ const EditPage = () => {
                 fetchDataUntilChanged()
             } else {
                 setTimeout(() => {
+                    setLoading(false);
                     navigate(`/Details?id=${encodeURIComponent(response)}`);
                 }, 3000);
             }
         } catch (error) {
             // Handle errors
+            setLoading(false);
             console.error('Error updating document:', error);
             setErrorMessage('Failed to update document: ' + error);
         }
@@ -145,11 +152,16 @@ const EditPage = () => {
                 <button onClick={handleAddProperty}>Add Property</button>
             </div>
             {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-            <button onClick={handleSubmit}>
-                Upload
+            <button onClick={handleSubmit} disabled={loading}>
+                {loading ? 'Uploading...' : 'Upload'}
             </button>
+            {loading && (
+                <div>
+                    <img src={loadingGif} alt="Loading..." style={{ height: '100px', width: '100px' }} />
+                </div>
+            )}
 
-            <button className="btn btn-danger" onClick={() => setShowDeleteModal(true)}>Delete</button>
+            <button className="btn btn-danger" disabled={loading} onClick={() => setShowDeleteModal(true)}>Delete</button>
 
             {showDeleteModal && (
                 <DeleteCard

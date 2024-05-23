@@ -18,6 +18,9 @@ const UploadPage = () => {
 
     const handleFileChange = (event) => {
         const file = event.target.files[0];
+        setErrorMessage('');
+        setPreviewImage(null);
+        setPreviewText(null);
 
         // Check if the file type is supported (image or text)
         if (file.type.startsWith('image/')) {
